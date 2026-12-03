@@ -7,6 +7,7 @@ import {
   formatConsoleTable,
   formatMarkdownReport,
   getEnvironmentInfo,
+  maybeGC,
   round2,
   SCALE_CONFIGS,
   type BenchmarkEntry,
@@ -41,6 +42,7 @@ export async function runBenchmarks(
   const startAll = performance.now();
 
   for (const scenario of scenarios) {
+    await maybeGC();
     options.onScenarioStart?.(scenario.id, scenario.title);
     const scenarioResults = await scenario.run({ scale, storageMode });
     results.push(...scenarioResults);

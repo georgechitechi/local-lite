@@ -205,10 +205,10 @@
     }
   },
   "scripts": {
-    "bench": "npm run build && node benchmarks/run.ts",
-    "bench:quick": "npm run build && node benchmarks/run.ts --scale quick",
-    "bench:heavy": "npm run build && node benchmarks/run.ts --scale heavy",
-    "bench:memory": "npm run build && node benchmarks/run.ts --mode memory",
+    "bench": "npm run build && node --expose-gc benchmarks/run.ts",
+    "bench:quick": "npm run build && node --expose-gc benchmarks/run.ts --scale quick",
+    "bench:heavy": "npm run build && node --expose-gc benchmarks/run.ts --scale heavy",
+    "bench:memory": "npm run build && node --expose-gc benchmarks/run.ts --mode memory",
     "build": "node scripts/build.mjs",
     "docs": "node scripts/serve-docs.mjs",
     "example": "npm run --prefix example dev",

@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { execSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import os from 'node:os';
 import path from 'node:path';
@@ -67,6 +67,9 @@ export interface LatencyStats {
   p99Ms: number;
   maxMs: number;
   meanMs: number;
+  stdDevMs: number;
+  cvPct: number;
+  iqrMs: number;
 }
 
 export interface BenchmarkEntry {
@@ -78,6 +81,7 @@ export interface BenchmarkEntry {
   opsPerSec: number;
   latency?: LatencyStats;
   heapDeltaKb?: number;
+  diskFootprintKb?: number;
   note?: string;
 }
 
@@ -143,18 +147,60 @@ export function percentile(sorted: number[], p: number): number {
 
 export function computeLatencyStats(samples: number[]): LatencyStats {
   if (samples.length === 0) {
-    return { minMs: 0, p50Ms: 0, p95Ms: 0, p99Ms: 0, maxMs: 0, meanMs: 0 };
+    return {
+      minMs: 0,
+      p50Ms: 0,
+      p95Ms: 0,
+      p99Ms: 0,
+      maxMs: 0,
+      meanMs: 0,
+      stdDevMs: 0,
+      cvPct: 0,
+      iqrMs: 0,
+    };
   }
   const sorted = [...samples].sort((a, b) => a - b);
   const sum = sorted.reduce((acc, v) => acc + v, 0);
+  const mean = sum / sorted.length;
+  const variance =
+    sorted.reduce((acc, v) => acc + (v - mean) ** 2, 0) / sorted.length;
+  const stdDev = Math.sqrt(variance);
+  const cvPct = mean > 0 ? (stdDev / mean) * 100 : 0;
+  const iqr = percentile(sorted, 75) - percentile(sorted, 25);
   return {
     minMs: round3(sorted[0]),
     p50Ms: round3(percentile(sorted, 50)),
     p95Ms: round3(percentile(sorted, 95)),
     p99Ms: round3(percentile(sorted, 99)),
     maxMs: round3(sorted[sorted.length - 1]),
-    meanMs: round3(sum / sorted.length),
+    meanMs: round3(mean),
+    stdDevMs: round3(stdDev),
+    cvPct: round2(cvPct),
+    iqrMs: round3(iqr),
   };
+}
+
+/** Triggers V8 GC if launched with --expose-gc and yields briefly so prior scenarios don't pollute p99. */
+export async function maybeGC(): Promise<void> {
+  const g = globalThis as unknown as { gc?: () => void };
+  if (typeof g.gc === 'function') {
+    g.gc();
+  }
+  await new Promise((r) => setTimeout(r, 5));
+}
+
+/** Returns total on-disk footprint (.db + -wal + -shm) in KB, or 0 for :memory: databases. */
+export function getDbFootprintKb(db: BenchDatabase): number {
+  if (!db.filePath) return 0;
+  let totalBytes = 0;
+  for (const suffix of ['', '-wal', '-shm']) {
+    try {
+      totalBytes += statSync(`${db.filePath}${suffix}`).size;
+    } catch {
+      // file may not exist
+    }
+  }
+  return round2(totalBytes / 1024);
 }
 
 /**
@@ -597,27 +643,30 @@ export function formatConsoleTable(report: BenchmarkReport): string {
       '  ' +
         'Benchmark'.padEnd(40) +
         'Ops'.padStart(8) +
-        'Total(ms)'.padStart(11) +
-        'Ops/sec'.padStart(12) +
-        'p50(ms)'.padStart(10) +
-        'p95(ms)'.padStart(10) +
-        'p99(ms)'.padStart(10),
+        'Total(ms)'.padStart(10) +
+        'Ops/sec'.padStart(11) +
+        'p50(ms)'.padStart(9) +
+        'p95(ms)'.padStart(9) +
+        'p99(ms)'.padStart(9) +
+        'CV%'.padStart(7),
     );
-    lines.push('  ' + '-'.repeat(101));
+    lines.push('  ' + '-'.repeat(103));
 
     for (const e of entries) {
       const p50 = e.latency ? e.latency.p50Ms.toFixed(2) : '-';
       const p95 = e.latency ? e.latency.p95Ms.toFixed(2) : '-';
       const p99 = e.latency ? e.latency.p99Ms.toFixed(2) : '-';
+      const cv = e.latency ? `${Math.round(e.latency.cvPct)}%` : '-';
       lines.push(
         '  ' +
           e.name.slice(0, 39).padEnd(40) +
           formatNumber(e.operations).padStart(8) +
-          e.totalMs.toFixed(1).padStart(11) +
-          formatNumber(e.opsPerSec).padStart(12) +
-          p50.padStart(10) +
-          p95.padStart(10) +
-          p99.padStart(10),
+          e.totalMs.toFixed(1).padStart(10) +
+          formatNumber(e.opsPerSec).padStart(11) +
+          p50.padStart(9) +
+          p95.padStart(9) +
+          p99.padStart(9) +
+          cv.padStart(7),
       );
       if (e.note) {
         lines.push(`    -> ${e.note}`);
@@ -664,16 +713,17 @@ export function formatMarkdownReport(report: BenchmarkReport): string {
     lines.push(`## ${suite}`);
     lines.push('');
     lines.push(
-      '| Benchmark | Ops | Total (ms) | Ops/sec | p50 (ms) | p95 (ms) | p99 (ms) | Notes |',
+      '| Benchmark | Ops | Total (ms) | Ops/sec | p50 (ms) | p95 (ms) | p99 (ms) | CV% | Notes |',
     );
-    lines.push('| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |');
+    lines.push('| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |');
     for (const e of entries) {
       const p50 = e.latency ? e.latency.p50Ms.toFixed(2) : '—';
       const p95 = e.latency ? e.latency.p95Ms.toFixed(2) : '—';
       const p99 = e.latency ? e.latency.p99Ms.toFixed(2) : '—';
+      const cv = e.latency ? `${Math.round(e.latency.cvPct)}%` : '—';
       const note = e.note ? e.note.replace(/\|/g, '\\|') : '';
       lines.push(
-        `| ${e.name} | ${formatNumber(e.operations)} | ${e.totalMs.toFixed(1)} | **${formatNumber(e.opsPerSec)}** | ${p50} | ${p95} | ${p99} | ${note} |`,
+        `| ${e.name} | ${formatNumber(e.operations)} | ${e.totalMs.toFixed(1)} | **${formatNumber(e.opsPerSec)}** | ${p50} | ${p95} | ${p99} | ${cv} | ${note} |`,
       );
     }
     lines.push('');
