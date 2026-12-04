@@ -7,6 +7,109 @@ export interface LiveQueryState<T> {
   error: Error | null;
 }
 
+type Subscriber<T> = (state: LiveQueryState<T>) => void;
+
+interface SharedLiveQuery {
+  state: LiveQueryState<unknown>;
+  subscribers: Set<Subscriber<unknown>>;
+  scheduled: boolean;
+  running: boolean;
+  rerun: boolean;
+  refresh: () => Promise<void>;
+  schedule: () => void;
+  dispose: () => void;
+  unsubscribeTable?: () => void;
+  unsubscribeReset?: () => void;
+}
+
+const sharedQueries = new WeakMap<object, Map<string, SharedLiveQuery>>();
+
+function containsFunction(value: unknown, seen = new Set<object>()): boolean {
+  if (typeof value === 'function') return true;
+  if (!value || typeof value !== 'object') return false;
+  if (seen.has(value)) return false;
+  seen.add(value);
+  if (Array.isArray(value)) return value.some((item) => containsFunction(item, seen));
+  return Object.values(value).some((item) => containsFunction(item, seen));
+}
+
+function stableSerialize(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableSerialize).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value as Record<string, unknown>)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableSerialize((value as Record<string, unknown>)[key])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'undefined';
+}
+
+function getShareKey(tableName: string, options?: QueryOptions): string | null {
+  if (containsFunction(options)) return null;
+  return `${tableName}:${stableSerialize(options ?? null)}`;
+}
+
+function createSharedQuery(
+  client: LocalFirstClient,
+  tableName: string,
+  options: QueryOptions | undefined,
+  key: string,
+  registry: Map<string, SharedLiveQuery>,
+): SharedLiveQuery {
+  const shared: SharedLiveQuery = {
+    state: { data: [], loading: true, error: null },
+    subscribers: new Set(),
+    scheduled: false,
+    running: false,
+    rerun: false,
+    refresh: async () => {
+      try {
+        const rows = await client
+          .from<Record<string, unknown>>(tableName)
+          .applyOptions(options)
+          .execute();
+        shared.state = { data: rows, loading: false, error: null };
+      } catch (err: unknown) {
+        shared.state = {
+          ...shared.state,
+          loading: false,
+          error: err instanceof Error ? err : new Error(String(err)),
+        };
+      }
+      for (const subscriber of shared.subscribers) subscriber(shared.state);
+    },
+    schedule: () => {
+      if (shared.running || shared.scheduled) {
+        if (shared.running) shared.rerun = true;
+        return;
+      }
+      shared.scheduled = true;
+      queueMicrotask(async () => {
+        shared.scheduled = false;
+        shared.running = true;
+        try {
+          do {
+            shared.rerun = false;
+            await shared.refresh();
+          } while (shared.rerun && shared.subscribers.size > 0);
+        } finally {
+          shared.running = false;
+        }
+      });
+    },
+    dispose: () => {
+      shared.unsubscribeTable?.();
+      shared.unsubscribeReset?.();
+      registry.delete(key);
+    },
+  };
+
+  shared.unsubscribeTable = client.events.on(tableName, shared.schedule);
+  shared.unsubscribeReset = client.events.on('reset', shared.schedule);
+  void shared.refresh();
+  return shared;
+}
+
 /**
  * Framework-agnostic live query subscription helper shared by Svelte, Vue, and Solid bindings.
  */
@@ -16,6 +119,34 @@ export function subscribeLiveQuery<T = Record<string, unknown>>(
   options: QueryOptions | undefined,
   onUpdate: (state: LiveQueryState<T>) => void,
 ): { refresh: () => Promise<void>; dispose: () => void } {
+  const shareKey = getShareKey(tableName, options);
+  if (shareKey) {
+    let registry = sharedQueries.get(client);
+    if (!registry) {
+      registry = new Map();
+      sharedQueries.set(client, registry);
+    }
+    let shared = registry.get(shareKey);
+    if (!shared) {
+      shared = createSharedQuery(client, tableName, options, shareKey, registry);
+      registry.set(shareKey, shared);
+    } else if (!shared.state.loading) {
+      queueMicrotask(() => onUpdate(shared!.state as LiveQueryState<T>));
+    }
+    const subscriber = onUpdate as Subscriber<unknown>;
+    shared.subscribers.add(subscriber);
+    let active = true;
+    return {
+      refresh: shared.refresh,
+      dispose() {
+        if (!active) return;
+        active = false;
+        shared!.subscribers.delete(subscriber);
+        if (shared!.subscribers.size === 0) shared!.dispose();
+      },
+    };
+  }
+
   let active = true;
   let current: LiveQueryState<T> = { data: [], loading: true, error: null };
   let scheduled = false;

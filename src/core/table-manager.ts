@@ -230,7 +230,7 @@ export class TableManager {
     // Stay safely under SQLite's 999 bind parameter limit
     const useMultiRow = options?.supportsMultiRow !== false;
     const chunkSize = useMultiRow
-      ? Math.max(1, Math.min(50, Math.floor(900 / keys.length)))
+      ? Math.max(1, Math.min(250, Math.floor(900 / keys.length)))
       : 1;
 
     for (let i = 0; i < rows.length; i += chunkSize) {
