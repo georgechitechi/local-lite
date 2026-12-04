@@ -47,6 +47,29 @@ describe('Turnkey Self-Hosted Sync Backend & Client Adapter', () => {
     expect(data.error).toContain('Unauthorized');
   });
 
+  it('accepts the documented x-sync-secret header and rejects invalid pull bounds', async () => {
+    const authRes = await serverInstance.fetch(
+      new Request('http://localhost:3000/api/sync', {
+        headers: { 'x-sync-secret': 'test-sync-secret-123' },
+      }),
+    );
+    expect(authRes.status).toBe(200);
+
+    const optionsRes = await serverInstance.fetch(
+      new Request('http://localhost:3000/api/sync', { method: 'OPTIONS' }),
+    );
+    expect(optionsRes.headers.get('access-control-allow-headers')).toContain(
+      'x-sync-secret',
+    );
+
+    const invalidRes = await serverInstance.fetch(
+      new Request('http://localhost:3000/api/sync?limit=501', {
+        headers: { 'x-sync-secret': 'test-sync-secret-123' },
+      }),
+    );
+    expect(invalidRes.status).toBe(400);
+  });
+
   it('synchronizes data across two independent clients via the self-hosted backend', async () => {
     const db1 = new MockDB();
     const db2 = new MockDB();

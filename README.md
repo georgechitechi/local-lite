@@ -531,7 +531,7 @@ export const pullDeltas = query({
 | **Node.js / Electron / Desktop** | `better-sqlite3` | `local-lite/better-sqlite3` |
 | **Edge / Server / Turso** | `@libsql/client` (LibSQL) | `local-lite/libsql` |
 | **Web Browser / PWAs** | `sql.js` (WebAssembly) | `local-lite/sql-js` |
-| **Node.js 22+ (Built-in)** | `node:sqlite` (DatabaseSync) | `local-lite/node-sqlite` |
+| **Node.js 24+ (Built-in)** | `node:sqlite` (DatabaseSync) | `local-lite/node-sqlite` |
 
 ---
 

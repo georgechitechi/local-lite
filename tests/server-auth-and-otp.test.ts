@@ -230,6 +230,51 @@ describe('local-lite remote auth, 6-digit OTP & server auth endpoint', () => {
     expect(okLogin.status).toBe(200);
   });
 
+  it('consumes a reset OTP atomically under concurrent redemption', async () => {
+    const db = new NodeSQLiteAdapter(new DatabaseSync(':memory:'));
+    const storage = new SQLiteServerAuthStorage(db);
+    let issuedOtp = '';
+    const handler = createAuthEndpoint({
+      storage,
+      secret: 'atomic-reset-secret',
+      sendResetOtpEmail: async ({ otp }) => {
+        issuedOtp = otp;
+      },
+    });
+
+    const post = (path: string, body: Record<string, unknown>) =>
+      handler(
+        new Request(`https://api.example.com/auth/local/${path}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+      );
+
+    expect(
+      (await post('', {
+        mode: 'signup',
+        email: 'atomic@example.com',
+        password: 'Password123',
+      })).status,
+    ).toBe(200);
+    await post('forgot-password', { email: 'atomic@example.com' });
+
+    const [first, second] = await Promise.all([
+      post('reset-password', {
+        email: 'atomic@example.com',
+        otp: issuedOtp,
+        newPassword: 'FirstPassword123',
+      }),
+      post('reset-password', {
+        email: 'atomic@example.com',
+        otp: issuedOtp,
+        newPassword: 'SecondPassword123',
+      }),
+    ]);
+    expect([first.status, second.status].sort()).toEqual([200, 400]);
+  });
+
   it('exports SelfHostedRemoteAdapter and remote types cleanly', () => {
     const adapter = new SelfHostedRemoteAdapter({
       url: 'https://sync.example.com',

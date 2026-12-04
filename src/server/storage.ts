@@ -50,6 +50,12 @@ export interface StorageEndpointOptions {
   maxUploadBytes?: number;
   /** Optional allowed MIME-to-extension map. */
   allowedMimeToExt?: Record<string, string>;
+  /** Allow authenticated non-admin users to manage buckets. Default: false. */
+  authorizeBucketManagement?: (
+    auth: StorageAuthContext,
+  ) => boolean | Promise<boolean>;
+  /** Serve/delete files without metadata for legacy deployments. Default: false. */
+  allowUntrackedFiles?: boolean;
 }
 
 const DEFAULT_MIME_TO_EXT: Record<string, string> = {
@@ -103,6 +109,19 @@ function safeResolve(uploadDir: string, relPath: string): string | null {
   return resolved.startsWith(prefix) ? resolved : null;
 }
 
+function safeExistingPath(uploadDir: string, relPath: string): string | null {
+  const candidate = safeResolve(uploadDir, relPath);
+  if (!candidate) return null;
+  try {
+    const root = fs.realpathSync(uploadDir);
+    const resolved = fs.realpathSync(candidate);
+    const prefix = root.endsWith(path.sep) ? root : `${root}${path.sep}`;
+    return resolved.startsWith(prefix) ? resolved : null;
+  } catch {
+    return null;
+  }
+}
+
 function signToken(secret: string, payload: Record<string, unknown>): string {
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString(
     'base64url',
@@ -153,13 +172,29 @@ export function createStorageEndpoint(
   const maxUploadBytes = options.maxUploadBytes ?? 10 * 1024 * 1024;
   const allowedMimeToExt = options.allowedMimeToExt ?? DEFAULT_MIME_TO_EXT;
   const allowedExts = new Set(Object.values(allowedMimeToExt));
+  const allowUntrackedFiles = options.allowUntrackedFiles ?? false;
+
+  async function canManageBuckets(auth: StorageAuthContext): Promise<boolean> {
+    return options.authorizeBucketManagement
+      ? await options.authorizeBucketManagement(auth)
+      : auth.isAdmin === true;
+  }
 
   async function resolveOrCreateBucket(
     raw: unknown,
+    auth?: StorageAuthContext,
   ): Promise<StorageBucketRecord> {
     const name = normalizeBucket(raw) || 'public';
     const existing = await options.metadata.getBucket(name);
     if (existing) return existing;
+    if (
+      auth &&
+      name !== 'public' &&
+      name !== 'private' &&
+      !(await canManageBuckets(auth))
+    ) {
+      throw new Error('Bucket management requires administrator access.');
+    }
     const visibility: StorageBucketVisibility =
       name === 'private' || name === 'documents' ? 'private' : 'public';
     const created: StorageBucketRecord = {
@@ -187,11 +222,9 @@ export function createStorageEndpoint(
   }
 
   function resolveDiskPath(bucket: string, storageKey: string): string | null {
-    const bucketed = safeResolve(uploadDir, `${bucket}/${storageKey}`);
-    if (bucketed && fs.existsSync(bucketed)) return bucketed;
-    const legacy = safeResolve(uploadDir, storageKey);
-    if (legacy && fs.existsSync(legacy)) return legacy;
-    return bucketed;
+    const bucketed = safeExistingPath(uploadDir, `${bucket}/${storageKey}`);
+    if (bucketed) return bucketed;
+    return safeExistingPath(uploadDir, storageKey);
   }
 
   return async function handleStorageRequest(
@@ -199,7 +232,8 @@ export function createStorageEndpoint(
   ): Promise<Response> {
     const url = new URL(request.url);
     const method = request.method.toUpperCase();
-    const subPath = url.pathname.startsWith(basePath)
+    const subPath =
+      url.pathname === basePath || url.pathname.startsWith(`${basePath}/`)
       ? url.pathname.slice(basePath.length) || '/'
       : url.pathname;
 
@@ -211,6 +245,15 @@ export function createStorageEndpoint(
       const contentType = (
         request.headers.get('content-type') || ''
       ).toLowerCase();
+      const contentLength = Number(request.headers.get('content-length') || 0);
+      if (
+        contentLength >
+        (contentType.includes('application/json')
+          ? Math.ceil(maxUploadBytes * 1.4) + 4096
+          : maxUploadBytes + 4096)
+      ) {
+        return jsonErr('File size exceeds configured limit.', 413);
+      }
       let buffer: Buffer;
       let fileName = '';
       let mime = '';
@@ -262,7 +305,15 @@ export function createStorageEndpoint(
         return jsonErr('Unsupported file type.', 400);
       }
 
-      const bucketRec = await resolveOrCreateBucket(rawBucket);
+      let bucketRec: StorageBucketRecord;
+      try {
+        bucketRec = await resolveOrCreateBucket(rawBucket, auth);
+      } catch (error) {
+        if (error instanceof Error && error.message.includes('administrator')) {
+          return jsonErr('Forbidden', 403);
+        }
+        throw error;
+      }
       const trimmedKey = rawKey.startsWith(`${bucketRec.name}/`)
         ? rawKey.slice(bucketRec.name.length + 1)
         : rawKey;
@@ -363,7 +414,14 @@ export function createStorageEndpoint(
       if (file.userId && file.userId !== auth.userId && !auth.isAdmin) {
         return jsonErr('Forbidden', 403);
       }
-      await resolveOrCreateBucket(toBucket);
+      try {
+        await resolveOrCreateBucket(toBucket, auth);
+      } catch (error) {
+        if (error instanceof Error && error.message.includes('administrator')) {
+          return jsonErr('Forbidden', 403);
+        }
+        throw error;
+      }
       const srcPath = resolveDiskPath(file.bucket, file.storageKey);
       const dstPath = safeResolve(uploadDir, `${toBucket}/${file.storageKey}`);
       if (!srcPath || !dstPath || !fs.existsSync(srcPath)) {
@@ -387,6 +445,7 @@ export function createStorageEndpoint(
     if (subPath === '/buckets') {
       const auth = await options.authenticate(request);
       if (!auth?.userId) return jsonErr('Unauthorized', 401);
+      if (!(await canManageBuckets(auth))) return jsonErr('Forbidden', 403);
       if (method === 'GET') {
         const buckets = await options.metadata.listBuckets();
         return Response.json({ buckets }, { headers: JSON_HEADERS });
@@ -454,9 +513,10 @@ export function createStorageEndpoint(
         ) {
           return jsonErr('Forbidden', 403);
         }
+        if (!file && !allowUntrackedFiles) return jsonErr('Not Found', 404);
         const disk = file
           ? resolveDiskPath(file.bucket, file.storageKey)
-          : safeResolve(uploadDir, relKey);
+          : safeExistingPath(uploadDir, relKey);
         if (disk && fs.existsSync(disk)) fs.unlinkSync(disk);
         await options.metadata.deleteFile(file?.storageKey || relKey);
         return Response.json(
@@ -467,6 +527,7 @@ export function createStorageEndpoint(
 
       if (method === 'GET' || method === 'HEAD') {
         const file = await findFile(relKey);
+        if (!file && !allowUntrackedFiles) return jsonErr('Not Found', 404);
         const bucketRec = file
           ? await options.metadata.getBucket(file.bucket)
           : null;
@@ -475,7 +536,7 @@ export function createStorageEndpoint(
 
         const resolved = file
           ? resolveDiskPath(file.bucket, file.storageKey)
-          : safeResolve(uploadDir, relKey);
+          : safeExistingPath(uploadDir, relKey);
         if (!resolved || !fs.existsSync(resolved)) {
           return jsonErr('Not Found', 404);
         }

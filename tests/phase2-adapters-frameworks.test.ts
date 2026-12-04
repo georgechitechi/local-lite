@@ -49,12 +49,16 @@ describe('Phase 2: Adapters & Framework Bindings', () => {
     const adapter = new PostgresRemoteAdapter({
       tables: ['todos'],
       executor: {
-        async query(sql, params = []) {
+        async query<T = Record<string, unknown>>(sql: string, params: unknown[] = []) {
           queries.push({ sql, params });
           if (sql.startsWith('SELECT')) {
-            return { rows: [{ id: 't1', title: 'Remote Todo', updated_at: 200 }] };
+            return {
+              rows: [
+                { id: 't1', title: 'Remote Todo', updated_at: 200 },
+              ] as T[],
+            };
           }
-          return { rows: [] };
+          return { rows: [] as T[] };
         },
       },
     });
@@ -81,13 +85,15 @@ describe('Phase 2: Adapters & Framework Bindings', () => {
     expect(pushRes.success).toBe(true);
     expect(pushRes.successfulIds).toEqual(['op1', 'op2']);
     expect(queries[0].sql).toContain('ON CONFLICT ("id") DO UPDATE SET');
+    expect(queries[0].sql).toContain('EXCLUDED."updated_at"');
     expect(queries[1].sql).toContain('SET "deleted" = true');
+    expect(queries[1].sql).toContain('"updated_at" < $1');
 
     const deltas = await adapter.fetchChanges(50, { workspace_id: 'ws-1' });
     expect(deltas.changes).toHaveLength(1);
     expect(deltas.changes[0].rowId).toBe('t1');
     expect(queries[2].sql).toContain('"updated_at" > $1 AND "workspace_id" = $2');
-    expect(queries[2].params).toEqual([50, 'ws-1']);
+    expect(queries[2].params).toEqual([50, 'ws-1', 500]);
   });
 
   it('SelfHostedRemoteAdapter uses WebSocket when wsUrl is provided', () => {

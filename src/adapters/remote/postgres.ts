@@ -29,6 +29,8 @@ export interface PostgresRemoteAdapterOptions {
   updatedAtColumn?: string;
   /** Optional PostgreSQL schema prefix (default: 'public'). */
   schema?: string;
+  /** Maximum rows read per table in one pull page. Default: 500. */
+  pageSize?: number;
 }
 
 /**
@@ -40,6 +42,11 @@ export class PostgresRemoteAdapter implements RemoteDBAdapter {
   private primaryKey: string;
   private updatedAtColumn: string;
   private schema: string;
+  private pageSize: number;
+  private pullPositions = new Map<
+    string,
+    { timestamp: number; rowId: string }
+  >();
   private syncScope?:
     | Record<string, unknown>
     | (() => Record<string, unknown> | Promise<Record<string, unknown>>);
@@ -50,6 +57,7 @@ export class PostgresRemoteAdapter implements RemoteDBAdapter {
     this.primaryKey = options.primaryKey ?? 'id';
     this.updatedAtColumn = options.updatedAtColumn ?? 'updated_at';
     this.schema = options.schema ?? 'public';
+    this.pageSize = Math.max(1, Math.min(5000, Math.floor(options.pageSize ?? 500)));
   }
 
   private qualTable(table: string): string {
@@ -62,6 +70,7 @@ export class PostgresRemoteAdapter implements RemoteDBAdapter {
       | (() => Record<string, any> | Promise<Record<string, any>>),
   ): void {
     this.syncScope = scope;
+    this.pullPositions.clear();
   }
 
   async pushChanges(
@@ -77,10 +86,13 @@ export class PostgresRemoteAdapter implements RemoteDBAdapter {
       const tsCol = escapeIdentifier(this.updatedAtColumn);
 
       try {
+        const incomingTimestamp = Number.isFinite(op.timestamp)
+          ? op.timestamp
+          : Date.now();
         if (op.operation === 'DELETE') {
           await this.executor.query(
-            `UPDATE ${tableRef} SET "deleted" = true, ${tsCol} = $1 WHERE ${pkCol} = $2`,
-            [op.timestamp, op.rowId],
+            `UPDATE ${tableRef} SET "deleted" = true, ${tsCol} = $1 WHERE ${pkCol} = $2 AND (${tsCol} IS NULL OR ${tsCol} < $1)`,
+            [incomingTimestamp, op.rowId],
           );
         } else {
           const payload = { ...(op.payload ?? {}) };
@@ -88,7 +100,7 @@ export class PostgresRemoteAdapter implements RemoteDBAdapter {
             payload[this.primaryKey] = op.rowId;
           }
           if (payload[this.updatedAtColumn] === undefined) {
-            payload[this.updatedAtColumn] = op.timestamp;
+            payload[this.updatedAtColumn] = incomingTimestamp;
           }
 
           const cols = Object.keys(payload);
@@ -103,7 +115,7 @@ export class PostgresRemoteAdapter implements RemoteDBAdapter {
             .join(', ');
 
           const sql = updateSet
-            ? `INSERT INTO ${tableRef} (${colIdents}) VALUES (${placeholders}) ON CONFLICT (${pkCol}) DO UPDATE SET ${updateSet}`
+            ? `INSERT INTO ${tableRef} (${colIdents}) VALUES (${placeholders}) ON CONFLICT (${pkCol}) DO UPDATE SET ${updateSet} WHERE ${tsCol} IS NULL OR ${tsCol} < EXCLUDED.${tsCol}`
             : `INSERT INTO ${tableRef} (${colIdents}) VALUES (${placeholders}) ON CONFLICT (${pkCol}) DO NOTHING`;
 
           await this.executor.query(sql, values);
@@ -134,12 +146,23 @@ export class PostgresRemoteAdapter implements RemoteDBAdapter {
 
     const changes: DeltaChange[] = [];
     let maxTimestamp = sinceTimestamp;
+    let hasMore = false;
     const tsCol = escapeIdentifier(this.updatedAtColumn);
 
     for (const table of this.tables) {
       const tableRef = this.qualTable(table);
-      const params: unknown[] = [sinceTimestamp];
-      const whereParts: string[] = [`${tsCol} > $1`];
+      const position = this.pullPositions.get(table);
+      const params: unknown[] = [];
+      const whereParts: string[] = [];
+      if (position) {
+        params.push(position.timestamp, position.timestamp, position.rowId);
+        whereParts.push(
+          `(${tsCol} > $1 OR (${tsCol} = $2 AND ${escapeIdentifier(this.primaryKey)} > $3))`,
+        );
+      } else {
+        params.push(sinceTimestamp);
+        whereParts.push(`${tsCol} > $1`);
+      }
 
       if (resolvedScope && typeof resolvedScope === 'object') {
         for (const [k, v] of Object.entries(resolvedScope)) {
@@ -150,9 +173,14 @@ export class PostgresRemoteAdapter implements RemoteDBAdapter {
         }
       }
 
-      const sql = `SELECT * FROM ${tableRef} WHERE ${whereParts.join(' AND ')} ORDER BY ${tsCol} ASC`;
+      const pkCol = escapeIdentifier(this.primaryKey);
+      const orderBy = `ORDER BY ${tsCol} ASC, ${pkCol} ASC LIMIT $${params.length + 1}`;
+      params.push(this.pageSize);
+      const sql = `SELECT * FROM ${tableRef} WHERE ${whereParts.join(' AND ')} ${orderBy}`;
       const res = await this.executor.query(sql, params);
-      for (const row of res.rows ?? []) {
+      const rows = res.rows ?? [];
+      hasMore ||= rows.length >= this.pageSize;
+      for (const row of rows.slice(0, this.pageSize)) {
         const ts = Number(row?.[this.updatedAtColumn]) || Date.now();
         if (ts > maxTimestamp) maxTimestamp = ts;
         const isDeleted =
@@ -167,9 +195,19 @@ export class PostgresRemoteAdapter implements RemoteDBAdapter {
           timestamp: ts,
         });
       }
+      if (rows.length >= this.pageSize) {
+        const last = rows[rows.length - 1];
+        this.pullPositions.set(table, {
+          timestamp: Number(last?.[this.updatedAtColumn]) || maxTimestamp,
+          rowId: String(last?.[this.primaryKey] ?? ''),
+        });
+      } else {
+        this.pullPositions.delete(table);
+      }
     }
 
-    return { timestamp: maxTimestamp, changes };
+    if (!hasMore) this.pullPositions.clear();
+    return { timestamp: maxTimestamp, changes, hasMore };
   }
 
   subscribeToLiveChanges(

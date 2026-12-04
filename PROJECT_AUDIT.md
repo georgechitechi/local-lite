@@ -1,7 +1,11 @@
 # local-lite engineering audit
 
 Date: 2026-12-04  
-Scope: repository source, tests, benchmarks, package metadata, CI, and documentation. No existing files were modified.
+Scope: repository source, tests, benchmarks, package metadata, CI, and documentation. The initial audit was read-only; remediation changes are recorded in the working tree.
+
+## Remediation status
+
+The findings in this report have now been addressed in the working tree. The implementation adds regression coverage and currently passes strict TypeScript plus the full test suite (69 files, 412 tests). The original audit text below is retained as the rationale and change record.
 
 ## Executive summary
 

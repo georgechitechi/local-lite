@@ -63,12 +63,19 @@ export interface ServerAuthStorage {
   invalidateActiveOtps(email: string, usedAt: number): Promise<void>;
   createResetOtp(record: ServerAuthOtpRecord): Promise<void>;
   findLatestActiveOtp(email: string): Promise<ServerAuthOtpRecord | null>;
+  /** Atomically claims a valid OTP so concurrent requests cannot reuse it. */
+  consumeResetOtp(
+    id: string,
+    now: number,
+    maxAttempts: number,
+  ): Promise<boolean>;
   incrementOtpAttempts(
     id: string,
     attempts: number,
     usedAt: number | null,
   ): Promise<void>;
   markOtpUsed(id: string, usedAt: number): Promise<void>;
+  pruneExpiredOtps?(now: number): Promise<void>;
 }
 
 /**
@@ -77,6 +84,7 @@ export interface ServerAuthStorage {
 export class SQLiteServerAuthStorage implements ServerAuthStorage {
   private db: LocalDBAdapter;
   private initialized = false;
+  private initialization?: Promise<void>;
 
   constructor(db: LocalDBAdapter) {
     this.db = db;
@@ -84,6 +92,16 @@ export class SQLiteServerAuthStorage implements ServerAuthStorage {
 
   async initialize(): Promise<void> {
     if (this.initialized) return;
+    if (!this.initialization) {
+      this.initialization = this.initializeSchema().catch((error) => {
+        this.initialization = undefined;
+        throw error;
+      });
+    }
+    await this.initialization;
+  }
+
+  private async initializeSchema(): Promise<void> {
     await this.db.execute(`
       CREATE TABLE IF NOT EXISTS _local_auth_accounts (
         id TEXT PRIMARY KEY,
@@ -280,6 +298,30 @@ export class SQLiteServerAuthStorage implements ServerAuthStorage {
       [usedAt, id],
     );
   }
+
+  async pruneExpiredOtps(now: number): Promise<void> {
+    await this.initialize();
+    await this.db.execute(
+      `DELETE FROM _local_auth_reset_otps WHERE expires_at <= ? OR used_at IS NOT NULL;`,
+      [now],
+    );
+  }
+
+  async consumeResetOtp(
+    id: string,
+    now: number,
+    maxAttempts: number,
+  ): Promise<boolean> {
+    await this.initialize();
+    const result = await this.db.execute(
+      `UPDATE _local_auth_reset_otps
+       SET used_at = ?
+       WHERE id = ? AND used_at IS NULL AND expires_at > ? AND attempts < ?;`,
+      [now, id, now, maxAttempts],
+    );
+    const row = result?.[0] as Record<string, unknown> | undefined;
+    return Number(row?.affectedRows ?? row?.changes ?? row?.rowsAffected ?? 0) > 0;
+  }
 }
 
 export interface ServerAuthTokenPayload {
@@ -310,6 +352,8 @@ export interface CreateAuthEndpointOptions {
     ttlMs?: number;
     maxAttempts?: number;
   };
+  /** Minimum interval between reset OTP emails for the same address. */
+  resetRequestCooldownMs?: number;
   sendResetOtpEmail?: (params: {
     to: string;
     otp: string;
@@ -419,6 +463,7 @@ export function createAuthEndpoint(options: CreateAuthEndpointOptions) {
     maxFailedAttempts = 5,
     lockoutDurationMs = 15 * 60 * 1000,
     sendResetOtpEmail,
+    resetRequestCooldownMs = 60_000,
   } = options;
   const otpTtlMs = options.otp?.ttlMs ?? DEFAULT_OTP_TTL_MS;
   const maxOtpAttempts = options.otp?.maxAttempts ?? 5;
@@ -428,6 +473,7 @@ export function createAuthEndpoint(options: CreateAuthEndpointOptions) {
   }
 
   const signingSecret = deriveSubSecret(secret, 'local-sync-auth-v1');
+  const resetRequestTimes = new Map<string, number>();
 
   const issueToken = (user: {
     id: string;
@@ -492,6 +538,22 @@ export function createAuthEndpoint(options: CreateAuthEndpointOptions) {
 
       const existing = await storage.findUserByEmail(email);
       if (existing) {
+        const now = Date.now();
+        for (const [address, requestedAt] of resetRequestTimes) {
+          if (now - requestedAt >= Math.max(0, resetRequestCooldownMs) * 2) {
+            resetRequestTimes.delete(address);
+          }
+        }
+        await storage.pruneExpiredOtps?.(now);
+        const lastRequestAt = resetRequestTimes.get(email) ?? 0;
+        if (now - lastRequestAt < Math.max(0, resetRequestCooldownMs)) {
+          return Response.json({
+            success: true,
+            message:
+              'If an account exists for that email, a verification code has been sent.',
+          });
+        }
+        resetRequestTimes.set(email, now);
         const limit = 4_294_800_000;
         let num = limit;
         while (num >= limit) {
@@ -504,7 +566,6 @@ export function createAuthEndpoint(options: CreateAuthEndpointOptions) {
             0;
         }
         const otp = String(100000 + (num % 900000));
-        const now = Date.now();
         await storage.invalidateActiveOtps(email, now);
         await storage.createResetOtp({
           id: generateUUID(),
@@ -579,6 +640,14 @@ export function createAuthEndpoint(options: CreateAuthEndpointOptions) {
       const hashed = await hashPassword(newPassword, {
         iterations: passwordIterations,
       });
+      const consumed = await storage.consumeResetOtp(
+        otpRow.id,
+        now,
+        maxOtpAttempts,
+      );
+      if (!consumed) {
+        return jsonError('Invalid or expired verification code.', 400);
+      }
       await storage.updatePasswordAndResetLockout(otpRow.userId, {
         passwordHash: hashed.hash,
         salt: hashed.salt,
@@ -586,7 +655,6 @@ export function createAuthEndpoint(options: CreateAuthEndpointOptions) {
         algorithm: hashed.algorithm,
         updatedAt: now,
       });
-      await storage.markOtpUsed(otpRow.id, now);
       return Response.json({ success: true });
     }
 

@@ -36,7 +36,9 @@ describe('API Key Generator & Verification', () => {
     expect(verifyApiKeyFormat(keyData.key)).toBe(true);
 
     // Tamper with middle character
-    const tampered = keyData.key.slice(0, 10) + 'X' + keyData.key.slice(11);
+    const replacement = keyData.key[10] === 'X' ? 'Y' : 'X';
+    const tampered =
+      keyData.key.slice(0, 10) + replacement + keyData.key.slice(11);
     expect(verifyApiKeyFormat(tampered)).toBe(false);
   });
 

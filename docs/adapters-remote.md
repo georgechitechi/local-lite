@@ -278,6 +278,11 @@ export const apiServer = createServer(
 );
 ```
 
+For PostgreSQL-backed remote tables, `PostgresRemoteAdapter` applies incoming
+writes only when their `updated_at` timestamp is newer and reads in bounded
+pages (500 rows per table by default). Configure `pageSize` for a different
+page size up to 5,000 rows.
+
 ---
 
 ## 5. In-Memory Simulated Demo Backend

@@ -165,7 +165,7 @@ describe('local-lite multi-bucket storage & createStorageEndpoint', () => {
       metadata: createInMemoryMetadata(),
       authenticate: async (req) =>
         req.headers.get('authorization') === 'Bearer ok'
-          ? { userId: 'u1' }
+          ? { userId: 'u1', isAdmin: true }
           : null,
     });
 
@@ -236,7 +236,7 @@ describe('local-lite multi-bucket storage & createStorageEndpoint', () => {
       metadata: createInMemoryMetadata(),
       authenticate: async (req) =>
         req.headers.get('authorization') === 'Bearer auto-tok'
-          ? { userId: 'u2' }
+          ? { userId: 'u2', isAdmin: true }
           : null,
     });
 

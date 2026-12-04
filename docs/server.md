@@ -117,6 +117,15 @@ export const apiServer = createServer(
 
 Connect mobile and web clients simply by setting `server: { url: 'https://api.domain.com/api/sync', token: '...' }` in `defineSyncConfig`.
 
+The endpoint accepts the token as either `Authorization: Bearer <token>` or
+`x-sync-secret: <token>`. Requests are bounded by default to 2 MiB, 1,000
+mutations, and 500 pull results; tune `maxRequestBytes`, `maxOperations`, and
+`maxPullLimit` when needed. `MemoryServerSyncStorage` is process-local and is
+intended for development or small single-process deployments; use persistent
+storage for production. The endpoint authenticates requests but application
+code must still enforce tenant/table authorization with `authHandler`,
+`onBeforePush`, and `onBeforePull`.
+
 #### Production Database Storage (MySQL Recipe)
 
 For persistent production storage, implement `ServerSyncStorage` using MySQL (`mysql2/promise`):

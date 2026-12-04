@@ -84,7 +84,7 @@ export const config = defineSyncConfig({
 
 ## 4. Node.js 22+ Built-in (`node:sqlite`)
 
-Zero-dependency SQLite bundled directly inside Node.js v22.5.0+.
+Zero-dependency SQLite bundled directly inside Node.js v22.5.0+; local-lite itself requires Node.js 24+.
 
 ### Usage:
 ```typescript

@@ -501,6 +501,15 @@ export interface ServerSyncEndpointOptions {
    */
   secret?: string;
 
+  /** Maximum JSON request size in bytes. Default: 2 MiB. */
+  maxRequestBytes?: number;
+
+  /** Maximum number of mutations accepted in one push. Default: 1000. */
+  maxOperations?: number;
+
+  /** Maximum number of deltas returned per pull. Default: 500. */
+  maxPullLimit?: number;
+
   /**
    * Storage backend for server sync data. Default: MemoryServerSyncStorage instance.
    */
@@ -553,10 +562,31 @@ export function createSyncEndpoint(
   options: ServerSyncEndpointOptions = {},
 ): ApiEndpoint {
   const storage = options.storage || new MemoryServerSyncStorage();
+  const maxRequestBytes = Math.max(
+    1024,
+    Math.floor(options.maxRequestBytes ?? 2 * 1024 * 1024),
+  );
+  const maxOperations = Math.max(1, Math.floor(options.maxOperations ?? 1000));
+  const maxPullLimit = Math.max(1, Math.floor(options.maxPullLimit ?? 500));
   const corsHeaders: Record<string, string> = {
     'Access-Control-Allow-Origin': options.corsOrigin || '*',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers':
+      'Content-Type, Authorization, x-sync-secret',
+  };
+
+  const parseBoundedInteger = (
+    value: unknown,
+    fallback: number,
+    minimum: number,
+    maximum: number,
+  ): number | null => {
+    if (value === undefined || value === null || value === '') return fallback;
+    const parsed = typeof value === 'number' ? value : Number(value);
+    if (!Number.isSafeInteger(parsed) || parsed < minimum || parsed > maximum) {
+      return null;
+    }
+    return parsed;
   };
 
   const verifyAuth = async (request: Request): Promise<any> => {
@@ -567,7 +597,9 @@ export function createSyncEndpoint(
     }
     if (!options.secret) return true;
     const authHeader = request.headers.get('authorization');
-    const match = authHeader === `Bearer ${options.secret}`;
+    const syncSecret = request.headers.get('x-sync-secret');
+    const match =
+      authHeader === `Bearer ${options.secret}` || syncSecret === options.secret;
     return match ? { type: 'admin', isAdmin: true } : false;
   };
 
@@ -584,6 +616,13 @@ export function createSyncEndpoint(
     }
 
     let body: any;
+    const contentLength = Number(request.headers.get('content-length') || 0);
+    if (contentLength > maxRequestBytes) {
+      return Response.json(
+        { error: 'Payload Too Large' },
+        { status: 413, headers: corsHeaders },
+      );
+    }
     try {
       body = await request.json();
     } catch {
@@ -593,13 +632,53 @@ export function createSyncEndpoint(
       );
     }
 
+    if (JSON.stringify(body).length > maxRequestBytes) {
+      return Response.json(
+        { error: 'Payload Too Large' },
+        { status: 413, headers: corsHeaders },
+      );
+    }
+
     let operations: SyncOperation[] = Array.isArray(body?.operations)
       ? body.operations
       : [];
+    if (operations.length > maxOperations) {
+      return Response.json(
+        { error: `Too many operations; maximum is ${maxOperations}.` },
+        { status: 413, headers: corsHeaders },
+      );
+    }
 
     if (options.onBeforePush) {
       const modified = await options.onBeforePush(operations, request, auth);
       if (Array.isArray(modified)) operations = modified;
+    }
+    if (operations.length > maxOperations) {
+      return Response.json(
+        { error: `Too many operations; maximum is ${maxOperations}.` },
+        { status: 413, headers: corsHeaders },
+      );
+    }
+
+    if (Array.isArray(body?.tables)) {
+      const initialSince = parseBoundedInteger(
+        body.since,
+        0,
+        0,
+        Number.MAX_SAFE_INTEGER,
+      );
+      const initialLimit = parseBoundedInteger(
+        body.limit,
+        maxPullLimit,
+        1,
+        maxPullLimit,
+      );
+      if (initialSince === null || initialLimit === null) {
+        return Response.json(
+          { error: 'Invalid since or limit.' },
+          { status: 400, headers: corsHeaders },
+        );
+      }
     }
 
     const pushResult = await storage.applyOperations(operations);
@@ -607,8 +686,24 @@ export function createSyncEndpoint(
     // If client requested a combined batch sync (push + pull in single roundtrip):
     if (Array.isArray(body?.tables)) {
       let tables = body.tables;
-      let since = Number(body.since ?? 0);
-      let limit = body.limit ? Number(body.limit) : 500;
+      let since = parseBoundedInteger(
+        body.since,
+        0,
+        0,
+        Number.MAX_SAFE_INTEGER,
+      );
+      let limit = parseBoundedInteger(
+        body.limit,
+        maxPullLimit,
+        1,
+        maxPullLimit,
+      );
+      if (since === null || limit === null) {
+        return Response.json(
+          { error: 'Invalid since or limit.' },
+          { status: 400, headers: corsHeaders },
+        );
+      }
       if (options.onBeforePull) {
         const pullMod = await options.onBeforePull(
           tables,
@@ -618,8 +713,36 @@ export function createSyncEndpoint(
           auth,
         );
         if (pullMod?.tables) tables = pullMod.tables;
-        if (pullMod?.since !== undefined) since = pullMod.since;
-        if (pullMod?.limit !== undefined) limit = pullMod.limit;
+        if (pullMod?.since !== undefined) {
+          const nextSince = parseBoundedInteger(
+            pullMod.since,
+            since,
+            0,
+            Number.MAX_SAFE_INTEGER,
+          );
+          if (nextSince === null) {
+            return Response.json(
+              { error: 'Invalid pull cursor.' },
+              { status: 400, headers: corsHeaders },
+            );
+          }
+          since = nextSince;
+        }
+        if (pullMod?.limit !== undefined) {
+          const nextLimit = parseBoundedInteger(
+            pullMod.limit,
+            limit,
+            1,
+            maxPullLimit,
+          );
+          if (nextLimit === null) {
+            return Response.json(
+              { error: 'Invalid pull limit.' },
+              { status: 400, headers: corsHeaders },
+            );
+          }
+          limit = nextLimit;
+        }
       }
       const pullResult = await storage.getDeltas(tables, since, limit);
       return Response.json(
@@ -667,8 +790,19 @@ export function createSyncEndpoint(
           .map((t) => t.trim())
           .filter(Boolean)
       : [];
-    let since = sinceParam ? Number(sinceParam) : 0;
-    let limit = limitParam ? Number(limitParam) : 500;
+    let since = parseBoundedInteger(
+      sinceParam,
+      0,
+      0,
+      Number.MAX_SAFE_INTEGER,
+    );
+    let limit = parseBoundedInteger(limitParam, maxPullLimit, 1, maxPullLimit);
+    if (since === null || limit === null) {
+      return Response.json(
+        { error: 'Invalid since or limit.' },
+        { status: 400, headers: corsHeaders },
+      );
+    }
 
     if (options.onBeforePull) {
       const pullMod = await options.onBeforePull(
@@ -679,8 +813,36 @@ export function createSyncEndpoint(
         auth,
       );
       if (pullMod?.tables) tables = pullMod.tables;
-      if (pullMod?.since !== undefined) since = pullMod.since;
-      if (pullMod?.limit !== undefined) limit = pullMod.limit;
+      if (pullMod?.since !== undefined) {
+        const nextSince = parseBoundedInteger(
+          pullMod.since,
+          since,
+          0,
+          Number.MAX_SAFE_INTEGER,
+        );
+        if (nextSince === null) {
+          return Response.json(
+            { error: 'Invalid pull cursor.' },
+            { status: 400, headers: corsHeaders },
+          );
+        }
+        since = nextSince;
+      }
+      if (pullMod?.limit !== undefined) {
+        const nextLimit = parseBoundedInteger(
+          pullMod.limit,
+          limit,
+          1,
+          maxPullLimit,
+        );
+        if (nextLimit === null) {
+          return Response.json(
+            { error: 'Invalid pull limit.' },
+            { status: 400, headers: corsHeaders },
+          );
+        }
+        limit = nextLimit;
+      }
     }
 
     const result = await storage.getDeltas(tables, since, limit);
