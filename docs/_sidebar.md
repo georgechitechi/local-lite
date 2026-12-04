@@ -30,4 +30,4 @@
   * [📦 Cloud Backups & Zero-Knowledge Encryption](backups.md)
   * [🧹 Maintenance & Universal Data Portability](maintenance-portability.md)
   * [📊 Real-World Benchmarks](benchmarks.md)
-  * [📊 Real-World Benchmarks](benchmarks.md)
+  * [⚖️ Market Comparison](comparison.md)
