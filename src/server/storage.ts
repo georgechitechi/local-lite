@@ -234,8 +234,8 @@ export function createStorageEndpoint(
     const method = request.method.toUpperCase();
     const subPath =
       url.pathname === basePath || url.pathname.startsWith(`${basePath}/`)
-      ? url.pathname.slice(basePath.length) || '/'
-      : url.pathname;
+        ? url.pathname.slice(basePath.length) || '/'
+        : url.pathname;
 
     // 1. POST /upload
     if (subPath === '/upload' && method === 'POST') {

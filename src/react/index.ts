@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { LocalFirstClient, TransactionalClient } from '../core/client.js';
 import { BatchMutation, MutateOptions, QueryOptions } from '../core/types.js';
 import { useCoalescedRunner } from './runner.js';
+import { reconcileRows } from '../reactive/live-query.js';
 
 export type LiveQueryFn<T> = (client: LocalFirstClient) => Promise<T[]> | T[];
 
@@ -45,23 +46,6 @@ function areRowsEqual<T>(a: T, b: T): boolean {
     }
 
     return false;
-  }
-
-  return true;
-}
-
-function areRowArraysEqual<T>(
-  a: T[] | undefined | null,
-  b: T[] | undefined | null,
-): boolean {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  if (a.length !== b.length) return false;
-
-  for (let i = 0; i < a.length; i++) {
-    if (!areRowsEqual(a[i], b[i])) {
-      return false;
-    }
   }
 
   return true;
@@ -274,8 +258,12 @@ export function useLiveQuery<T = any>(
       );
 
       if (versionAtStart !== getTableVersion(client, tableName)) return;
-      queryCache.set(cacheKey, res);
-      setData((prev) => (areRowArraysEqual(prev, res) ? prev : res));
+      const pk = client.getPrimaryKey();
+      setData((prev) => {
+        const reconciled = reconcileRows(prev, res, pk);
+        queryCache.set(cacheKey, reconciled);
+        return reconciled;
+      });
     } catch (err: any) {
       const msg = String(err?.message || err || '');
       if (msg.includes('no such column') || msg.includes('no such table')) {
@@ -496,13 +484,15 @@ export function useLiveQueries<
         }),
       );
 
+      const pk = client.getPrimaryKey();
       setData((prev) => {
         let changed = false;
         const next = { ...prev } as Record<string, any[]>;
         for (const res of results) {
           if (!res) continue;
-          if (!areRowArraysEqual(prev[res.key], res.rows)) {
-            next[res.key] = res.rows;
+          const reconciled = reconcileRows(prev[res.key] ?? [], res.rows, pk);
+          if (reconciled !== prev[res.key]) {
+            next[res.key] = reconciled;
             changed = true;
           }
         }
@@ -605,25 +595,127 @@ export function useLiveRow<T = any>(
 
     refetch();
 
-    const unsubscribe = client.events.on(tableName, (event: any) => {
+    const unsubRow = client.events.onRow(tableName, rowId, () => {
       advanceTableVersion(client, tableName);
-      // Precise row-level invalidation: only refetch if event affects this rowId or is a bulk event
-      if (
-        !event ||
-        !event.rowId ||
-        event.rowId === rowId ||
-        event.rowId === 'batch'
-      ) {
-        scheduleRefetch();
-      }
+      scheduleRefetch();
+    });
+    const unsubReset = client.events.on('reset', () => {
+      advanceTableVersion(client, tableName);
+      scheduleRefetch();
     });
 
     return () => {
-      unsubscribe();
+      unsubRow();
+      unsubReset();
     };
   }, [client, tableName, rowId, refetch, scheduleRefetch]);
 
   return { data, refetch, loading };
+}
+
+/**
+ * Fine-grained reactive hook for a single column on a single row (`<tableName>:field:<rowId>:<field>`).
+ * Only re-queries SQLite and re-renders when that exact column on that exact row changes.
+ */
+export function useLiveField<
+  T extends Record<string, unknown> = Record<string, unknown>,
+  K extends keyof T = keyof T,
+>(
+  client: LocalFirstClient | null | undefined,
+  tableName: string,
+  rowId: string | null | undefined,
+  field: K,
+  options?: { includeDeleted?: boolean },
+): { value: T[K] | undefined; refetch: () => Promise<void>; loading: boolean } {
+  const fieldName = String(field);
+  const cacheKey = getScopedCacheKey(
+    client,
+    `${tableName}:row:${rowId || 'null'}:${Boolean(options?.includeDeleted)}`,
+  );
+  const [value, setValue] = useState<T[K] | undefined>(() => {
+    if (!rowId) return undefined;
+    const cached = queryCache.get(cacheKey);
+    const row = cached && cached.length > 0 ? (cached[0] as T) : null;
+    return row ? row[field] : undefined;
+  });
+  const [loading, setLoading] = useState(() =>
+    Boolean(rowId && !queryCache.has(cacheKey)),
+  );
+
+  const refetch = useCallback(async () => {
+    if (!client || !client.db || !rowId) {
+      setValue(undefined);
+      setLoading(false);
+      return;
+    }
+    try {
+      const row = await client.findById<T>(tableName, rowId, options);
+      if (row) {
+        queryCache.set(cacheKey, [row]);
+      } else {
+        queryCache.delete(cacheKey);
+      }
+      const nextVal = row ? row[field] : undefined;
+      setValue((prev) => (Object.is(prev, nextVal) ? prev : nextVal));
+    } catch (err: any) {
+      const msg = String(err?.message || err || '');
+      if (msg.includes('no such column') || msg.includes('no such table')) {
+        setValue(undefined);
+      } else {
+        console.error(
+          `Error in useLiveField("${tableName}", "${rowId}", "${fieldName}"):`,
+          err,
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [client, tableName, rowId, fieldName, cacheKey]);
+
+  const scheduleRefetch = useCoalescedRunner(refetch);
+
+  useEffect(() => {
+    if (!client || !client.db || !rowId) return;
+    refetch();
+
+    const unsubField = client.events.onField(
+      tableName,
+      rowId,
+      fieldName,
+      (event: any) => {
+        advanceTableVersion(client, tableName);
+        // 0-SQL fast path: apply committed event payload directly without re-querying SQLite
+        if (event?.operation === 'DELETE') {
+          queryCache.delete(cacheKey);
+          setValue((prev) => (prev === undefined ? prev : undefined));
+          setLoading(false);
+          return;
+        }
+        if (
+          event?.payload &&
+          typeof event.payload === 'object' &&
+          Object.prototype.hasOwnProperty.call(event.payload, fieldName)
+        ) {
+          const nextVal = event.payload[fieldName] as T[K];
+          setValue((prev) => (Object.is(prev, nextVal) ? prev : nextVal));
+          setLoading(false);
+          return;
+        }
+        scheduleRefetch();
+      },
+    );
+    const unsubReset = client.events.on('reset', () => {
+      advanceTableVersion(client, tableName);
+      scheduleRefetch();
+    });
+
+    return () => {
+      unsubField();
+      unsubReset();
+    };
+  }, [client, tableName, rowId, fieldName, refetch, scheduleRefetch]);
+
+  return { value, refetch, loading };
 }
 
 export interface InfiniteQueryOptions extends QueryOptions {

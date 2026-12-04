@@ -5,7 +5,9 @@
 
 export class PayloadTooLargeError extends Error {
   constructor(maxBytes: number) {
-    super(`Decompressed payload exceeds maximum allowed size (${maxBytes} bytes).`);
+    super(
+      `Decompressed payload exceeds maximum allowed size (${maxBytes} bytes).`,
+    );
     this.name = 'PayloadTooLargeError';
   }
 }
@@ -54,7 +56,9 @@ export async function gzipEncode(
   input: string | Uint8Array,
 ): Promise<Uint8Array> {
   if (!supportsGzipStreams()) {
-    throw new Error('CompressionStream("gzip") is not available in this runtime.');
+    throw new Error(
+      'CompressionStream("gzip") is not available in this runtime.',
+    );
   }
   const bytes =
     typeof input === 'string' ? new TextEncoder().encode(input) : input;
@@ -75,7 +79,9 @@ export async function gzipDecode(
   maxBytes?: number,
 ): Promise<Uint8Array> {
   if (!supportsGzipStreams()) {
-    throw new Error('DecompressionStream("gzip") is not available in this runtime.');
+    throw new Error(
+      'DecompressionStream("gzip") is not available in this runtime.',
+    );
   }
   const ds = new DecompressionStream('gzip');
   const writer = ds.writable.getWriter();

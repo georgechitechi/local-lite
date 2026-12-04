@@ -15,6 +15,7 @@ export * from './maintenance.js';
 export * from './field-encryption.js';
 export * from './audit.js';
 export * from '../reactive/event-emitter.js';
+export * from '../reactive/live-query.js';
 export * from '../reactive/tab-coordinator.js';
 export * from '../adapters/network/index.js';
 export type {

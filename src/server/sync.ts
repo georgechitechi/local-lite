@@ -615,7 +615,9 @@ export function createSyncEndpoint(
       timingSafeEqual(authHeader.slice('Bearer '.length), options.secret);
     const headerMatch =
       syncSecret.length > 0 && timingSafeEqual(syncSecret, options.secret);
-    return bearerMatch || headerMatch ? { type: 'admin', isAdmin: true } : false;
+    return bearerMatch || headerMatch
+      ? { type: 'admin', isAdmin: true }
+      : false;
   };
 
   // POST: Push batch of mutations (or combined push+pull batch)
@@ -834,12 +836,7 @@ export function createSyncEndpoint(
           .map((t) => t.trim())
           .filter(Boolean)
       : [];
-    let since = parseBoundedInteger(
-      sinceParam,
-      0,
-      0,
-      Number.MAX_SAFE_INTEGER,
-    );
+    let since = parseBoundedInteger(sinceParam, 0, 0, Number.MAX_SAFE_INTEGER);
     let limit = parseBoundedInteger(limitParam, maxPullLimit, 1, maxPullLimit);
     if (since === null || limit === null) {
       return Response.json(

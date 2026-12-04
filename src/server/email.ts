@@ -175,7 +175,8 @@ export function createEmailEndpoint(
         authHeader.startsWith('Bearer ') &&
         timingSafeEqual(authHeader.slice('Bearer '.length), options.secret);
       const headerValid =
-        (authHeader.length > 0 && timingSafeEqual(authHeader, options.secret)) ||
+        (authHeader.length > 0 &&
+          timingSafeEqual(authHeader, options.secret)) ||
         (appSecret.length > 0 && timingSafeEqual(appSecret, options.secret));
       if (!bearerValid && !headerValid) {
         return Response.json(

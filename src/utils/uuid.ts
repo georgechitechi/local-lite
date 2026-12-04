@@ -1,3 +1,5 @@
+import { sha1 } from '@noble/hashes/legacy.js';
+import { utf8ToBytes } from '@noble/hashes/utils.js';
 import { requireSecureRandomBytes } from './crypto.js';
 
 /**
@@ -45,3 +47,37 @@ export function generateUUID(): string {
 }
 
 export const uuidv4 = generateUUID;
+
+function parseUuidBytes(uuid: string): Uint8Array {
+  const hex = uuid.replace(/-/g, '');
+  if (!/^[0-9a-fA-F]{32}$/.test(hex)) {
+    throw new TypeError(`Invalid UUID namespace: "${uuid}"`);
+  }
+  const out = new Uint8Array(16);
+  for (let i = 0; i < 16; i++) {
+    out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+/**
+ * Generates an RFC4122 version 5 (SHA-1 namespace) deterministic UUID.
+ * Zero-dependency implementation backed by `@noble/hashes`.
+ */
+export function uuidv5(name: string, namespace: string): string {
+  const nsBytes = parseUuidBytes(namespace);
+  const nameBytes = utf8ToBytes(name);
+  const input = new Uint8Array(nsBytes.length + nameBytes.length);
+  input.set(nsBytes, 0);
+  input.set(nameBytes, nsBytes.length);
+
+  const hash = sha1(input);
+  const bytes = hash.slice(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x50; // version 5
+  bytes[8] = (bytes[8] & 0x3f) | 0x80; // RFC4122 variant
+
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(
+    '',
+  );
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}

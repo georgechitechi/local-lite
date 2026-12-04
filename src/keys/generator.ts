@@ -1,9 +1,9 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
-import { getRandomBytes } from '../utils/crypto.js';
+import { getRandomBytes, timingSafeEqual } from '../utils/crypto.js';
 import { GenerateApiKeyOptions, GeneratedApiKey } from './types.js';
 
-export { getRandomBytes };
+export { getRandomBytes, timingSafeEqual };
 
 const BASE62_ALPHABET =
   '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
@@ -25,20 +25,6 @@ export function bytesToBase62(bytes: Uint8Array): string {
 export function calculateKeyChecksum(content: string): string {
   const hash = sha256(utf8ToBytes(content));
   return bytesToHex(hash.slice(0, 4));
-}
-
-/**
- * Constant-time string comparison to prevent timing attacks.
- */
-export function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) {
-    return false;
-  }
-  let mismatch = 0;
-  for (let i = 0; i < a.length; i++) {
-    mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return mismatch === 0;
 }
 
 /**

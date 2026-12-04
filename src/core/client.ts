@@ -1622,7 +1622,8 @@ export class LocalFirstClient {
     }
     const threshold = this.slowQueryThresholdMs ?? 0;
     const start =
-      typeof performance !== 'undefined' && typeof performance.now === 'function'
+      typeof performance !== 'undefined' &&
+      typeof performance.now === 'function'
         ? performance.now()
         : Date.now();
     const rows = (await this.db.execute(sql, params)) as T[];

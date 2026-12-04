@@ -21,6 +21,7 @@ export class NodeSQLiteAdapter implements LocalDBAdapter {
   readonly supportsSqlPushdown = true;
   private db: NodeSqliteDatabaseSync;
   private txQueue: Promise<any> = Promise.resolve();
+  private pendingWrites = 0;
   private statementCache: Map<string, NodeSqliteStatement> = new Map();
   private readonly maxCacheSize = 250;
 
@@ -54,12 +55,23 @@ export class NodeSQLiteAdapter implements LocalDBAdapter {
       return stmt.all(...params);
     }
 
-    const run = async (): Promise<any[]> => {
+    // Idle-queue fast path: when no transaction or write is in flight, execute synchronously
+    if (this.pendingWrites === 0) {
       const stmt = this.getStatement(trimmed);
-      const res = stmt.run(...params);
-      return [res];
+      return [stmt.run(...params)];
+    }
+
+    const run = async (): Promise<any[]> => {
+      try {
+        const stmt = this.getStatement(trimmed);
+        const res = stmt.run(...params);
+        return [res];
+      } finally {
+        this.pendingWrites -= 1;
+      }
     };
 
+    this.pendingWrites += 1;
     const next = this.txQueue.then(run, run);
     this.txQueue = next.catch(() => {});
     return await next;
@@ -69,32 +81,38 @@ export class NodeSQLiteAdapter implements LocalDBAdapter {
     action: (tx: LocalTransaction) => Promise<T>,
   ): Promise<T> {
     const run = async (): Promise<T> => {
-      this.db.exec('BEGIN IMMEDIATE');
       try {
-        const txWrapper: LocalTransaction = {
-          execute: async (q, p = []) => {
-            const trimmed = q.trim();
-            const stmt = this.getStatement(trimmed);
-            if (isReadQuery(trimmed)) {
-              return stmt.all(...p);
-            }
-            return [stmt.run(...p)];
-          },
-        };
-        const result = await action(txWrapper);
-        this.db.exec('COMMIT');
-        return result;
-      } catch (err) {
+        this.db.exec('BEGIN IMMEDIATE');
         try {
-          this.db.exec('ROLLBACK');
-        } catch {
-          // ignore rollback errors
+          const txWrapper: LocalTransaction = {
+            execute: async (q, p = []) => {
+              const trimmed = q.trim();
+              const stmt = this.getStatement(trimmed);
+              if (isReadQuery(trimmed)) {
+                return stmt.all(...p);
+              }
+              return [stmt.run(...p)];
+            },
+          };
+          const result = await action(txWrapper);
+          this.db.exec('COMMIT');
+          return result;
+        } catch (err) {
+          try {
+            this.db.exec('ROLLBACK');
+          } catch {
+            // ignore rollback errors
+          }
+          throw err;
         }
-        throw err;
+      } finally {
+        this.pendingWrites -= 1;
       }
     };
 
-    const next = this.txQueue.then(run, run);
+    const wasIdle = this.pendingWrites === 0;
+    this.pendingWrites += 1;
+    const next = wasIdle ? run() : this.txQueue.then(run, run);
     this.txQueue = next.catch(() => {});
     return await next;
   }

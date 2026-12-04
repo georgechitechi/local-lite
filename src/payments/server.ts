@@ -218,7 +218,11 @@ export function createSqlPaymentStore(
       if (typeof res === 'number') return res > 0;
       const meta = Array.isArray(res) ? res[0] : res;
       const affected = Number(
-        meta?.affectedRows ?? meta?.changes ?? meta?.rowsAffected ?? meta?.rowCount ?? 0,
+        meta?.affectedRows ??
+          meta?.changes ??
+          meta?.rowsAffected ??
+          meta?.rowCount ??
+          0,
       );
       return affected > 0;
     },

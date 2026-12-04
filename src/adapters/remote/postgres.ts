@@ -57,7 +57,10 @@ export class PostgresRemoteAdapter implements RemoteDBAdapter {
     this.primaryKey = options.primaryKey ?? 'id';
     this.updatedAtColumn = options.updatedAtColumn ?? 'updated_at';
     this.schema = options.schema ?? 'public';
-    this.pageSize = Math.max(1, Math.min(5000, Math.floor(options.pageSize ?? 500)));
+    this.pageSize = Math.max(
+      1,
+      Math.min(5000, Math.floor(options.pageSize ?? 500)),
+    );
   }
 
   private qualTable(table: string): string {

@@ -20,6 +20,20 @@ export interface TableMutationOptions {
 }
 
 const defaultSchemaManager = new SchemaManager();
+const sqlTemplateCache = new Map<string, string>();
+const MAX_SQL_TEMPLATE_CACHE = 512;
+
+function getCachedSql(key: string, build: () => string): string {
+  const existing = sqlTemplateCache.get(key);
+  if (existing !== undefined) return existing;
+  if (sqlTemplateCache.size >= MAX_SQL_TEMPLATE_CACHE) {
+    const oldest = sqlTemplateCache.keys().next().value;
+    if (oldest !== undefined) sqlTemplateCache.delete(oldest);
+  }
+  const built = build();
+  sqlTemplateCache.set(key, built);
+  return built;
+}
 
 function formatPayload(
   payload: Record<string, any> | null,
@@ -109,14 +123,21 @@ export class TableManager {
     // and direct UPDATE when updating an existing row so omitted NOT NULL columns do not fail.
     const updateKeys = keys.filter((k) => k !== primaryKey);
     if (operation === 'UPDATE' && updateKeys.length > 0) {
-      const setClause = updateKeys
-        .map((k) => `${escapeIdentifier(k)} = ?`)
-        .join(', ');
-      const setValues = [...updateKeys.map((k) => rowData[k]), rowId];
-      const res = await tx.execute(
-        `UPDATE ${safeTable} SET ${setClause} WHERE ${safePk} = ?`,
-        setValues,
+      const updateSql = getCachedSql(
+        `U\0${tableName}\0${primaryKey}\0${updateKeys.join('\0')}`,
+        () => {
+          const setClause = updateKeys
+            .map((k) => `${escapeIdentifier(k)} = ?`)
+            .join(', ');
+          return `UPDATE ${safeTable} SET ${setClause} WHERE ${safePk} = ?`;
+        },
       );
+      const setValues = new Array(updateKeys.length + 1);
+      for (let i = 0; i < updateKeys.length; i++) {
+        setValues[i] = rowData[updateKeys[i]];
+      }
+      setValues[updateKeys.length] = rowId;
+      const res = await tx.execute(updateSql, setValues);
       const meta = res?.[0];
       const changes =
         typeof meta?.changes === 'number'
@@ -138,23 +159,36 @@ export class TableManager {
       }
     }
 
-    const cols = keys.map((k) => escapeIdentifier(k)).join(', ');
-    const placeholders = keys.map(() => '?').join(', ');
-    const values = keys.map((k) => rowData[k]);
+    const values = new Array(keys.length);
+    for (let i = 0; i < keys.length; i++) {
+      values[i] = rowData[keys[i]];
+    }
 
     if (updateKeys.length > 0) {
-      const updateClause = updateKeys
-        .map((k) => `${escapeIdentifier(k)} = excluded.${escapeIdentifier(k)}`)
-        .join(', ');
-      await tx.execute(
-        `INSERT INTO ${safeTable} (${cols}) VALUES (${placeholders}) ON CONFLICT (${safePk}) DO UPDATE SET ${updateClause}`,
-        values,
+      const upsertSql = getCachedSql(
+        `I\0${tableName}\0${primaryKey}\0${keys.join('\0')}`,
+        () => {
+          const cols = keys.map((k) => escapeIdentifier(k)).join(', ');
+          const placeholders = keys.map(() => '?').join(', ');
+          const updateClause = updateKeys
+            .map(
+              (k) => `${escapeIdentifier(k)} = excluded.${escapeIdentifier(k)}`,
+            )
+            .join(', ');
+          return `INSERT INTO ${safeTable} (${cols}) VALUES (${placeholders}) ON CONFLICT (${safePk}) DO UPDATE SET ${updateClause}`;
+        },
       );
+      await tx.execute(upsertSql, values);
     } else {
-      await tx.execute(
-        `INSERT OR IGNORE INTO ${safeTable} (${cols}) VALUES (${placeholders})`,
-        values,
+      const ignoreSql = getCachedSql(
+        `G\0${tableName}\0${primaryKey}\0${keys.join('\0')}`,
+        () => {
+          const cols = keys.map((k) => escapeIdentifier(k)).join(', ');
+          const placeholders = keys.map(() => '?').join(', ');
+          return `INSERT OR IGNORE INTO ${safeTable} (${cols}) VALUES (${placeholders})`;
+        },
       );
+      await tx.execute(ignoreSql, values);
     }
   }
 
@@ -197,7 +231,11 @@ export class TableManager {
       if (p && typeof p === 'object') {
         for (const k of Object.keys(p)) {
           keySet.add(k);
-          if (samplePayload[k] === undefined && p[k] !== undefined && p[k] !== null) {
+          if (
+            samplePayload[k] === undefined &&
+            p[k] !== undefined &&
+            p[k] !== null
+          ) {
             samplePayload[k] = p[k];
           }
         }
@@ -221,7 +259,9 @@ export class TableManager {
     const conflictSuffix =
       updateKeys.length > 0
         ? ` ON CONFLICT (${safePk}) DO UPDATE SET ${updateKeys
-            .map((k) => `${escapeIdentifier(k)} = excluded.${escapeIdentifier(k)}`)
+            .map(
+              (k) => `${escapeIdentifier(k)} = excluded.${escapeIdentifier(k)}`,
+            )
             .join(', ')}`
         : '';
     const insertVerb =

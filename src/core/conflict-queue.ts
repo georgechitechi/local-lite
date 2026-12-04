@@ -43,9 +43,7 @@ export interface ConflictResolutionClientLike {
 }
 
 export type ManualConflictChoice =
-  | 'local'
-  | 'remote'
-  | { merged: Record<string, unknown> };
+  'local' | 'remote' | { merged: Record<string, unknown> };
 
 function parseJsonSafe(raw: unknown): Record<string, unknown> | null {
   if (raw === null || raw === undefined) return null;
@@ -67,7 +65,8 @@ function mapConflictRow(r: Record<string, any>): ConflictQueueRecord {
     localRow: parseJsonSafe(r.local_row_json),
     localPayload: parseJsonSafe(r.local_payload_json),
     remotePayload: parseJsonSafe(r.remote_payload_json),
-    localTimestamp: r.local_timestamp != null ? Number(r.local_timestamp) : null,
+    localTimestamp:
+      r.local_timestamp != null ? Number(r.local_timestamp) : null,
     remoteTimestamp:
       r.remote_timestamp != null ? Number(r.remote_timestamp) : null,
     status: (r.status as ConflictQueueStatus) ?? 'PENDING',
@@ -142,7 +141,8 @@ export class ConflictQueueManager {
     const createdAt = Date.now();
     const localOp = context.localOutboxRecord?.operation ?? null;
     const remoteOp = context.remoteChange.operation;
-    const localRow = (context.localRow as Record<string, unknown> | null) ?? null;
+    const localRow =
+      (context.localRow as Record<string, unknown> | null) ?? null;
     const localPayload =
       (context.localOutboxRecord?.payload as Record<string, unknown> | null) ??
       null;

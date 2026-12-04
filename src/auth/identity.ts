@@ -1,4 +1,4 @@
-import { v5 as uuidv5 } from 'uuid';
+import { uuidv5 } from '../utils/uuid.js';
 
 export const DEFAULT_UNIFIED_EMAIL_NAMESPACE =
   '6ba7b810-9dad-11d1-80b4-00c04fd430c8';

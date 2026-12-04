@@ -323,7 +323,9 @@ export class SQLiteServerAuthStorage implements ServerAuthStorage {
       [now, id, now, maxAttempts],
     );
     const row = result?.[0] as Record<string, unknown> | undefined;
-    return Number(row?.affectedRows ?? row?.changes ?? row?.rowsAffected ?? 0) > 0;
+    return (
+      Number(row?.affectedRows ?? row?.changes ?? row?.rowsAffected ?? 0) > 0
+    );
   }
 }
 

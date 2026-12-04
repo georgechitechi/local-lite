@@ -1,3 +1,4 @@
+import { timingSafeEqual } from '../utils/crypto.js';
 import type {
   PaymentContext,
   PaymentInitiateInput,
@@ -10,12 +11,7 @@ import type {
 function timingSafeEqualHex(a: string, b: string): boolean {
   const left = a.trim().toLowerCase();
   const right = b.trim().toLowerCase();
-  if (!left || left.length !== right.length) return false;
-  let diff = 0;
-  for (let i = 0; i < left.length; i += 1) {
-    diff |= left.charCodeAt(i) ^ right.charCodeAt(i);
-  }
-  return diff === 0;
+  return left.length > 0 && timingSafeEqual(left, right);
 }
 
 async function hmacHex(
