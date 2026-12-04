@@ -109,6 +109,8 @@ export interface PaymentReservationRecord {
 }
 
 export interface PaymentReservationStore {
+  /** Optional startup hook for enforcing storage-level invariants. */
+  ensureSchema?: () => Promise<void>;
   findByActionId: (
     actionId: string,
   ) => Promise<PaymentReservationRecord | null>;
@@ -118,6 +120,7 @@ export interface PaymentReservationStore {
   findByProviderRef?: (
     providerRef: string,
   ) => Promise<PaymentReservationRecord | null>;
+  /** Must be atomic for a given actionId; concurrent duplicates must not both reserve. */
   reserve: (record: PaymentReservationRecord) => Promise<void>;
   markPending: (
     actionId: string,

@@ -107,6 +107,10 @@ export function createSqlPaymentStore(
   tableName = '_payment_requests',
 ): PaymentReservationStore {
   const table = quoteIdent(tableName, executor.dialect);
+  const uniqueActionIndex = quoteIdent(
+    `${tableName}_action_id_uq`,
+    executor.dialect,
+  );
   const mapRow = (row: any): PaymentReservationRecord | null => {
     if (!row) return null;
     return {
@@ -129,6 +133,11 @@ export function createSqlPaymentStore(
   };
 
   return {
+    async ensureSchema() {
+      await executor.execute(
+        `CREATE UNIQUE INDEX IF NOT EXISTS ${uniqueActionIndex} ON ${table} (action_id)`,
+      );
+    },
     async findByActionId(actionId) {
       const rows = await executor.query(
         `SELECT * FROM ${table} WHERE action_id = ? LIMIT 1`,
@@ -235,7 +244,26 @@ export function createPaymentServerHandler(
     return Boolean(await authenticate(request));
   };
 
+  let storeReady: Promise<void> | null = null;
+  const ensureStoreReady = async (): Promise<void> => {
+    if (!options.store.ensureSchema) return;
+    storeReady ??= options.store.ensureSchema();
+    await storeReady;
+  };
+
+  const duplicateResponse = (existing: PaymentReservationRecord): Response =>
+    Response.json({
+      success: true,
+      duplicate: true,
+      status: existing.status,
+      provider: existing.provider,
+      actionId: existing.actionId,
+      providerRef: existing.providerRef,
+      customerMessage: existing.customerMessage,
+    });
+
   async function handleInitiate(request: Request): Promise<Response> {
+    await ensureStoreReady();
     const body: any = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') {
       return Response.json({ error: 'Invalid JSON payload.' }, { status: 400 });
@@ -308,14 +336,7 @@ export function createPaymentServerHandler(
           { status: 409 },
         );
       }
-      return Response.json({
-        success: true,
-        duplicate: true,
-        status: existing.status,
-        provider: existing.provider,
-        providerRef: existing.providerRef,
-        customerMessage: existing.customerMessage,
-      });
+      return duplicateResponse(existing);
     }
 
     const callbackToken = createCallbackToken();
@@ -328,7 +349,7 @@ export function createPaymentServerHandler(
         })()
       : body?.callbackUrl;
 
-    await store.reserve({
+    const reservation: PaymentReservationRecord = {
       actionId,
       provider,
       currency,
@@ -339,7 +360,22 @@ export function createPaymentServerHandler(
       callbackHash: sha256Hex(callbackToken),
       status: 'initializing',
       metadata: intent?.metadata ?? body?.metadata,
-    });
+    };
+    try {
+      await store.reserve(reservation);
+    } catch (error) {
+      // A database unique constraint may win a concurrent reservation race.
+      const raced = await store.findByActionId(actionId);
+      if (
+        raced &&
+        raced.provider === provider &&
+        raced.currency === currency &&
+        Number(raced.amount) === amount
+      ) {
+        return duplicateResponse(raced);
+      }
+      throw error;
+    }
 
     try {
       const input: PaymentInitiateInput = {
