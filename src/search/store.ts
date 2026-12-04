@@ -46,7 +46,20 @@ export class SearchStore {
 
     // Delete existing entry if any
     await db.execute(`DELETE FROM ${ftsTable} WHERE row_id = ?;`, [rowId]);
+    await SearchStore.insertRow(db, table, rowId, columns, values);
+  }
 
+  /**
+   * Inserts a row into the FTS table without a preceding DELETE (fast path for bulk rebuilds).
+   */
+  static async insertRow(
+    db: DBExecutable,
+    table: string,
+    rowId: string,
+    columns: string[],
+    values: Record<string, any>,
+  ): Promise<void> {
+    const ftsTable = getFtsTableName(table);
     const cols = ['row_id', ...columns];
     const placeholders = cols.map(() => '?').join(', ');
     const params = [

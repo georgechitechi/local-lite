@@ -82,15 +82,26 @@ export class SearchManager {
       );
     }
 
-    await SearchStore.clearFts(this.db, table);
-    for (const record of records) {
-      await SearchStore.indexRow(
-        this.db,
-        table,
-        record.id,
-        config.columns,
-        record,
-      );
+    const runRebuild = async (exec: DBExecutable) => {
+      await SearchStore.clearFts(exec, table);
+      for (const record of records) {
+        await SearchStore.insertRow(
+          exec,
+          table,
+          record.id,
+          config.columns,
+          record,
+        );
+      }
+    };
+
+    const transactionalDb = this.db as DBExecutable & {
+      transaction?: <T>(action: (tx: DBExecutable) => Promise<T>) => Promise<T>;
+    };
+    if (typeof transactionalDb.transaction === 'function') {
+      await transactionalDb.transaction(runRebuild);
+    } else {
+      await runRebuild(this.db);
     }
   }
 

@@ -135,15 +135,42 @@ export class MemoryServerSyncStorage implements ServerSyncStorage {
   }> {
     const serverTime = Date.now();
 
-    // Filter log entries that belong to requested tables and happened strictly after `since`
-    const candidateEntries = this.changeLog.filter(
-      (entry) =>
-        (tables.length === 0 || tables.includes(entry.tableName)) &&
-        (entry.cursor > since || entry.timestamp > since),
-    );
+    // Use monotonic cursor when `since` is within the current cursor range;
+    // only fall back to wall-clock timestamp if the client cursor is ahead of
+    // this in-memory instance (e.g. after a server restart).
+    const useCursorFilter = since <= this.monotonicCursor;
+    const tableSet = tables.length > 0 ? new Set(tables) : null;
+    const paged: ServerSyncRecord[] = [];
+    let hasMore = false;
 
-    const hasMore = candidateEntries.length > limit;
-    const paged = candidateEntries.slice(0, limit);
+    let startIndex = 0;
+    if (useCursorFilter && this.changeLog.length > 0) {
+      // Binary search for the first entry with cursor > since (O(log N))
+      let lo = 0;
+      let hi = this.changeLog.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (this.changeLog[mid].cursor <= since) {
+          lo = mid + 1;
+        } else {
+          hi = mid;
+        }
+      }
+      startIndex = lo;
+    }
+
+    for (let i = startIndex; i < this.changeLog.length; i++) {
+      const entry = this.changeLog[i];
+      if (tableSet && !tableSet.has(entry.tableName)) continue;
+      if (useCursorFilter ? entry.cursor > since : entry.timestamp > since) {
+        if (paged.length < limit) {
+          paged.push(entry);
+        } else {
+          hasMore = true;
+          break;
+        }
+      }
+    }
 
     // Deduplicate by (tableName, rowId) to return the most recent delta for each row
     const latestMap = new Map<string, ServerSyncRecord>();

@@ -1379,24 +1379,92 @@ export class LocalFirstClient {
 
   /**
    * Convenience helper to insert an array of records into a table atomically.
+   * Uses multi-row SQL UPSERT chunking for high-throughput bulk ingestion.
    */
   async insertMany(
     tableName: string,
     records: Record<string, any>[],
     options: MutateOptions = {},
   ): Promise<string[]> {
+    if (!records || records.length === 0) return [];
+    if (records.length === 1) {
+      const pk = options.primaryKey ?? this.primaryKey;
+      const rowId = records[0][pk] || generateUUID();
+      return await this.batch(
+        [
+          {
+            tableName,
+            rowId: String(rowId),
+            operation: 'INSERT',
+            payload: records[0],
+            primaryKey: pk,
+          },
+        ],
+        options,
+      );
+    }
+
     const pk = options.primaryKey ?? this.primaryKey;
-    const mutations: BatchMutation[] = records.map((record) => {
-      const rowId = record[pk] || generateUUID();
-      return {
-        tableName,
-        rowId,
+    const timestamp = options.customTimestamp ?? Date.now();
+    const skipOutbox = options.skipOutbox ?? false;
+    const generatedIds: string[] = new Array(records.length);
+    const bulkRows: Array<{ rowId: string; payload: Record<string, any> }> =
+      new Array(records.length);
+    const pendingOutboxOps: SyncOperation[] = [];
+    const queuedEvents: TableChangeEvent[] = new Array(records.length);
+
+    for (let i = 0; i < records.length; i++) {
+      const record = records[i];
+      const rowId =
+        record && record[pk] !== undefined && record[pk] !== null
+          ? String(record[pk])
+          : generateUUID();
+      generatedIds[i] = rowId;
+      bulkRows[i] = { rowId, payload: record };
+      if (!skipOutbox) {
+        pendingOutboxOps.push({
+          id: generateUUID(),
+          tableName,
+          rowId,
+          operation: 'INSERT',
+          payload: record,
+          timestamp,
+        });
+      }
+      queuedEvents[i] = {
         operation: 'INSERT',
+        rowId,
         payload: record,
-        primaryKey: pk,
+        source: 'local',
       };
-    });
-    return await this.batch(mutations, options);
+    }
+
+    const executeInTx = async (tx: LocalTransaction) => {
+      await TableManager.applyBulkInserts(tx, tableName, bulkRows, pk, {
+        ...this.localMutationOptions(timestamp),
+        supportsMultiRow: Boolean(this.db.supportsSqlPushdown),
+      });
+      if (pendingOutboxOps.length > 0) {
+        await OutboxStore.insertRecords(tx, pendingOutboxOps);
+      }
+    };
+
+    if (options.tx) {
+      await executeInTx(options.tx);
+    } else {
+      await this.db.transaction(executeInTx);
+    }
+
+    for (let i = 0; i < queuedEvents.length; i++) {
+      this.events.emit(tableName, queuedEvents[i]);
+    }
+
+    if (pendingOutboxOps.length > 0) {
+      this.events.emit('sync_outbox', { operation: 'INSERT', rowId: 'batch' });
+      this.syncWorker.schedulePush(20);
+    }
+
+    return generatedIds;
   }
 
   /**

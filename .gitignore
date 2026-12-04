@@ -8,3 +8,4 @@ build/
 *.aab
 *.db
 benchmarks/*.json
+benchmarks/*.json

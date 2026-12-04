@@ -45,14 +45,17 @@ node benchmarks/run.ts --scale standard --json benchmarks/baseline.json
 node benchmarks/run.ts --scale standard --baseline benchmarks/baseline.json --fail-on-regression 15
 ```
 
-## Suites Included
+## Suites Included (12 Suites, 63 Benchmarks)
 
-1. **`hydration`** — Cold boot delta pull (`applyDeltasLocally`), `insertMany()` with/without outbox, and multi-table atomic `client.batch()`.
-2. **`offline-outbox`** — Optimistic `client.insert()` and `client.update()` latency (p50/p95/p99), outbox coalescing compaction under rapid draft storms, and outbox SQL aggregation/pagination.
-3. **`sync-e2e`** — Two real `LocalFirstClient` instances syncing over `SelfHostedRemoteAdapter` <-> `createSyncEndpoint()` (HTTP JSON framing, auth, 50-op outbox batches, cursor delta pull, and two-device incremental roundtrips).
-4. **`conflicts`** — 100% conflict storms during `applyDeltasLocally()` comparing `lastWriteWinsResolver` vs `createFieldMergeResolver` (3-way merge + `set-union`/`max` rules), plus pure PN-Counter & LWW-Element-Set CRDT merge throughput.
-5. **`queries`** — `findById`, batched `findByIds`, filtered/paginated `findMany`, `QueryBuilder` INNER JOIN, `client.aggregate()` KPIs, eager `.with()` vs manual N+1, and `.prepare()` query reuse.
-6. **`search`** — SQLite FTS5 `rebuildIndex()`, BM25 ranked `query()` (with and without row hydration + snippets), and live incremental auto-indexing on `insert()`.
-7. **`security-audit`** — Plaintext vs `FieldEncryptor` (AES-256-GCM) write/read roundtrip overhead, and `AuditManager` `record()` + `undo()` + `redo()` cycles.
-8. **`concurrency`** — Mixed UI reads (`findById`, `findMany`, `count`) executing concurrently with background `applyDeltasLocally()` and serialized `client.transaction()` writes in WAL mode.
-9. **`subsystems`** — `kvStore` set/get/delete, `actions` enqueue/cancel/prune, `storage` 16 KB SHA-256 blobs, and `exportTablesToJson()` / `importTablesFromJson()`.
+1. **`raw-baseline`** — Side-by-side overhead comparison of raw `node:sqlite` prepared statements vs `local-lite` (`findById`, `findMany`, single `insert`, bulk `insertMany`).
+2. **`hydration`** — Cold boot delta pull (`applyDeltasLocally`), `insertMany()` with/without outbox, and multi-table atomic `client.batch()`.
+3. **`offline-outbox`** — Optimistic `client.insert()` and `client.update()` latency (p50/p95/p99), outbox coalescing compaction under rapid draft storms, and outbox SQL aggregation/pagination.
+4. **`sync-e2e`** — Two real `LocalFirstClient` instances syncing over `SelfHostedRemoteAdapter` <-> `createSyncEndpoint()` (HTTP JSON framing, auth, 50-op outbox batches, cursor delta pull, incremental roundtrips, plus an 80ms 4G RTT local-first UX comparison).
+5. **`conflicts`** — 100% conflict storms during `applyDeltasLocally()` comparing `lastWriteWinsResolver` vs `createFieldMergeResolver` (3-way merge + `set-union`/`max` rules), plus pure PN-Counter & LWW-Element-Set CRDT merge throughput.
+6. **`queries`** — `findById`, batched `findByIds`, filtered/paginated `findMany`, `QueryBuilder` INNER JOIN, `client.aggregate()` KPIs, eager `.with()` vs manual N+1, and `.prepare()` query reuse.
+7. **`reactive-fanout`** — Write latency and bulk `applyDeltasLocally()` fanout with 0, 10, and 25 active `subscribeLiveQuery()` UI subscribers.
+8. **`search`** — SQLite FTS5 `rebuildIndex()`, BM25 ranked `query()` (with and without row hydration + snippets), and live incremental auto-indexing on `insert()`.
+9. **`security-audit`** — Plaintext vs `FieldEncryptor` (AES-256-GCM) write/read roundtrip overhead, and `AuditManager` `record()` + `undo()` + `redo()` cycles.
+10. **`concurrency`** — Mixed UI reads (`findById`, `findMany`, `count`) executing concurrently with background `applyDeltasLocally()` and serialized `client.transaction()` writes in WAL mode.
+11. **`scaling-maintenance`** — Latency and on-disk `.db + -wal` footprint across 1k → 5k → 15k+ rows, plus crash recovery (`resetStaleProcessing`), `getStorageStats()`, `checkpoint('TRUNCATE')`, and `vacuum()`.
+12. **`subsystems`** — `kvStore` set/get/delete, `actions` enqueue/cancel/prune, `storage` 16 KB SHA-256 blobs, and `exportTablesToJson()` / `importTablesFromJson()`.

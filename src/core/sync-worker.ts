@@ -34,7 +34,7 @@ const REACT_NATIVE_PKG = ['react', 'native'].join('-');
 const PUSH_BATCH_SIZE = 50;
 
 /** Maximum incoming delta changes applied in a single database transaction. */
-const DELTA_CHUNK_SIZE = 250;
+const DELTA_CHUNK_SIZE = 100;
 
 /** Default timeout in milliseconds for remote push/pull requests. */
 const DEFAULT_REQUEST_TIMEOUT_MS = 30000;
@@ -1011,9 +1011,13 @@ export class SyncWorker {
         this.events.emit(item.event, item.data);
       }
 
-      // Yield between chunks if there are multiple chunks
+      // Yield between chunks if there are multiple chunks (prefer setImmediate to avoid 15ms timer granularity)
       if (totalChanges > DELTA_CHUNK_SIZE && !isLastChunk) {
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise<void>((resolve) =>
+          typeof setImmediate === 'function'
+            ? setImmediate(resolve)
+            : setTimeout(resolve, 0),
+        );
       }
     }
 

@@ -9,19 +9,182 @@
     "totalMemoryGb": 15.67,
     "storageMode": "disk",
     "scale": "standard",
-    "timestamp": "2026-12-03T19:00:00.163Z",
-    "gitSha": "60e482c"
+    "timestamp": "2026-12-03T19:53:33.504Z",
+    "gitSha": "3ccd298"
   },
-  "totalDurationMs": 3400.76,
+  "totalDurationMs": 7492.14,
   "results": [
+    {
+      "suite": "Raw SQLite vs local-lite (Overhead Tax)",
+      "name": "[Raw SQLite] SELECT by PK",
+      "description": "Direct node:sqlite stmt.get(id) baseline",
+      "operations": 150,
+      "totalMs": 0.83,
+      "opsPerSec": 181532,
+      "latency": {
+        "minMs": 0.005,
+        "p50Ms": 0.005,
+        "p95Ms": 0.006,
+        "p99Ms": 0.01,
+        "maxMs": 0.013,
+        "meanMs": 0.005,
+        "stdDevMs": 0.001,
+        "cvPct": 17.65,
+        "iqrMs": 0
+      },
+      "heapDeltaKb": 286.52
+    },
+    {
+      "suite": "Raw SQLite vs local-lite (Overhead Tax)",
+      "name": "[local-lite] client.findById()",
+      "description": "Same PK lookup via LocalFirstClient",
+      "operations": 150,
+      "totalMs": 1.17,
+      "opsPerSec": 128634,
+      "latency": {
+        "minMs": 0.007,
+        "p50Ms": 0.007,
+        "p95Ms": 0.009,
+        "p99Ms": 0.015,
+        "maxMs": 0.017,
+        "meanMs": 0.007,
+        "stdDevMs": 0.001,
+        "cvPct": 18.42,
+        "iqrMs": 0
+      },
+      "heapDeltaKb": 326.73,
+      "note": "+0.002ms p50 vs raw SQLite (1.40x)"
+    },
+    {
+      "suite": "Raw SQLite vs local-lite (Overhead Tax)",
+      "name": "[Raw SQLite] Filtered + paginated",
+      "description": "Direct prepared SELECT WHERE ... ORDER BY ... LIMIT 25",
+      "operations": 150,
+      "totalMs": 68.17,
+      "opsPerSec": 2200,
+      "latency": {
+        "minMs": 0.238,
+        "p50Ms": 0.45,
+        "p95Ms": 0.65,
+        "p99Ms": 0.738,
+        "maxMs": 0.926,
+        "meanMs": 0.454,
+        "stdDevMs": 0.137,
+        "cvPct": 30.25,
+        "iqrMs": 0.228
+      },
+      "heapDeltaKb": -2774.83
+    },
+    {
+      "suite": "Raw SQLite vs local-lite (Overhead Tax)",
+      "name": "[local-lite] client.findMany()",
+      "description": "Same query through SQL pushdown compiler",
+      "operations": 150,
+      "totalMs": 82.67,
+      "opsPerSec": 1814,
+      "latency": {
+        "minMs": 0.288,
+        "p50Ms": 0.537,
+        "p95Ms": 0.901,
+        "p99Ms": 0.982,
+        "maxMs": 1.759,
+        "meanMs": 0.55,
+        "stdDevMs": 0.196,
+        "cvPct": 35.59,
+        "iqrMs": 0.238
+      },
+      "heapDeltaKb": -1755.65,
+      "note": "+0.087ms p50 vs raw SQLite (1.19x)"
+    },
+    {
+      "suite": "Raw SQLite vs local-lite (Overhead Tax)",
+      "name": "[Raw SQLite] Single INSERT",
+      "description": "Direct prepared INSERT into tasks",
+      "operations": 150,
+      "totalMs": 41.38,
+      "opsPerSec": 3625,
+      "latency": {
+        "minMs": 0.05,
+        "p50Ms": 0.067,
+        "p95Ms": 0.255,
+        "p99Ms": 4.319,
+        "maxMs": 22.255,
+        "meanMs": 0.276,
+        "stdDevMs": 1.836,
+        "cvPct": 665.89,
+        "iqrMs": 0.046
+      },
+      "heapDeltaKb": 102.66
+    },
+    {
+      "suite": "Raw SQLite vs local-lite (Overhead Tax)",
+      "name": "[local-lite] insert() skipOutbox",
+      "description": "LocalFirstClient insert without outbox tracking",
+      "operations": 150,
+      "totalMs": 27.9,
+      "opsPerSec": 5377,
+      "latency": {
+        "minMs": 0.063,
+        "p50Ms": 0.076,
+        "p95Ms": 0.142,
+        "p99Ms": 0.682,
+        "maxMs": 13.828,
+        "meanMs": 0.186,
+        "stdDevMs": 1.12,
+        "cvPct": 603.01,
+        "iqrMs": 0.026
+      },
+      "heapDeltaKb": 2705.69,
+      "note": "+0.009ms p50 vs raw SQLite (1.13x)"
+    },
+    {
+      "suite": "Raw SQLite vs local-lite (Overhead Tax)",
+      "name": "[local-lite] insert() with outbox",
+      "description": "Full transactional dual-write (table + sync_outbox)",
+      "operations": 150,
+      "totalMs": 38.77,
+      "opsPerSec": 3869,
+      "latency": {
+        "minMs": 0.114,
+        "p50Ms": 0.142,
+        "p95Ms": 0.42,
+        "p99Ms": 4.511,
+        "maxMs": 4.864,
+        "meanMs": 0.258,
+        "stdDevMs": 0.628,
+        "cvPct": 243.17,
+        "iqrMs": 0.054
+      },
+      "heapDeltaKb": -4872.37,
+      "note": "+0.075ms p50 vs raw SQLite (2.12x — includes atomic outbox TX)"
+    },
+    {
+      "suite": "Raw SQLite vs local-lite (Overhead Tax)",
+      "name": "[Raw SQLite] Bulk TX (1000 rows)",
+      "description": "Single BEGIN/COMMIT prepared INSERT loop",
+      "operations": 1000,
+      "totalMs": 8.56,
+      "opsPerSec": 116756,
+      "heapDeltaKb": 372.71
+    },
+    {
+      "suite": "Raw SQLite vs local-lite (Overhead Tax)",
+      "name": "[local-lite] insertMany (1000 rows)",
+      "description": "Atomic insertMany() with outbox dual-write",
+      "operations": 1000,
+      "totalMs": 33.71,
+      "opsPerSec": 29664,
+      "heapDeltaKb": 4243.65,
+      "note": "3.94x raw SQLite (8.6ms vs 33.7ms, includes outbox + events)"
+    },
     {
       "suite": "Cold Boot & Bulk Hydration",
       "name": "applyDeltasLocally() cold pull",
       "description": "Chunked remote delta hydration into SQLite with checkpointing and reactive event emission",
       "operations": 2600,
-      "totalMs": 150.7,
-      "opsPerSec": 17252,
-      "heapDeltaKb": 3584.07,
+      "totalMs": 173.37,
+      "opsPerSec": 14997,
+      "heapDeltaKb": 7992.5,
       "note": "2,500 task events emitted"
     },
     {
@@ -29,9 +192,9 @@
       "name": "insertMany() with outbox",
       "description": "Bulk offline task insertion with atomic dual-write to sync_outbox",
       "operations": 2500,
-      "totalMs": 97.9,
-      "opsPerSec": 25535,
-      "heapDeltaKb": -2795.55,
+      "totalMs": 87.27,
+      "opsPerSec": 28646,
+      "heapDeltaKb": -2472.43,
       "note": "2,500 outbox rows queued"
     },
     {
@@ -39,61 +202,67 @@
       "name": "insertMany() skipOutbox",
       "description": "Bulk local-only insertion bypassing outbox tracking",
       "operations": 2500,
-      "totalMs": 49.81,
-      "opsPerSec": 50194,
-      "heapDeltaKb": 3625.59
+      "totalMs": 51.26,
+      "opsPerSec": 48774,
+      "heapDeltaKb": 3452.55
     },
     {
       "suite": "Cold Boot & Bulk Hydration",
       "name": "client.batch() multi-table",
       "description": "Atomic cross-table batch (projects + tasks + comments) with outbox",
       "operations": 1100,
-      "totalMs": 27.58,
-      "opsPerSec": 39885,
-      "heapDeltaKb": 639.18
+      "totalMs": 29.67,
+      "opsPerSec": 37079,
+      "heapDeltaKb": 576.73
     },
     {
       "suite": "Offline Writes & Outbox Coalescing",
       "name": "client.insert() optimistic write",
       "description": "Standalone dual-write (SQLite row + outbox record)",
       "operations": 150,
-      "totalMs": 27.44,
-      "opsPerSec": 5466,
+      "totalMs": 32.32,
+      "opsPerSec": 4641,
       "latency": {
-        "minMs": 0.091,
-        "p50Ms": 0.115,
-        "p95Ms": 0.196,
-        "p99Ms": 3.828,
-        "maxMs": 4.535,
-        "meanMs": 0.182
+        "minMs": 0.094,
+        "p50Ms": 0.124,
+        "p95Ms": 0.378,
+        "p99Ms": 3.346,
+        "maxMs": 5.319,
+        "meanMs": 0.215,
+        "stdDevMs": 0.501,
+        "cvPct": 233.06,
+        "iqrMs": 0.073
       },
-      "heapDeltaKb": 3156.81
+      "heapDeltaKb": 3151.52
     },
     {
       "suite": "Offline Writes & Outbox Coalescing",
       "name": "client.update() optimistic write",
       "description": "Standalone row update + outbox record",
       "operations": 150,
-      "totalMs": 17.77,
-      "opsPerSec": 8440,
+      "totalMs": 17.27,
+      "opsPerSec": 8684,
       "latency": {
-        "minMs": 0.063,
-        "p50Ms": 0.078,
+        "minMs": 0.064,
+        "p50Ms": 0.08,
         "p95Ms": 0.162,
-        "p99Ms": 0.527,
-        "maxMs": 4.168,
-        "meanMs": 0.118
+        "p99Ms": 0.434,
+        "maxMs": 3.618,
+        "meanMs": 0.115,
+        "stdDevMs": 0.29,
+        "cvPct": 252.68,
+        "iqrMs": 0.019
       },
-      "heapDeltaKb": 1961.88
+      "heapDeltaKb": 1963.2
     },
     {
       "suite": "Offline Writes & Outbox Coalescing",
       "name": "Draft storm (coalesceOutbox: false)",
       "description": "100 offline drafts x 5 edits each",
       "operations": 600,
-      "totalMs": 79.4,
-      "opsPerSec": 7557,
-      "heapDeltaKb": -8272.09,
+      "totalMs": 79.26,
+      "opsPerSec": 7570,
+      "heapDeltaKb": 7987.35,
       "note": "outbox rows: 600/600 (0% compacted)"
     },
     {
@@ -101,43 +270,49 @@
       "name": "OutboxStore.getCounts() SQL agg",
       "description": "SQL GROUP BY status aggregation over pending outbox",
       "operations": 150,
-      "totalMs": 4.95,
-      "opsPerSec": 30291,
+      "totalMs": 4.83,
+      "opsPerSec": 31073,
       "latency": {
         "minMs": 0.03,
-        "p50Ms": 0.031,
-        "p95Ms": 0.039,
-        "p99Ms": 0.056,
-        "maxMs": 0.15,
-        "meanMs": 0.033
+        "p50Ms": 0.032,
+        "p95Ms": 0.034,
+        "p99Ms": 0.049,
+        "maxMs": 0.053,
+        "meanMs": 0.032,
+        "stdDevMs": 0.003,
+        "cvPct": 8.08,
+        "iqrMs": 0.001
       },
-      "heapDeltaKb": 318.13
+      "heapDeltaKb": 318.12
     },
     {
       "suite": "Offline Writes & Outbox Coalescing",
       "name": "getOutboxRecords() paginated (50)",
       "description": "Indexed ORDER BY timestamp DESC LIMIT 50 OFFSET 50",
       "operations": 150,
-      "totalMs": 126.25,
-      "opsPerSec": 1188,
+      "totalMs": 117.64,
+      "opsPerSec": 1275,
       "latency": {
-        "minMs": 0.65,
-        "p50Ms": 0.69,
-        "p95Ms": 1.359,
-        "p99Ms": 1.631,
-        "maxMs": 4.559,
-        "meanMs": 0.841
+        "minMs": 0.659,
+        "p50Ms": 0.723,
+        "p95Ms": 1.1,
+        "p99Ms": 1.439,
+        "maxMs": 1.614,
+        "meanMs": 0.784,
+        "stdDevMs": 0.148,
+        "cvPct": 18.93,
+        "iqrMs": 0.13
       },
-      "heapDeltaKb": 7909.36
+      "heapDeltaKb": -7977.16
     },
     {
       "suite": "Offline Writes & Outbox Coalescing",
       "name": "Draft storm (coalesceOutbox: true)",
       "description": "100 offline drafts x 5 edits each",
       "operations": 600,
-      "totalMs": 96.6,
-      "opsPerSec": 6211,
-      "heapDeltaKb": -7580.93,
+      "totalMs": 90.31,
+      "opsPerSec": 6644,
+      "heapDeltaKb": 8716.36,
       "note": "outbox rows: 100/600 (83% compacted)"
     },
     {
@@ -145,19 +320,19 @@
       "name": "Device A outbox drain (push)",
       "description": "Pushes offline backlog in 50-op HTTP JSON batches to createSyncEndpoint()",
       "operations": 600,
-      "totalMs": 17.48,
-      "opsPerSec": 34316,
-      "heapDeltaKb": -10976.88,
+      "totalMs": 27.88,
+      "opsPerSec": 21520,
+      "heapDeltaKb": -10340.79,
       "note": "12 HTTP push batches (50 ops/batch)"
     },
     {
       "suite": "End-to-End Self-Hosted Sync",
       "name": "Device B full delta pull",
-      "description": "Pulls all synced rows over HTTP JSON and applies them locally to SQLite",
-      "operations": 600,
-      "totalMs": 33.01,
-      "opsPerSec": 18178,
-      "heapDeltaKb": 1071.74,
+      "description": "Pulls synced rows over HTTP JSON and applies them locally to SQLite",
+      "operations": 500,
+      "totalMs": 38.59,
+      "opsPerSec": 12957,
+      "heapDeltaKb": 3745.53,
       "note": "500 rows materialized on Device B"
     },
     {
@@ -165,370 +340,715 @@
       "name": "Two-device incremental roundtrip",
       "description": "Device A update -> pushLocalChanges() -> Device B pullRemoteChanges()",
       "operations": 50,
-      "totalMs": 790.98,
-      "opsPerSec": 63,
+      "totalMs": 948.99,
+      "opsPerSec": 53,
       "latency": {
-        "minMs": 7.837,
-        "p50Ms": 15.97,
-        "p95Ms": 24.913,
-        "p99Ms": 39.872,
-        "maxMs": 39.872,
-        "meanMs": 15.818
+        "minMs": 8.191,
+        "p50Ms": 16.802,
+        "p95Ms": 32.111,
+        "p99Ms": 36.707,
+        "maxMs": 36.707,
+        "meanMs": 18.978,
+        "stdDevMs": 6.655,
+        "cvPct": 35.07,
+        "iqrMs": 8.662
       },
-      "heapDeltaKb": 4451.18
+      "heapDeltaKb": 10751.08
+    },
+    {
+      "suite": "End-to-End Self-Hosted Sync",
+      "name": "Local-first UI write (80ms 4G net)",
+      "description": "Optimistic client.insert() returns immediately while sync happens asynchronously",
+      "operations": 10,
+      "totalMs": 0.95,
+      "opsPerSec": 10501,
+      "latency": {
+        "minMs": 0.078,
+        "p50Ms": 0.082,
+        "p95Ms": 0.134,
+        "p99Ms": 0.134,
+        "maxMs": 0.134,
+        "meanMs": 0.095,
+        "stdDevMs": 0.02,
+        "cvPct": 21.22,
+        "iqrMs": 0.021
+      },
+      "heapDeltaKb": 170.8,
+      "note": "1158x faster UI response than blocking 4G REST (95.0ms)"
+    },
+    {
+      "suite": "End-to-End Self-Hosted Sync",
+      "name": "Cloud-blocking write (80ms 4G net)",
+      "description": "Traditional REST POST waiting for 80ms 4G network roundtrip before UI updates",
+      "operations": 10,
+      "totalMs": 994.59,
+      "opsPerSec": 10,
+      "latency": {
+        "minMs": 83.076,
+        "p50Ms": 94.952,
+        "p95Ms": 153.328,
+        "p99Ms": 153.328,
+        "maxMs": 153.328,
+        "meanMs": 99.454,
+        "stdDevMs": 18.887,
+        "cvPct": 18.99,
+        "iqrMs": 8.584
+      },
+      "heapDeltaKb": 270.7
     },
     {
       "suite": "Conflict Resolution & CRDTs",
       "name": "Conflict storm (last-write-wins)",
       "description": "100% conflicting remote deltas resolved via outbox index lookup + LWW",
       "operations": 600,
-      "totalMs": 38.19,
-      "opsPerSec": 15711,
-      "heapDeltaKb": -24163.17
+      "totalMs": 28.74,
+      "opsPerSec": 20880,
+      "heapDeltaKb": 5244.4
     },
     {
       "suite": "Conflict Resolution & CRDTs",
       "name": "Conflict storm (3-way field-merge)",
       "description": "100% conflicting deltas merged field-by-field with set-union & max CRDT rules",
       "operations": 600,
-      "totalMs": 40.44,
-      "opsPerSec": 14835,
-      "heapDeltaKb": 10633.71
+      "totalMs": 35.9,
+      "opsPerSec": 16714,
+      "heapDeltaKb": -18794.68
     },
     {
       "suite": "Conflict Resolution & CRDTs",
       "name": "CRDT merges (PN-Counter + LWW-Set)",
       "description": "In-memory state merges for distributed counters and element sets",
       "operations": 25000,
-      "totalMs": 14.89,
-      "opsPerSec": 1679115,
-      "heapDeltaKb": 6776.48
+      "totalMs": 12.97,
+      "opsPerSec": 1928209,
+      "heapDeltaKb": 6688.21
     },
     {
       "suite": "Real-World App Queries",
       "name": "findById() PK lookup",
       "description": "Primary key point lookup over 2,500 tasks",
       "operations": 150,
-      "totalMs": 1.31,
-      "opsPerSec": 114539,
+      "totalMs": 1.24,
+      "opsPerSec": 121046,
       "latency": {
-        "minMs": 0.005,
-        "p50Ms": 0.005,
-        "p95Ms": 0.006,
-        "p99Ms": 0.027,
-        "maxMs": 0.044,
-        "meanMs": 0.006
+        "minMs": 0.007,
+        "p50Ms": 0.007,
+        "p95Ms": 0.012,
+        "p99Ms": 0.016,
+        "maxMs": 0.018,
+        "meanMs": 0.008,
+        "stdDevMs": 0.002,
+        "cvPct": 23.12,
+        "iqrMs": 0.001
       },
-      "heapDeltaKb": -30913.9
+      "heapDeltaKb": 583.95
     },
     {
       "suite": "Real-World App Queries",
       "name": "findByIds() batched (25 ids)",
       "description": "Single-trip WHERE id IN (...) batch hydration",
       "operations": 150,
-      "totalMs": 5.81,
-      "opsPerSec": 25802,
+      "totalMs": 10.54,
+      "opsPerSec": 14228,
       "latency": {
-        "minMs": 0.037,
-        "p50Ms": 0.038,
-        "p95Ms": 0.045,
-        "p99Ms": 0.047,
-        "maxMs": 0.047,
-        "meanMs": 0.039
+        "minMs": 0.057,
+        "p50Ms": 0.066,
+        "p95Ms": 0.1,
+        "p99Ms": 0.121,
+        "maxMs": 0.152,
+        "meanMs": 0.07,
+        "stdDevMs": 0.014,
+        "cvPct": 20.63,
+        "iqrMs": 0.015
       },
-      "heapDeltaKb": 6039.55
+      "heapDeltaKb": 6036.3
     },
     {
       "suite": "Real-World App Queries",
       "name": "findMany() filtered + paginated",
       "description": "WHERE status IN (...) AND priority >= 3 ORDER BY updated_at DESC LIMIT 25",
       "operations": 150,
-      "totalMs": 46.1,
-      "opsPerSec": 3254,
+      "totalMs": 85.47,
+      "opsPerSec": 1755,
       "latency": {
-        "minMs": 0.178,
-        "p50Ms": 0.308,
-        "p95Ms": 0.414,
-        "p99Ms": 0.597,
-        "maxMs": 0.71,
-        "meanMs": 0.307
+        "minMs": 0.291,
+        "p50Ms": 0.556,
+        "p95Ms": 0.921,
+        "p99Ms": 1.113,
+        "maxMs": 1.132,
+        "meanMs": 0.569,
+        "stdDevMs": 0.169,
+        "cvPct": 29.64,
+        "iqrMs": 0.21
       },
-      "heapDeltaKb": 6355.84
+      "heapDeltaKb": 6490.45
     },
     {
       "suite": "Real-World App Queries",
       "name": "QueryBuilder INNER JOIN + sort",
       "description": "tasks JOIN projects filtered by status & priority",
       "operations": 100,
-      "totalMs": 30.66,
-      "opsPerSec": 3262,
+      "totalMs": 56.77,
+      "opsPerSec": 1761,
       "latency": {
-        "minMs": 0.287,
-        "p50Ms": 0.298,
-        "p95Ms": 0.344,
-        "p99Ms": 0.416,
-        "maxMs": 0.447,
-        "meanMs": 0.306
+        "minMs": 0.448,
+        "p50Ms": 0.496,
+        "p95Ms": 0.823,
+        "p99Ms": 0.975,
+        "maxMs": 1.269,
+        "meanMs": 0.567,
+        "stdDevMs": 0.141,
+        "cvPct": 24.93,
+        "iqrMs": 0.138
       },
-      "heapDeltaKb": 5808.54
+      "heapDeltaKb": 5804.15
     },
     {
       "suite": "Real-World App Queries",
       "name": "QueryBuilder aggregate() KPIs",
       "description": "Single SQL pass: count + sum/avg/min/max story_points",
       "operations": 150,
-      "totalMs": 29.07,
-      "opsPerSec": 5160,
+      "totalMs": 47.76,
+      "opsPerSec": 3141,
       "latency": {
-        "minMs": 0.175,
-        "p50Ms": 0.189,
-        "p95Ms": 0.22,
-        "p99Ms": 0.358,
-        "maxMs": 0.396,
-        "meanMs": 0.194
+        "minMs": 0.269,
+        "p50Ms": 0.287,
+        "p95Ms": 0.452,
+        "p99Ms": 0.536,
+        "maxMs": 0.883,
+        "meanMs": 0.318,
+        "stdDevMs": 0.075,
+        "cvPct": 23.45,
+        "iqrMs": 0.059
       },
-      "heapDeltaKb": 2030.58
+      "heapDeltaKb": 2034.37
     },
     {
       "suite": "Real-World App Queries",
       "name": "QueryBuilder .with() eager load",
       "description": "Load 20 active projects + all their tasks in 2 SQL trips",
       "operations": 60,
-      "totalMs": 36.77,
-      "opsPerSec": 1632,
+      "totalMs": 81.62,
+      "opsPerSec": 735,
       "latency": {
-        "minMs": 0.534,
-        "p50Ms": 0.573,
-        "p95Ms": 0.867,
-        "p99Ms": 0.93,
-        "maxMs": 0.93,
-        "meanMs": 0.613
+        "minMs": 0.9,
+        "p50Ms": 1.342,
+        "p95Ms": 1.881,
+        "p99Ms": 2.358,
+        "maxMs": 2.358,
+        "meanMs": 1.359,
+        "stdDevMs": 0.318,
+        "cvPct": 23.4,
+        "iqrMs": 0.484
       },
-      "heapDeltaKb": -18909.34,
-      "note": "1.64x faster p50 than N+1 (0.94ms)"
+      "heapDeltaKb": -19340.8,
+      "note": "0.93x faster p50 than N+1 (1.25ms)"
     },
     {
       "suite": "Real-World App Queries",
       "name": "Manual N+1 relation queries",
       "description": "Same 20 projects loaded via 1 + N individual queries",
       "operations": 60,
-      "totalMs": 51.99,
-      "opsPerSec": 1154,
+      "totalMs": 91.64,
+      "opsPerSec": 655,
       "latency": {
-        "minMs": 0.623,
-        "p50Ms": 0.942,
-        "p95Ms": 1.147,
-        "p99Ms": 1.897,
-        "maxMs": 1.897,
-        "meanMs": 0.866
+        "minMs": 0.959,
+        "p50Ms": 1.254,
+        "p95Ms": 2.249,
+        "p99Ms": 7.64,
+        "maxMs": 7.64,
+        "meanMs": 1.526,
+        "stdDevMs": 0.923,
+        "cvPct": 60.48,
+        "iqrMs": 0.709
       },
-      "heapDeltaKb": 15931.13
+      "heapDeltaKb": 15933.94
     },
     {
       "suite": "Real-World App Queries",
       "name": "QueryBuilder .prepare() reuse",
       "description": "Pre-compiled SQL + params executed repeatedly",
       "operations": 150,
-      "totalMs": 8.58,
-      "opsPerSec": 17492,
+      "totalMs": 10.02,
+      "opsPerSec": 14964,
       "latency": {
-        "minMs": 0.044,
-        "p50Ms": 0.056,
-        "p95Ms": 0.066,
-        "p99Ms": 0.093,
-        "maxMs": 0.142,
-        "meanMs": 0.057
+        "minMs": 0.046,
+        "p50Ms": 0.06,
+        "p95Ms": 0.108,
+        "p99Ms": 0.143,
+        "maxMs": 0.158,
+        "meanMs": 0.067,
+        "stdDevMs": 0.019,
+        "cvPct": 28.35,
+        "iqrMs": 0.01
       },
-      "heapDeltaKb": 3576.74
+      "heapDeltaKb": 3576.2
+    },
+    {
+      "suite": "Reactive UI Subscriber Fanout",
+      "name": "insert() with 0 liveQuery subs",
+      "description": "Optimistic insert + reactive fanout to 0 mounted list views",
+      "operations": 50,
+      "totalMs": 23.58,
+      "opsPerSec": 2121,
+      "latency": {
+        "minMs": 0.162,
+        "p50Ms": 0.318,
+        "p95Ms": 0.663,
+        "p99Ms": 7.063,
+        "maxMs": 7.063,
+        "meanMs": 0.471,
+        "stdDevMs": 0.95,
+        "cvPct": 201.8,
+        "iqrMs": 0.171
+      },
+      "heapDeltaKb": 1062.27
+    },
+    {
+      "suite": "Reactive UI Subscriber Fanout",
+      "name": "insert() with 10 liveQuery subs",
+      "description": "Optimistic insert + reactive fanout to 10 mounted list views",
+      "operations": 50,
+      "totalMs": 69.11,
+      "opsPerSec": 724,
+      "latency": {
+        "minMs": 0.679,
+        "p50Ms": 1.125,
+        "p95Ms": 2.492,
+        "p99Ms": 7.791,
+        "maxMs": 7.791,
+        "meanMs": 1.381,
+        "stdDevMs": 1.031,
+        "cvPct": 74.66,
+        "iqrMs": 0.587
+      },
+      "heapDeltaKb": 15797.33,
+      "note": "530 liveQuery re-executions triggered"
+    },
+    {
+      "suite": "Reactive UI Subscriber Fanout",
+      "name": "insert() with 25 liveQuery subs",
+      "description": "Optimistic insert + reactive fanout to 25 mounted list views",
+      "operations": 50,
+      "totalMs": 115.01,
+      "opsPerSec": 435,
+      "latency": {
+        "minMs": 1.352,
+        "p50Ms": 1.717,
+        "p95Ms": 3.621,
+        "p99Ms": 20.633,
+        "maxMs": 20.633,
+        "meanMs": 2.299,
+        "stdDevMs": 2.675,
+        "cvPct": 116.34,
+        "iqrMs": 0.732
+      },
+      "heapDeltaKb": 11793.13,
+      "note": "1,325 liveQuery re-executions triggered"
+    },
+    {
+      "suite": "Reactive UI Subscriber Fanout",
+      "name": "applyDeltas(100) + 0 liveQuery",
+      "description": "Sync pull of 100 rows with 0 active liveQuery views",
+      "operations": 100,
+      "totalMs": 16.16,
+      "opsPerSec": 6190,
+      "heapDeltaKb": 622.74
+    },
+    {
+      "suite": "Reactive UI Subscriber Fanout",
+      "name": "applyDeltas(100) + 10 liveQuery",
+      "description": "Sync pull of 100 rows with 10 active liveQuery views",
+      "operations": 100,
+      "totalMs": 241.84,
+      "opsPerSec": 413,
+      "heapDeltaKb": -14879.05,
+      "note": "1,000 liveQuery refreshes fired (un-batched)"
     },
     {
       "suite": "Full-Text Search (FTS5)",
       "name": "search.rebuildIndex() FTS5",
       "description": "Indexes 1,500 task titles & descriptions into FTS5",
       "operations": 1500,
-      "totalMs": 424.59,
-      "opsPerSec": 3533,
-      "heapDeltaKb": 7322.59
+      "totalMs": 505.69,
+      "opsPerSec": 2966,
+      "heapDeltaKb": 7329.16
     },
     {
       "suite": "Full-Text Search (FTS5)",
       "name": "search.query() BM25 + hydration",
       "description": "Prefix-matched FTS5 query with BM25 ranking, snippets, and full row hydration (limit 20)",
       "operations": 150,
-      "totalMs": 108.57,
-      "opsPerSec": 1382,
+      "totalMs": 135.28,
+      "opsPerSec": 1109,
       "latency": {
-        "minMs": 0.607,
-        "p50Ms": 0.657,
-        "p95Ms": 1.008,
-        "p99Ms": 1.586,
-        "maxMs": 1.647,
-        "meanMs": 0.723
+        "minMs": 0.629,
+        "p50Ms": 0.767,
+        "p95Ms": 1.432,
+        "p99Ms": 1.925,
+        "maxMs": 2.02,
+        "meanMs": 0.901,
+        "stdDevMs": 0.287,
+        "cvPct": 31.83,
+        "iqrMs": 0.386
       },
-      "heapDeltaKb": -19604.62
+      "heapDeltaKb": -19568.24
     },
     {
       "suite": "Full-Text Search (FTS5)",
       "name": "search.query() FTS5-only",
       "description": "Prefix-matched FTS5 query without SQLite row hydration",
       "operations": 150,
-      "totalMs": 81.6,
-      "opsPerSec": 1838,
+      "totalMs": 106.56,
+      "opsPerSec": 1408,
       "latency": {
-        "minMs": 0.467,
-        "p50Ms": 0.496,
-        "p95Ms": 0.734,
-        "p99Ms": 0.968,
-        "maxMs": 1.485,
-        "meanMs": 0.544
+        "minMs": 0.474,
+        "p50Ms": 0.6,
+        "p95Ms": 1.283,
+        "p99Ms": 1.463,
+        "maxMs": 2.009,
+        "meanMs": 0.71,
+        "stdDevMs": 0.264,
+        "cvPct": 37.24,
+        "iqrMs": 0.346
       },
-      "heapDeltaKb": 2463.52
+      "heapDeltaKb": 2463.88
     },
     {
       "suite": "Full-Text Search (FTS5)",
       "name": "insert() with live FTS5 auto-index",
       "description": "Optimistic insert triggering reactive FTS5 incremental indexing",
       "operations": 80,
-      "totalMs": 49.26,
-      "opsPerSec": 1624,
+      "totalMs": 62.33,
+      "opsPerSec": 1283,
       "latency": {
-        "minMs": 0.482,
-        "p50Ms": 0.524,
-        "p95Ms": 0.829,
-        "p99Ms": 4.782,
-        "maxMs": 4.782,
-        "meanMs": 0.615
+        "minMs": 0.498,
+        "p50Ms": 0.61,
+        "p95Ms": 1.083,
+        "p99Ms": 9.282,
+        "maxMs": 9.282,
+        "meanMs": 0.778,
+        "stdDevMs": 0.972,
+        "cvPct": 124.87,
+        "iqrMs": 0.184
       },
-      "heapDeltaKb": 1958.92
+      "heapDeltaKb": 2018.53
     },
     {
       "suite": "Security (AES-256-GCM) & Audit Trail",
       "name": "Plaintext insert + findById",
       "description": "Baseline unencrypted write + read roundtrip",
       "operations": 120,
-      "totalMs": 15.56,
-      "opsPerSec": 7711,
+      "totalMs": 25.87,
+      "opsPerSec": 4639,
       "latency": {
-        "minMs": 0.066,
-        "p50Ms": 0.083,
-        "p95Ms": 0.146,
-        "p99Ms": 0.728,
-        "maxMs": 4.138,
-        "meanMs": 0.129
+        "minMs": 0.068,
+        "p50Ms": 0.141,
+        "p95Ms": 0.316,
+        "p99Ms": 0.865,
+        "maxMs": 6.385,
+        "meanMs": 0.215,
+        "stdDevMs": 0.575,
+        "cvPct": 267.44,
+        "iqrMs": 0.096
       },
-      "heapDeltaKb": 2235.58
+      "heapDeltaKb": 2296.86
     },
     {
       "suite": "Security (AES-256-GCM) & Audit Trail",
       "name": "AES-256-GCM FieldEncryptor roundtrip",
       "description": "Encrypt 2 columns -> insert -> findById -> decrypt 2 columns",
       "operations": 120,
-      "totalMs": 37.82,
-      "opsPerSec": 3173,
+      "totalMs": 44.04,
+      "opsPerSec": 2725,
       "latency": {
-        "minMs": 0.228,
-        "p50Ms": 0.268,
-        "p95Ms": 0.46,
-        "p99Ms": 0.974,
-        "maxMs": 1.123,
-        "meanMs": 0.314
+        "minMs": 0.221,
+        "p50Ms": 0.327,
+        "p95Ms": 0.589,
+        "p99Ms": 0.905,
+        "maxMs": 1.148,
+        "meanMs": 0.366,
+        "stdDevMs": 0.147,
+        "cvPct": 40.14,
+        "iqrMs": 0.185
       },
-      "heapDeltaKb": 4712.59,
-      "note": "+0.18ms p50 crypto overhead vs plaintext"
+      "heapDeltaKb": 4617.78,
+      "note": "+0.19ms p50 crypto overhead vs plaintext"
     },
     {
       "suite": "Security (AES-256-GCM) & Audit Trail",
       "name": "AuditManager record + undo + redo",
       "description": "Records row diff in _audit_log, reverts via undo(), then reapplies via redo()",
       "operations": 60,
-      "totalMs": 23.37,
-      "opsPerSec": 2567,
+      "totalMs": 28.02,
+      "opsPerSec": 2141,
       "latency": {
-        "minMs": 0.286,
-        "p50Ms": 0.303,
-        "p95Ms": 0.467,
-        "p99Ms": 4.405,
-        "maxMs": 4.405,
-        "meanMs": 0.389
+        "minMs": 0.296,
+        "p50Ms": 0.337,
+        "p95Ms": 0.756,
+        "p99Ms": 4.06,
+        "maxMs": 4.06,
+        "meanMs": 0.466,
+        "stdDevMs": 0.501,
+        "cvPct": 107.4,
+        "iqrMs": 0.125
       },
-      "heapDeltaKb": 2899.28
+      "heapDeltaKb": 2827.87
     },
     {
       "suite": "WAL Mixed Read/Write Contention",
       "name": "Mixed UI reads + sync deltas + txs",
       "description": "300 UI reads + 40 serialized txs + 300 synced deltas in parallel",
       "operations": 640,
-      "totalMs": 63.01,
-      "opsPerSec": 10157,
+      "totalMs": 61.51,
+      "opsPerSec": 10404,
       "latency": {
-        "minMs": 25.165,
-        "p50Ms": 25.769,
-        "p95Ms": 26.582,
-        "p99Ms": 26.666,
-        "maxMs": 26.88,
-        "meanMs": 25.866
+        "minMs": 27.063,
+        "p50Ms": 27.901,
+        "p95Ms": 28.838,
+        "p99Ms": 28.907,
+        "maxMs": 29.209,
+        "meanMs": 28.073,
+        "stdDevMs": 0.504,
+        "cvPct": 1.79,
+        "iqrMs": 0.83
       },
       "note": "read latency shown; 0 locking errors"
+    },
+    {
+      "suite": "Dataset Scaling & Maintenance",
+      "name": "Scale 1k rows: findById()",
+      "description": "PK lookup at 1,000 rows",
+      "operations": 80,
+      "totalMs": 0.64,
+      "opsPerSec": 124786,
+      "latency": {
+        "minMs": 0.007,
+        "p50Ms": 0.007,
+        "p95Ms": 0.012,
+        "p99Ms": 0.035,
+        "maxMs": 0.035,
+        "meanMs": 0.008,
+        "stdDevMs": 0.003,
+        "cvPct": 41.96,
+        "iqrMs": 0
+      },
+      "heapDeltaKb": 312.26,
+      "note": "DB+WAL on disk: 1.05 MB",
+      "diskFootprintKb": 1074.08
+    },
+    {
+      "suite": "Dataset Scaling & Maintenance",
+      "name": "Scale 1k rows: findMany(25)",
+      "description": "Indexed filtered + sorted page at 1,000 rows",
+      "operations": 80,
+      "totalMs": 20.74,
+      "opsPerSec": 3857,
+      "latency": {
+        "minMs": 0.158,
+        "p50Ms": 0.262,
+        "p95Ms": 0.378,
+        "p99Ms": 0.511,
+        "maxMs": 0.511,
+        "meanMs": 0.259,
+        "stdDevMs": 0.068,
+        "cvPct": 26.3,
+        "iqrMs": 0.058
+      },
+      "heapDeltaKb": 3386.38
+    },
+    {
+      "suite": "Dataset Scaling & Maintenance",
+      "name": "Scale 5k rows: findById()",
+      "description": "PK lookup at 5,000 rows",
+      "operations": 80,
+      "totalMs": 0.71,
+      "opsPerSec": 113363,
+      "latency": {
+        "minMs": 0.007,
+        "p50Ms": 0.007,
+        "p95Ms": 0.018,
+        "p99Ms": 0.022,
+        "maxMs": 0.022,
+        "meanMs": 0.009,
+        "stdDevMs": 0.004,
+        "cvPct": 40.93,
+        "iqrMs": 0
+      },
+      "heapDeltaKb": 312.05,
+      "note": "DB+WAL on disk: 3.00 MB",
+      "diskFootprintKb": 3073.73
+    },
+    {
+      "suite": "Dataset Scaling & Maintenance",
+      "name": "Scale 5k rows: findMany(25)",
+      "description": "Indexed filtered + sorted page at 5,000 rows",
+      "operations": 80,
+      "totalMs": 48.69,
+      "opsPerSec": 1643,
+      "latency": {
+        "minMs": 0.379,
+        "p50Ms": 0.578,
+        "p95Ms": 0.878,
+        "p99Ms": 1.681,
+        "maxMs": 1.681,
+        "meanMs": 0.608,
+        "stdDevMs": 0.19,
+        "cvPct": 31.33,
+        "iqrMs": 0.179
+      },
+      "heapDeltaKb": -28415.1
+    },
+    {
+      "suite": "Dataset Scaling & Maintenance",
+      "name": "Scale 15k rows: findById()",
+      "description": "PK lookup at 15,000 rows",
+      "operations": 80,
+      "totalMs": 0.61,
+      "opsPerSec": 132013,
+      "latency": {
+        "minMs": 0.007,
+        "p50Ms": 0.007,
+        "p95Ms": 0.008,
+        "p99Ms": 0.013,
+        "maxMs": 0.013,
+        "meanMs": 0.007,
+        "stdDevMs": 0.001,
+        "cvPct": 10.05,
+        "iqrMs": 0
+      },
+      "heapDeltaKb": 312.11,
+      "note": "DB+WAL on disk: 15.03 MB",
+      "diskFootprintKb": 15387.59
+    },
+    {
+      "suite": "Dataset Scaling & Maintenance",
+      "name": "Scale 15k rows: findMany(25)",
+      "description": "Indexed filtered + sorted page at 15,000 rows",
+      "operations": 80,
+      "totalMs": 120.94,
+      "opsPerSec": 661,
+      "latency": {
+        "minMs": 1.02,
+        "p50Ms": 1.419,
+        "p95Ms": 2.324,
+        "p99Ms": 4.238,
+        "maxMs": 4.238,
+        "meanMs": 1.511,
+        "stdDevMs": 0.478,
+        "cvPct": 31.65,
+        "iqrMs": 0.221
+      },
+      "heapDeltaKb": 3389.16
+    },
+    {
+      "suite": "Dataset Scaling & Maintenance",
+      "name": "Crash recovery (PROCESSING->PENDING)",
+      "description": "Resets 300 interrupted outbox records after simulated crash",
+      "operations": 300,
+      "totalMs": 0.74,
+      "opsPerSec": 407609,
+      "heapDeltaKb": 5.11,
+      "note": "300 pending restored, 0 stuck"
+    },
+    {
+      "suite": "Dataset Scaling & Maintenance",
+      "name": "maintenance.getStorageStats()",
+      "description": "Inspects table row counts, outbox stats, and SQLite page count",
+      "operations": 1,
+      "totalMs": 0.48,
+      "opsPerSec": 2094,
+      "heapDeltaKb": 22.27,
+      "note": "7.23 MB (1850 pages)"
+    },
+    {
+      "suite": "Dataset Scaling & Maintenance",
+      "name": "maintenance.checkpoint(TRUNCATE)",
+      "description": "Flushes WAL frames into main DB file and truncates WAL",
+      "operations": 1,
+      "totalMs": 14.71,
+      "opsPerSec": 68,
+      "heapDeltaKb": 8.73,
+      "note": "15.03 MB -> 7.26 MB"
+    },
+    {
+      "suite": "Dataset Scaling & Maintenance",
+      "name": "maintenance.vacuum()",
+      "description": "Reclaims space after deleting 3,000 rows",
+      "operations": 3000,
+      "totalMs": 47.15,
+      "opsPerSec": 63623,
+      "heapDeltaKb": 8.6,
+      "note": "disk: 11.59 MB (-23% vs pre-maintenance)"
     },
     {
       "suite": "Subsystems (KV, Actions, Blobs, Export)",
       "name": "kvStore set + get + delete",
       "description": "Typed JSON preference write, read, and delete cycle",
       "operations": 100,
-      "totalMs": 8.36,
-      "opsPerSec": 11962,
+      "totalMs": 11.17,
+      "opsPerSec": 8951,
       "latency": {
-        "minMs": 0.06,
-        "p50Ms": 0.077,
-        "p95Ms": 0.13,
-        "p99Ms": 0.156,
-        "maxMs": 0.157,
-        "meanMs": 0.083
+        "minMs": 0.062,
+        "p50Ms": 0.088,
+        "p95Ms": 0.21,
+        "p99Ms": 0.272,
+        "maxMs": 0.273,
+        "meanMs": 0.111,
+        "stdDevMs": 0.054,
+        "cvPct": 48.45,
+        "iqrMs": 0.081
       },
-      "heapDeltaKb": 889.82
+      "heapDeltaKb": 897.79
     },
     {
       "suite": "Subsystems (KV, Actions, Blobs, Export)",
       "name": "actions.enqueue() + cancel()",
       "description": "Offline transactional action queue write & cancellation",
       "operations": 80,
-      "totalMs": 13.1,
-      "opsPerSec": 6109,
+      "totalMs": 14.05,
+      "opsPerSec": 5692,
       "latency": {
-        "minMs": 0.074,
-        "p50Ms": 0.08,
-        "p95Ms": 0.174,
-        "p99Ms": 5.575,
-        "maxMs": 5.575,
-        "meanMs": 0.164
+        "minMs": 0.078,
+        "p50Ms": 0.085,
+        "p95Ms": 0.25,
+        "p99Ms": 5.251,
+        "maxMs": 5.251,
+        "meanMs": 0.175,
+        "stdDevMs": 0.574,
+        "cvPct": 326.99,
+        "iqrMs": 0.036
       },
-      "heapDeltaKb": 783.88
+      "heapDeltaKb": 781.15
     },
     {
       "suite": "Subsystems (KV, Actions, Blobs, Export)",
       "name": "storage 16KB blob + SHA-256",
       "description": "Save 16 KB attachment with SHA-256 hash, read, delete",
       "operations": 40,
-      "totalMs": 20.92,
-      "opsPerSec": 1912,
+      "totalMs": 15.56,
+      "opsPerSec": 2571,
       "latency": {
-        "minMs": 0.215,
-        "p50Ms": 0.235,
-        "p95Ms": 0.635,
-        "p99Ms": 8.973,
-        "maxMs": 8.973,
-        "meanMs": 0.523
+        "minMs": 0.221,
+        "p50Ms": 0.252,
+        "p95Ms": 0.564,
+        "p99Ms": 3.283,
+        "maxMs": 3.283,
+        "meanMs": 0.389,
+        "stdDevMs": 0.479,
+        "cvPct": 123.19,
+        "iqrMs": 0.153
       },
-      "heapDeltaKb": 652.95
+      "heapDeltaKb": 651.46
     },
     {
       "suite": "Subsystems (KV, Actions, Blobs, Export)",
       "name": "exportTablesToJson()",
       "description": "Full multi-table JSON export (1,100 rows)",
       "operations": 1100,
-      "totalMs": 3.15,
-      "opsPerSec": 349750,
-      "heapDeltaKb": 2205.66,
+      "totalMs": 3.58,
+      "opsPerSec": 307031,
+      "heapDeltaKb": 2213.49,
       "note": "489.0 KB JSON"
     },
     {
@@ -536,9 +1056,9 @@
       "name": "importTablesFromJson()",
       "description": "Full multi-table JSON restore (1,100 rows, skipOutbox)",
       "operations": 1100,
-      "totalMs": 19.72,
-      "opsPerSec": 55775,
-      "heapDeltaKb": 15981.16
+      "totalMs": 23.78,
+      "opsPerSec": 46259,
+      "heapDeltaKb": -14232.92
     }
   ]
 }

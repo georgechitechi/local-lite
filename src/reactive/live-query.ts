@@ -18,6 +18,9 @@ export function subscribeLiveQuery<T = Record<string, unknown>>(
 ): { refresh: () => Promise<void>; dispose: () => void } {
   let active = true;
   let current: LiveQueryState<T> = { data: [], loading: true, error: null };
+  let scheduled = false;
+  let running = false;
+  let rerun = false;
 
   const refresh = async () => {
     try {
@@ -39,12 +42,39 @@ export function subscribeLiveQuery<T = Record<string, unknown>>(
     }
   };
 
+  /**
+   * Coalesces bursts of row-level change events (e.g. from applyDeltasLocally or insertMany)
+   * into a single SQLite refresh per microtask, with single-flight trailing re-execution.
+   */
+  const scheduleRefresh = () => {
+    if (!active) return;
+    if (running) {
+      rerun = true;
+      return;
+    }
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(async () => {
+      scheduled = false;
+      if (!active) return;
+      running = true;
+      try {
+        do {
+          rerun = false;
+          await refresh();
+        } while (rerun && active);
+      } finally {
+        running = false;
+      }
+    });
+  };
+
   void refresh();
   const unsubTable = client.events.on(tableName, () => {
-    void refresh();
+    scheduleRefresh();
   });
   const unsubReset = client.events.on('reset', () => {
-    void refresh();
+    scheduleRefresh();
   });
 
   return {

@@ -79,6 +79,9 @@ export class OutboxStore {
     await db.execute(
       `CREATE INDEX IF NOT EXISTS idx_sync_outbox_row ON sync_outbox (table_name, row_id, timestamp);`,
     );
+    await db.execute(
+      `CREATE INDEX IF NOT EXISTS idx_sync_outbox_ts ON sync_outbox (timestamp DESC);`,
+    );
   }
 
   /**

@@ -162,6 +162,78 @@ export const syncE2EScenario: BenchmarkScenario = {
           },
         }),
       );
+
+      // 4. Local-First UX Proof under 4G Mobile Network (80ms RTT)
+      const simulatedRttMs = 80;
+      const networkIters = 10;
+      const slowFetch: typeof fetch = async (input, init) => {
+        await new Promise((r) => setTimeout(r, simulatedRttMs));
+        return await inProcessFetch(input, init);
+      };
+
+      const localWriteEntry = await measureLatency({
+        suite: SUITE,
+        name: 'Local-first UI write (80ms 4G net)',
+        description:
+          'Optimistic client.insert() returns immediately while sync happens asynchronously',
+        iterations: networkIters,
+        warmup: 2,
+        fn: async (i) => {
+          await clientA.insert('tasks', {
+            id: `lf-4g-${i}`,
+            project_id: 'proj-00000',
+            title: `Field inspection #${i}`,
+            status: 'in_progress',
+            priority: 4,
+            story_points: 2,
+            created_at: Date.now(),
+            updated_at: Date.now(),
+          });
+        },
+      });
+
+      const cloudBlockingEntry = await measureLatency({
+        suite: SUITE,
+        name: 'Cloud-blocking write (80ms 4G net)',
+        description:
+          'Traditional REST POST waiting for 80ms 4G network roundtrip before UI updates',
+        iterations: networkIters,
+        warmup: 1,
+        fn: async (i) => {
+          await slowFetch('http://localhost/api/sync', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: 'Bearer bench-sync-secret',
+            },
+            body: JSON.stringify({
+              operations: [
+                {
+                  id: `cloud-op-${i}`,
+                  tableName: 'tasks',
+                  rowId: `cloud-4g-${i}`,
+                  operation: 'INSERT',
+                  payload: { id: `cloud-4g-${i}`, title: `Cloud #${i}` },
+                  timestamp: Date.now(),
+                },
+              ],
+            }),
+          });
+        },
+      });
+
+      if (
+        localWriteEntry.latency &&
+        cloudBlockingEntry.latency &&
+        localWriteEntry.latency.p50Ms > 0
+      ) {
+        const uxSpeedup = Math.round(
+          cloudBlockingEntry.latency.p50Ms / localWriteEntry.latency.p50Ms,
+        );
+        localWriteEntry.note = `${uxSpeedup}x faster UI response than blocking 4G REST (${cloudBlockingEntry.latency.p50Ms.toFixed(1)}ms)`;
+      }
+      results.push(localWriteEntry);
+      results.push(cloudBlockingEntry);
     } finally {
       await clientA.close().catch(() => {});
       await clientB.close().catch(() => {});

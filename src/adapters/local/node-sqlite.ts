@@ -22,7 +22,7 @@ export class NodeSQLiteAdapter implements LocalDBAdapter {
   private db: NodeSqliteDatabaseSync;
   private txQueue: Promise<any> = Promise.resolve();
   private statementCache: Map<string, NodeSqliteStatement> = new Map();
-  private readonly maxCacheSize = 100;
+  private readonly maxCacheSize = 250;
 
   constructor(nodeSqliteDb: any) {
     this.db = nodeSqliteDb as NodeSqliteDatabaseSync;
@@ -30,14 +30,18 @@ export class NodeSQLiteAdapter implements LocalDBAdapter {
 
   private getStatement(sql: string): NodeSqliteStatement {
     let stmt = this.statementCache.get(sql);
-    if (!stmt) {
-      if (this.statementCache.size >= this.maxCacheSize) {
-        const oldestKey = this.statementCache.keys().next().value;
-        if (oldestKey) this.statementCache.delete(oldestKey);
-      }
-      stmt = this.db.prepare(sql);
+    if (stmt) {
+      // LRU refresh: move recently used statement to the end
+      this.statementCache.delete(sql);
       this.statementCache.set(sql, stmt);
+      return stmt;
     }
+    if (this.statementCache.size >= this.maxCacheSize) {
+      const oldestKey = this.statementCache.keys().next().value;
+      if (oldestKey) this.statementCache.delete(oldestKey);
+    }
+    stmt = this.db.prepare(sql);
+    this.statementCache.set(sql, stmt);
     return stmt;
   }
 

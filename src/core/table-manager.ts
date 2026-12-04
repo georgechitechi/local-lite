@@ -15,6 +15,8 @@ export interface TableMutationOptions {
   touchColumn?: string | null;
   /** Value written to `touchColumn`. Default: current time as an ISO string. */
   touchValue?: any;
+  /** Whether the underlying adapter supports multi-row VALUES (...), (...) syntax. Default: true. */
+  supportsMultiRow?: boolean;
 }
 
 const defaultSchemaManager = new SchemaManager();
@@ -153,6 +155,131 @@ export class TableManager {
         `INSERT OR IGNORE INTO ${safeTable} (${cols}) VALUES (${placeholders})`,
         values,
       );
+    }
+  }
+
+  /**
+   * High-throughput bulk UPSERT for homogeneous INSERT batches (e.g. insertMany).
+   * Ensures schema once, chunks multi-row VALUES statements within SQLite's parameter limit,
+   * and falls back transparently to per-row applyMutation if a custom/mock adapter rejects multi-row syntax.
+   */
+  static async applyBulkInserts(
+    tx: LocalTransaction,
+    tableName: string,
+    rows: Array<{ rowId: string; payload: Record<string, any> | null }>,
+    primaryKey: string = 'id',
+    options?: TableMutationOptions,
+  ): Promise<void> {
+    if (!rows || rows.length === 0) return;
+
+    const safeTable = escapeIdentifier(tableName);
+    const safePk = escapeIdentifier(primaryKey);
+    const sm = options?.schemaManager ?? defaultSchemaManager;
+
+    if (options?.autoSchema) {
+      await sm.ensureTable(tx, tableName, primaryKey);
+    }
+
+    const touchCol = options?.touchColumn ?? null;
+    const shouldTouch =
+      Boolean(touchCol) &&
+      (Boolean(options?.autoSchema) ||
+        (await sm.tableHasColumn(tx, tableName, touchCol as string)));
+    const touchValue = shouldTouch
+      ? (options?.touchValue ?? new Date().toISOString())
+      : undefined;
+
+    // Collect union of all keys and ensure columns once
+    const keySet = new Set<string>([primaryKey]);
+    const samplePayload: Record<string, any> = {};
+    for (const item of rows) {
+      const p = item.payload;
+      if (p && typeof p === 'object') {
+        for (const k of Object.keys(p)) {
+          keySet.add(k);
+          if (samplePayload[k] === undefined && p[k] !== undefined && p[k] !== null) {
+            samplePayload[k] = p[k];
+          }
+        }
+      }
+    }
+    if (shouldTouch && touchCol) {
+      keySet.add(touchCol);
+      if (samplePayload[touchCol] === undefined) {
+        samplePayload[touchCol] = touchValue;
+      }
+    }
+
+    if (options?.autoSchema) {
+      await sm.ensureColumns(tx, tableName, samplePayload, primaryKey);
+    }
+
+    const keys = Array.from(keySet);
+    const updateKeys = keys.filter((k) => k !== primaryKey);
+    const colsSql = keys.map((k) => escapeIdentifier(k)).join(', ');
+    const rowPlaceholder = `(${keys.map(() => '?').join(', ')})`;
+    const conflictSuffix =
+      updateKeys.length > 0
+        ? ` ON CONFLICT (${safePk}) DO UPDATE SET ${updateKeys
+            .map((k) => `${escapeIdentifier(k)} = excluded.${escapeIdentifier(k)}`)
+            .join(', ')}`
+        : '';
+    const insertVerb =
+      updateKeys.length > 0 ? 'INSERT INTO' : 'INSERT OR IGNORE INTO';
+
+    // Stay safely under SQLite's 999 bind parameter limit
+    const useMultiRow = options?.supportsMultiRow !== false;
+    const chunkSize = useMultiRow
+      ? Math.max(1, Math.min(50, Math.floor(900 / keys.length)))
+      : 1;
+
+    for (let i = 0; i < rows.length; i += chunkSize) {
+      const chunk = rows.slice(i, i + chunkSize);
+      const valueClauses: string[] = new Array(chunk.length);
+      const params: any[] = [];
+
+      for (let r = 0; r < chunk.length; r++) {
+        valueClauses[r] = rowPlaceholder;
+        const item = chunk[r];
+        const p = item.payload;
+        for (let c = 0; c < keys.length; c++) {
+          const k = keys[c];
+          if (k === primaryKey) {
+            params.push(item.rowId);
+          } else if (
+            shouldTouch &&
+            k === touchCol &&
+            (!p || p[k] === undefined || p[k] === null)
+          ) {
+            params.push(formatValueForStorage(touchValue));
+          } else {
+            const rawVal = p ? p[k] : null;
+            params.push(
+              rawVal === undefined ? null : formatValueForStorage(rawVal),
+            );
+          }
+        }
+      }
+
+      try {
+        await tx.execute(
+          `${insertVerb} ${safeTable} (${colsSql}) VALUES ${valueClauses.join(', ')}${conflictSuffix}`,
+          params,
+        );
+      } catch {
+        // Transparent fallback for mock drivers or custom adapters without multi-row upsert support
+        for (const item of chunk) {
+          await TableManager.applyMutation(
+            tx,
+            tableName,
+            item.rowId,
+            'INSERT',
+            item.payload,
+            primaryKey,
+            options,
+          );
+        }
+      }
     }
   }
 
