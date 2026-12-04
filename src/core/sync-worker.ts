@@ -907,10 +907,79 @@ export class SyncWorker {
           chunk.map((c) => c.rowId),
         );
 
+        const supportsMultiRow = Boolean(this.db.supportsSqlPushdown);
+        let bulkTable: string | null = null;
+        let bulkInserts: Array<{
+          rowId: string;
+          payload: Record<string, any> | null;
+        }> = [];
+
+        const flushBulkInserts = async () => {
+          if (bulkInserts.length === 0 || !bulkTable) return;
+          const targetTable = bulkTable;
+          const batch = bulkInserts;
+          bulkTable = null;
+          bulkInserts = [];
+          if (batch.length === 1) {
+            await TableManager.applyMutation(
+              tx,
+              targetTable,
+              batch[0].rowId,
+              'INSERT',
+              batch[0].payload,
+              this.primaryKey,
+              {
+                autoSchema: this.autoSchema,
+                schemaManager: this.schemaManager,
+              },
+            );
+          } else {
+            await TableManager.applyBulkInserts(
+              tx,
+              targetTable,
+              batch,
+              this.primaryKey,
+              {
+                autoSchema: this.autoSchema,
+                schemaManager: this.schemaManager,
+                supportsMultiRow: true,
+              },
+            );
+          }
+        };
+
         for (const change of chunk) {
           const outboxKey = `${change.tableName}:${change.rowId}`;
           // 1. Check in-memory map for pending local mutations for this (table_name, row_id)
           const localPendingRecord = pendingOutboxMap.get(outboxKey);
+
+          // Fast path: batch consecutive non-conflicting INSERTs for the same table
+          if (
+            supportsMultiRow &&
+            !localPendingRecord &&
+            change.operation === 'INSERT'
+          ) {
+            if (bulkTable && bulkTable !== change.tableName) {
+              await flushBulkInserts();
+            }
+            bulkTable = change.tableName;
+            bulkInserts.push({
+              rowId: change.rowId,
+              payload: change.payload ?? null,
+            });
+            queuedEvents.push({
+              event: change.tableName,
+              data: {
+                operation: change.operation,
+                rowId: change.rowId,
+                payload: change.payload,
+                source: 'remote',
+              },
+            });
+            continue;
+          }
+
+          await flushBulkInserts();
 
           // 2. Conflict resolution if there is a pending local change
           if (localPendingRecord) {
@@ -992,6 +1061,8 @@ export class SyncWorker {
             },
           });
         }
+
+        await flushBulkInserts();
 
         // Advance durable checkpoint only when a valid pull timestamp was provided
         if (

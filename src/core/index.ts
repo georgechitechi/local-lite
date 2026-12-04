@@ -4,6 +4,7 @@ export * from './types.js';
 export * from './query.js';
 export * from './sync-worker.js';
 export * from './conflict.js';
+export * from './conflict-queue.js';
 export * from './outbox-store.js';
 export * from './command-outbox.js';
 export * from './meta-store.js';
@@ -14,6 +15,7 @@ export * from './maintenance.js';
 export * from './field-encryption.js';
 export * from './audit.js';
 export * from '../reactive/event-emitter.js';
+export * from '../reactive/tab-coordinator.js';
 export * from '../adapters/network/index.js';
 export type {
   LocalDBAdapter,

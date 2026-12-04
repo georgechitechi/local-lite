@@ -6,6 +6,10 @@ import {
   type LWWElementSetState,
   type PNCounterState,
 } from '../../dist/core/conflict.js';
+import {
+  ConflictQueueManager,
+  createManualConflictResolver,
+} from '../../dist/core/conflict-queue.js';
 import type { DeltaChange } from '../../dist/core/types.js';
 import {
   createBenchClient,
@@ -161,6 +165,80 @@ export const conflictsScenario: BenchmarkScenario = {
                 timestamp: baseTs + 5000,
                 changes: incoming,
               });
+            },
+          }),
+        );
+      } finally {
+        await env.cleanup();
+      }
+    }
+
+    // 2b. Manual ConflictQueueManager record + flush + resolve workflow
+    {
+      const manualCount = Math.min(100, conflictCount);
+      const env = await createBenchClient(storageMode, 'conflicts-manual-queue', {
+        tables: ['tasks'],
+      });
+      try {
+        await createRealisticSchema(env.db.adapter);
+        const queue = new ConflictQueueManager(env.db.adapter);
+        await queue.initialize();
+        (env.client.syncWorker as any).conflictResolver =
+          createManualConflictResolver(queue, 'keep-local');
+
+        const baseTs = 1760000000000;
+        const seedRows = Array.from({ length: manualCount }, (_, i) => ({
+          id: `mq-${i}`,
+          project_id: 'proj-00001',
+          assignee_id: 'user-local',
+          title: `Local draft ${i}`,
+          description: 'Offline edit',
+          status: 'in_progress',
+          priority: 2,
+          story_points: 3,
+          labels: '["local"]',
+          due_at: baseTs + 86_400_000,
+          created_at: baseTs,
+          updated_at: baseTs + 1000,
+        }));
+        await env.client.insertMany('tasks', seedRows, {
+          customTimestamp: baseTs + 1000,
+        });
+
+        const incoming: DeltaChange[] = Array.from(
+          { length: manualCount },
+          (_, i) => ({
+            tableName: 'tasks',
+            rowId: `mq-${i}`,
+            operation: 'UPDATE' as const,
+            payload: {
+              id: `mq-${i}`,
+              title: `Remote draft ${i}`,
+              status: 'review',
+            },
+            timestamp: baseTs + 2000,
+          }),
+        );
+
+        results.push(
+          await measureWorkload({
+            suite: SUITE,
+            name: 'ConflictQueueManager capture+resolve',
+            description:
+              'Captures manual conflicts into _sync_conflicts, flushes, and resolves them',
+            operations: manualCount * 2,
+            fn: async () => {
+              await env.client.syncWorker.applyDeltasLocally({
+                timestamp: baseTs + 5000,
+                changes: incoming,
+              });
+              const pending = await queue.listConflicts({ status: 'PENDING' });
+              for (const item of pending) {
+                await queue.resolveConflict(env.client, item.id, {
+                  merged: { title: `Merged ${item.rowId}`, status: 'done' },
+                });
+              }
+              return `${pending.length} conflicts queued & resolved`;
             },
           }),
         );

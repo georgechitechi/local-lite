@@ -93,7 +93,7 @@ describe('Phase 2: Adapters & Framework Bindings', () => {
     expect(deltas.changes).toHaveLength(1);
     expect(deltas.changes[0].rowId).toBe('t1');
     expect(queries[2].sql).toContain('"updated_at" > $1 AND "workspace_id" = $2');
-    expect(queries[2].params).toEqual([50, 'ws-1', 500]);
+    expect(queries[2].params).toEqual([50, 'ws-1', 501]);
   });
 
   it('SelfHostedRemoteAdapter uses WebSocket when wsUrl is provided', () => {

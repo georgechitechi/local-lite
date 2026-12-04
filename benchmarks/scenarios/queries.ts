@@ -210,6 +210,27 @@ export const queriesScenario: BenchmarkScenario = {
           },
         }),
       );
+
+      // 8. Slow-query observability instrumentation overhead (slowQueryThresholdMs enabled)
+      let slowHits = 0;
+      (env.client as any).slowQueryThresholdMs = 50;
+      (env.client as any).onSlowQuery = () => {
+        slowHits += 1;
+      };
+      results.push(
+        await measureLatency({
+          suite: SUITE,
+          name: 'QueryBuilder + slowQuery hook',
+          description: 'Same prepared query with slowQueryThresholdMs=50 active',
+          iterations: iters,
+          warmup,
+          fn: async (i) => {
+            const p = projects[Math.abs(i) % projects.length];
+            await prepared.execute([p.id, ...prepared.params.slice(1)]);
+          },
+          note: `${slowHits} slow queries (>50ms)`,
+        }),
+      );
     } finally {
       await env.cleanup();
     }

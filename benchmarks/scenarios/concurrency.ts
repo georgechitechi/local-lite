@@ -90,28 +90,49 @@ export const concurrencyScenario: BenchmarkScenario = {
           }),
       );
 
-      const readPromises = Array.from({ length: readCount }, async (_, i) => {
-        const t0 = performance.now();
-        try {
-          if (i % 3 === 0) {
-            await env.client.findById('tasks', tasks[i % tasks.length].id);
-          } else if (i % 3 === 1) {
-            await env.client.findMany('tasks', {
-              where: { status: 'in_progress' },
-              orderBy: 'updated_at',
-              order: 'desc',
-              limit: 20,
-            });
-          } else {
-            await env.client.from('tasks').where('priority', '$gte', 4).count();
+      // Interleave realistic UI read waves (8 concurrent reads per tick) while
+      // background delta sync and serialized transactions write continuously.
+      const readWorker = async () => {
+        const waveSize = 8;
+        for (let offset = 0; offset < readCount; offset += waveSize) {
+          const end = Math.min(readCount, offset + waveSize);
+          const wave: Promise<void>[] = [];
+          for (let i = offset; i < end; i++) {
+            wave.push(
+              (async () => {
+                const t0 = performance.now();
+                try {
+                  if (i % 3 === 0) {
+                    await env.client.findById(
+                      'tasks',
+                      tasks[i % tasks.length].id,
+                    );
+                  } else if (i % 3 === 1) {
+                    await env.client.findMany('tasks', {
+                      where: { status: 'in_progress' },
+                      orderBy: 'updated_at',
+                      order: 'desc',
+                      limit: 20,
+                    });
+                  } else {
+                    await env.client
+                      .from('tasks')
+                      .where('priority', '$gte', 4)
+                      .count();
+                  }
+                } catch {
+                  errors += 1;
+                }
+                readSamples.push(performance.now() - t0);
+              })(),
+            );
           }
-        } catch {
-          errors += 1;
+          await Promise.all(wave);
+          await new Promise<void>((r) => setImmediate(r));
         }
-        readSamples.push(performance.now() - t0);
-      });
+      };
 
-      await Promise.all([deltaPromise, ...txPromises, ...readPromises]);
+      await Promise.all([deltaPromise, ...txPromises, readWorker()]);
       const totalMs = Math.max(0.01, performance.now() - start);
       const totalOps = readCount + writeTxCount + deltaSize;
 

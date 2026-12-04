@@ -81,6 +81,14 @@ export interface RelationshipDefinition {
   onDelete?: OnDeleteAction;
 }
 
+export interface SlowQueryEvent {
+  sql: string;
+  paramsCount: number;
+  durationMs: number;
+  rowCount: number;
+  timestamp: number;
+}
+
 export interface LocalFirstClientConfig {
   local: LocalDBAdapter;
   remote: RemoteDBAdapter;
@@ -120,6 +128,13 @@ export interface LocalFirstClientConfig {
   scheduler?: JobSchedulerOptions;
   session?: SessionManagerOptions;
   auth?: LocalAuthEngineOptions;
+  /**
+   * Optional slow-query threshold in milliseconds. When set, any `client.query()` /
+   * `QueryBuilder` query taking >= this duration invokes `onSlowQuery` and emits `'query:slow'`.
+   */
+  slowQueryThresholdMs?: number;
+  /** Callback invoked when a query exceeds `slowQueryThresholdMs`. */
+  onSlowQuery?: (event: SlowQueryEvent) => void;
 }
 
 function normalizeSchemaMigrations(
@@ -709,6 +724,8 @@ export class LocalFirstClient {
   private primaryKey: string;
   private schemaMigrations: Array<{ version: number; up: string[] }>;
   private autoStart: boolean;
+  private slowQueryThresholdMs?: number;
+  private onSlowQuery?: (event: SlowQueryEvent) => void;
   private initialization?: Promise<void>;
 
   constructor(config: LocalFirstClientConfig) {
@@ -765,6 +782,8 @@ export class LocalFirstClient {
     );
     this.autoStart = config.autoStart ?? true;
     this.jsonColumns = config.jsonColumns ?? {};
+    this.slowQueryThresholdMs = config.slowQueryThresholdMs;
+    this.onSlowQuery = config.onSlowQuery;
     const touch = config.touchUpdatedAt ?? true;
     this.touchColumn =
       touch === false
@@ -1598,7 +1617,32 @@ export class LocalFirstClient {
    * Enables complex multi-table JOINs, GROUP BY aggregations (COUNT, SUM, AVG), CTEs, and window functions.
    */
   async query<T = any>(sql: string, params: any[] = []): Promise<T[]> {
-    return (await this.db.execute(sql, params)) as T[];
+    if (this.slowQueryThresholdMs === undefined && !this.onSlowQuery) {
+      return (await this.db.execute(sql, params)) as T[];
+    }
+    const threshold = this.slowQueryThresholdMs ?? 0;
+    const start =
+      typeof performance !== 'undefined' && typeof performance.now === 'function'
+        ? performance.now()
+        : Date.now();
+    const rows = (await this.db.execute(sql, params)) as T[];
+    const durationMs =
+      (typeof performance !== 'undefined' &&
+      typeof performance.now === 'function'
+        ? performance.now()
+        : Date.now()) - start;
+    if (durationMs >= threshold) {
+      const event: SlowQueryEvent = {
+        sql,
+        paramsCount: params.length,
+        durationMs: Math.round(durationMs * 100) / 100,
+        rowCount: Array.isArray(rows) ? rows.length : 0,
+        timestamp: Date.now(),
+      };
+      this.events.emit('query:slow', event);
+      this.onSlowQuery?.(event);
+    }
+    return rows;
   }
 
   /**

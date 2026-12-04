@@ -134,6 +134,24 @@ export function createSqlPaymentStore(
 
   return {
     async ensureSchema() {
+      if (executor.dialect === 'mysql') {
+        try {
+          await executor.execute(
+            `CREATE UNIQUE INDEX ${uniqueActionIndex} ON ${table} (action_id)`,
+          );
+        } catch (err: any) {
+          const msg = String(err?.message ?? '');
+          const code = err?.code ?? err?.errno;
+          if (
+            code !== 'ER_DUP_KEYNAME' &&
+            code !== 1061 &&
+            !msg.includes('Duplicate key name')
+          ) {
+            throw err;
+          }
+        }
+        return;
+      }
       await executor.execute(
         `CREATE UNIQUE INDEX IF NOT EXISTS ${uniqueActionIndex} ON ${table} (action_id)`,
       );
@@ -192,6 +210,18 @@ export function createSqlPaymentStore(
         [status, error, actionId],
       );
     },
+    async claimFinal(actionId, status, error = null) {
+      const res: any = await executor.execute(
+        `UPDATE ${table} SET status = ?, error = ? WHERE action_id = ? AND status NOT IN ('completed', 'failed')`,
+        [status, error, actionId],
+      );
+      if (typeof res === 'number') return res > 0;
+      const meta = Array.isArray(res) ? res[0] : res;
+      const affected = Number(
+        meta?.affectedRows ?? meta?.changes ?? meta?.rowsAffected ?? meta?.rowCount ?? 0,
+      );
+      return affected > 0;
+    },
   };
 }
 
@@ -247,9 +277,16 @@ export function createPaymentServerHandler(
   let storeReady: Promise<void> | null = null;
   const ensureStoreReady = async (): Promise<void> => {
     if (!options.store.ensureSchema) return;
-    storeReady ??= options.store.ensureSchema();
+    if (!storeReady) {
+      storeReady = options.store.ensureSchema().catch((err) => {
+        storeReady = null;
+        throw err;
+      });
+    }
     await storeReady;
   };
+
+  const activeCallbackActions = new Set<string>();
 
   const duplicateResponse = (existing: PaymentReservationRecord): Response =>
     Response.json({
@@ -372,6 +409,14 @@ export function createPaymentServerHandler(
         raced.currency === currency &&
         Number(raced.amount) === amount
       ) {
+        if (!raced.providerRef && raced.status !== 'completed') {
+          return Response.json(
+            {
+              error: 'Payment is already reserved. Reconcile before retrying.',
+            },
+            { status: 409 },
+          );
+        }
         return duplicateResponse(raced);
       }
       throw error;
@@ -422,6 +467,7 @@ export function createPaymentServerHandler(
   }
 
   async function handleCallback(request: Request): Promise<Response> {
+    await ensureStoreReady();
     const url = new URL(request.url);
     const token = url.searchParams.get('callback_token');
     let reservation: PaymentReservationRecord | null = null;
@@ -465,39 +511,73 @@ export function createPaymentServerHandler(
       return Response.json({ ResultCode: 0, ResultDesc: 'Already processed' });
     }
 
-    if (webhook.status === 'completed') {
-      if (
-        typeof webhook.amount === 'number' &&
-        Math.round(webhook.amount * 100) !==
-          Math.round(reservation.amount * 100)
-      ) {
-        return Response.json(
-          { error: 'Callback amount mismatch.' },
-          { status: 400 },
-        );
-      }
-      if (
-        webhook.currency &&
-        webhook.currency.toUpperCase() !== reservation.currency.toUpperCase()
-      ) {
-        return Response.json(
-          { error: 'Callback currency mismatch.' },
-          { status: 400 },
-        );
-      }
-      if (onCompleted) {
-        await onCompleted(reservation, webhook);
-      }
-      await store.markFinal(reservation.actionId, 'completed', null);
-    } else if (webhook.status === 'failed') {
-      await store.markFinal(
-        reservation.actionId,
-        'failed',
-        webhook.error || 'Payment failed',
-      );
+    if (activeCallbackActions.has(reservation.actionId)) {
+      return Response.json({ ResultCode: 0, ResultDesc: 'Already processed' });
     }
+    activeCallbackActions.add(reservation.actionId);
 
-    return Response.json({ ResultCode: 0, ResultDesc: 'Accepted' });
+    try {
+      if (webhook.status === 'completed') {
+        if (
+          typeof webhook.amount === 'number' &&
+          Math.round(webhook.amount * 100) !==
+            Math.round(reservation.amount * 100)
+        ) {
+          return Response.json(
+            { error: 'Callback amount mismatch.' },
+            { status: 400 },
+          );
+        }
+        if (
+          webhook.currency &&
+          webhook.currency.toUpperCase() !== reservation.currency.toUpperCase()
+        ) {
+          return Response.json(
+            { error: 'Callback currency mismatch.' },
+            { status: 400 },
+          );
+        }
+        if (store.claimFinal) {
+          const claimed = await store.claimFinal(
+            reservation.actionId,
+            'completed',
+            null,
+          );
+          if (!claimed) {
+            return Response.json({
+              ResultCode: 0,
+              ResultDesc: 'Already processed',
+            });
+          }
+          if (onCompleted) {
+            await onCompleted(reservation, webhook);
+          }
+        } else {
+          if (onCompleted) {
+            await onCompleted(reservation, webhook);
+          }
+          await store.markFinal(reservation.actionId, 'completed', null);
+        }
+      } else if (webhook.status === 'failed') {
+        if (store.claimFinal) {
+          await store.claimFinal(
+            reservation.actionId,
+            'failed',
+            webhook.error || 'Payment failed',
+          );
+        } else {
+          await store.markFinal(
+            reservation.actionId,
+            'failed',
+            webhook.error || 'Payment failed',
+          );
+        }
+      }
+
+      return Response.json({ ResultCode: 0, ResultDesc: 'Accepted' });
+    } finally {
+      activeCallbackActions.delete(reservation.actionId);
+    }
   }
 
   async function handleOptions(request: Request): Promise<Response> {
@@ -519,6 +599,7 @@ export function createPaymentServerHandler(
   }
 
   async function handleStatus(request: Request): Promise<Response> {
+    await ensureStoreReady();
     const url = new URL(request.url);
     const ref =
       url.searchParams.get('checkoutRequestId') ||
@@ -544,6 +625,7 @@ export function createPaymentServerHandler(
   }
 
   async function handleReconcile(request: Request): Promise<Response> {
+    await ensureStoreReady();
     if (!onReconcile) {
       return Response.json(
         { error: 'Payment reconciliation is not configured.' },

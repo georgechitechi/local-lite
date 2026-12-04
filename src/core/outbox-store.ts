@@ -113,45 +113,23 @@ export class OutboxStore {
     ops: SyncOperation[],
   ): Promise<void> {
     if (!ops || ops.length === 0) return;
-    const first = ops[0];
-    const homogeneous = ops.every(
-      (op) =>
-        op.tableName === first.tableName &&
-        op.operation === first.operation &&
-        op.timestamp === first.timestamp,
-    );
-    const sqlLiteral = (value: string): string =>
-      `'${value.replace(/'/g, "''")}'`;
-    // insertMany() produces homogeneous operations. Inline the three values
-    // that are constant for the batch so each row uses only id, row_id, and
-    // payload binds. This permits 250-row statements under SQLite's
-    // conservative 999-variable limit instead of 150-row statements.
-    const CHUNK_SIZE = homogeneous ? 250 : 150;
+    // 150 rows x 6 bound parameters = 900 params (safely under SQLite's 999 limit)
+    // and keeps the SQL template constant so NodeSQLiteAdapter's statementCache hits every time.
+    const CHUNK_SIZE = 150;
     for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
       const chunk = ops.slice(i, i + CHUNK_SIZE);
       const valueClauses: string[] = [];
       const params: any[] = [];
       for (const op of chunk) {
-        if (homogeneous) {
-          valueClauses.push(
-            `(?, ${sqlLiteral(op.tableName)}, ?, ${sqlLiteral(op.operation)}, ?, ${String(Math.trunc(op.timestamp))}, 'PENDING', 0)`,
-          );
-          params.push(
-            op.id,
-            op.rowId,
-            op.payload ? JSON.stringify(op.payload) : null,
-          );
-        } else {
-          valueClauses.push('(?, ?, ?, ?, ?, ?, "PENDING", 0)');
-          params.push(
-            op.id,
-            op.tableName,
-            op.rowId,
-            op.operation,
-            op.payload ? JSON.stringify(op.payload) : null,
-            op.timestamp,
-          );
-        }
+        valueClauses.push("(?, ?, ?, ?, ?, ?, 'PENDING', 0)");
+        params.push(
+          op.id,
+          op.tableName,
+          op.rowId,
+          op.operation,
+          op.payload ? JSON.stringify(op.payload) : null,
+          Number.isFinite(op.timestamp) ? op.timestamp : Date.now(),
+        );
       }
       try {
         await tx.execute(

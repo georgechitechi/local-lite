@@ -17,6 +17,7 @@ export function isInternalTable(tableName: string): boolean {
   if (lower.startsWith('_local_')) return true;
   if (lower.startsWith('sync_')) return true;
   if (lower === 'schema_migrations') return true;
+  if (lower === '_sync_conflicts' || lower === '_audit_log') return true;
   return false;
 }
 

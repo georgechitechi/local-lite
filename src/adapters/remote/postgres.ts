@@ -115,7 +115,7 @@ export class PostgresRemoteAdapter implements RemoteDBAdapter {
             .join(', ');
 
           const sql = updateSet
-            ? `INSERT INTO ${tableRef} (${colIdents}) VALUES (${placeholders}) ON CONFLICT (${pkCol}) DO UPDATE SET ${updateSet} WHERE ${tsCol} IS NULL OR ${tsCol} < EXCLUDED.${tsCol}`
+            ? `INSERT INTO ${tableRef} (${colIdents}) VALUES (${placeholders}) ON CONFLICT (${pkCol}) DO UPDATE SET ${updateSet} WHERE ${tableRef}.${tsCol} IS NULL OR ${tableRef}.${tsCol} < EXCLUDED.${tsCol}`
             : `INSERT INTO ${tableRef} (${colIdents}) VALUES (${placeholders}) ON CONFLICT (${pkCol}) DO NOTHING`;
 
           await this.executor.query(sql, values);
@@ -175,12 +175,14 @@ export class PostgresRemoteAdapter implements RemoteDBAdapter {
 
       const pkCol = escapeIdentifier(this.primaryKey);
       const orderBy = `ORDER BY ${tsCol} ASC, ${pkCol} ASC LIMIT $${params.length + 1}`;
-      params.push(this.pageSize);
+      params.push(this.pageSize + 1);
       const sql = `SELECT * FROM ${tableRef} WHERE ${whereParts.join(' AND ')} ${orderBy}`;
       const res = await this.executor.query(sql, params);
       const rows = res.rows ?? [];
-      hasMore ||= rows.length >= this.pageSize;
-      for (const row of rows.slice(0, this.pageSize)) {
+      const tableHasMore = rows.length > this.pageSize;
+      hasMore ||= tableHasMore;
+      const pageRows = tableHasMore ? rows.slice(0, this.pageSize) : rows;
+      for (const row of pageRows) {
         const ts = Number(row?.[this.updatedAtColumn]) || Date.now();
         if (ts > maxTimestamp) maxTimestamp = ts;
         const isDeleted =
@@ -195,8 +197,8 @@ export class PostgresRemoteAdapter implements RemoteDBAdapter {
           timestamp: ts,
         });
       }
-      if (rows.length >= this.pageSize) {
-        const last = rows[rows.length - 1];
+      if (tableHasMore && pageRows.length > 0) {
+        const last = pageRows[pageRows.length - 1];
         this.pullPositions.set(table, {
           timestamp: Number(last?.[this.updatedAtColumn]) || maxTimestamp,
           rowId: String(last?.[this.primaryKey] ?? ''),
@@ -206,8 +208,15 @@ export class PostgresRemoteAdapter implements RemoteDBAdapter {
       }
     }
 
-    if (!hasMore) this.pullPositions.clear();
-    return { timestamp: maxTimestamp, changes, hasMore };
+    if (!hasMore) {
+      this.pullPositions.clear();
+      return { timestamp: maxTimestamp, changes, hasMore: false };
+    }
+    // While additional pages remain, keep the durable checkpoint at `sinceTimestamp`
+    // so a restart mid-pagination cannot skip unfinished tables, and advance in-memory
+    // pagination via `pullPositions`.
+    const safeTimestamp = Math.max(sinceTimestamp, maxTimestamp);
+    return { timestamp: safeTimestamp, changes, hasMore: true };
   }
 
   subscribeToLiveChanges(

@@ -1,4 +1,5 @@
 import type { ApiEndpoint, ApiRequestContext } from './index.js';
+import { timingSafeEqual } from '../utils/crypto.js';
 import type {
   ActionHandlerContext,
   ActionRecord,
@@ -168,11 +169,15 @@ export function createEmailEndpoint(
   }: ApiRequestContext<unknown>): Promise<Response> => {
     // 1. Check secret token unless explicitly configured for local development
     if (options.secret) {
-      const authHeader =
-        request.headers.get('authorization') ||
-        request.headers.get('x-app-secret');
-      const expectedBearer = `Bearer ${options.secret}`;
-      if (authHeader !== expectedBearer && authHeader !== options.secret) {
+      const authHeader = request.headers.get('authorization') || '';
+      const appSecret = request.headers.get('x-app-secret') || '';
+      const bearerValid =
+        authHeader.startsWith('Bearer ') &&
+        timingSafeEqual(authHeader.slice('Bearer '.length), options.secret);
+      const headerValid =
+        (authHeader.length > 0 && timingSafeEqual(authHeader, options.secret)) ||
+        (appSecret.length > 0 && timingSafeEqual(appSecret, options.secret));
+      if (!bearerValid && !headerValid) {
         return Response.json(
           { error: 'Unauthorized: Invalid email endpoint secret' },
           { status: 401, headers: corsHeaders },

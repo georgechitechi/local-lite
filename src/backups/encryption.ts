@@ -27,6 +27,8 @@ function getRandomBytes(length: number): Uint8Array {
 }
 
 const ITERATIONS_LENGTH = 4;
+const MIN_PBKDF2_ITERATIONS = 1;
+const MAX_PBKDF2_ITERATIONS = 2_000_000;
 
 export function isEncryptedBackup(data: Uint8Array): boolean {
   if (
@@ -130,6 +132,15 @@ export async function decryptBackupData(
   const iterations =
     options.iterations ??
     (storedIterations > 0 ? storedIterations : DEFAULT_ITERATIONS);
+  if (
+    !Number.isSafeInteger(iterations) ||
+    iterations < MIN_PBKDF2_ITERATIONS ||
+    iterations > MAX_PBKDF2_ITERATIONS
+  ) {
+    throw new Error(
+      `Unsupported backup key derivation iterations (${iterations}). Expected between ${MIN_PBKDF2_ITERATIONS} and ${MAX_PBKDF2_ITERATIONS}.`,
+    );
+  }
 
   const saltOffset = MAGIC_HEADER.length + ITERATIONS_LENGTH;
   const ivOffset = saltOffset + SALT_LENGTH;

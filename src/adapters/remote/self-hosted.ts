@@ -5,6 +5,7 @@ import {
   RemoteRequestOptions,
 } from './index.js';
 import { DeltaChanges, PushResult, SyncOperation } from '../../core/types.js';
+import { gzipEncode, supportsGzipStreams } from '../../utils/compression.js';
 import {
   selfHostedStorage,
   type SelfHostedStorageOptions,
@@ -66,6 +67,17 @@ export interface SelfHostedRemoteAdapterOptions {
    * Optional EventSource constructor override (defaults to globalThis.EventSource).
    */
   EventSourceImpl?: typeof EventSource;
+
+  /**
+   * When true, gzip-compresses push payloads larger than `compressMinBytes` using
+   * native CompressionStream('gzip') with `Content-Encoding: gzip`. Default: false.
+   */
+  compress?: boolean;
+
+  /**
+   * Minimum serialized JSON byte length before gzip compression is applied. Default: 1024.
+   */
+  compressMinBytes?: number;
 }
 
 /**
@@ -91,6 +103,8 @@ export class SelfHostedRemoteAdapter implements RemoteDBAdapter {
   private sseUrl?: string;
   private EventSourceImpl?: typeof EventSource;
   private sse?: EventSource;
+  private compress: boolean;
+  private compressMinBytes: number;
 
   constructor(options: SelfHostedRemoteAdapterOptions) {
     if (!options.url) {
@@ -98,6 +112,11 @@ export class SelfHostedRemoteAdapter implements RemoteDBAdapter {
     }
     this.url = options.url.replace(/\/$/, '');
     this.token = options.token;
+    this.compress = options.compress === true;
+    this.compressMinBytes = Math.max(
+      0,
+      Math.floor(options.compressMinBytes ?? 1024),
+    );
     this.tables = options.tables ?? [];
     this.customHeaders = options.headers ?? {};
     this.fetchFn = options.fetch || globalThis.fetch;
@@ -137,10 +156,23 @@ export class SelfHostedRemoteAdapter implements RemoteDBAdapter {
       return { success: true, successfulIds: [] };
     }
 
+    const headers = this.getRequestHeaders();
+    const jsonBody = JSON.stringify({ operations });
+    let requestBody: BodyInit = jsonBody;
+
+    if (
+      this.compress &&
+      supportsGzipStreams() &&
+      jsonBody.length >= this.compressMinBytes
+    ) {
+      requestBody = (await gzipEncode(jsonBody)) as BodyInit;
+      headers['Content-Encoding'] = 'gzip';
+    }
+
     const response = await this.fetchFn(this.url, {
       method: 'POST',
-      headers: this.getRequestHeaders(),
-      body: JSON.stringify({ operations }),
+      headers,
+      body: requestBody,
       signal: options?.signal,
     });
 

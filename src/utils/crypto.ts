@@ -1,3 +1,6 @@
+import { sha256 } from '@noble/hashes/sha2.js';
+import { utf8ToBytes } from '@noble/hashes/utils.js';
+
 const B64URL_ALPHABET =
   'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
@@ -52,4 +55,18 @@ export function requireSecureRandomBytes(
     throw new Error(errorMessage);
   }
   return cryptoObj.getRandomValues(new Uint8Array(length));
+}
+
+/**
+ * Constant-time string equality check (hashes both inputs with SHA-256 first
+ * so even differing string lengths do not leak timing information).
+ */
+export function timingSafeEqual(a: string, b: string): boolean {
+  const digestA = sha256(utf8ToBytes(a));
+  const digestB = sha256(utf8ToBytes(b));
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < digestA.length; i++) {
+    diff |= digestA[i] ^ digestB[i];
+  }
+  return diff === 0;
 }

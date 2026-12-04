@@ -286,7 +286,10 @@ export class SQLiteServerAuthStorage implements ServerAuthStorage {
   ): Promise<void> {
     await this.initialize();
     await this.db.execute(
-      `UPDATE _local_auth_reset_otps SET attempts = ?, used_at = ? WHERE id = ?;`,
+      `UPDATE _local_auth_reset_otps
+       SET attempts = MAX(attempts + 1, ?),
+           used_at = COALESCE(used_at, ?)
+       WHERE id = ?;`,
       [attempts, usedAt, id],
     );
   }

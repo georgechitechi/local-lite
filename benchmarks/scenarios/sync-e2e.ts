@@ -117,6 +117,84 @@ export const syncE2EScenario: BenchmarkScenario = {
         }),
       );
 
+      // 1b. Gzip-compressed outbox drain (compress: true) — measures throughput & wire byte savings
+      {
+        const gzStorage = new MemoryServerSyncStorage({
+          maxChangeLogEntries: Math.max(20_000, scale.syncBatchSize * 4),
+        });
+        const gzServer = createServer(
+          defineServerConfig({
+            config: {},
+            endpoints: {
+              '/api/sync': createSyncEndpoint({
+                storage: gzStorage,
+                secret: 'bench-sync-secret',
+              }),
+            },
+          }),
+        );
+
+        let compressedBytes = 0;
+        const rawBytes = JSON.stringify({ operations: tasks }).length;
+        const gzFetch: typeof fetch = async (input, init) => {
+          const url =
+            typeof input === 'string' ? input : (input as Request).url;
+          if (init?.body instanceof Uint8Array) {
+            compressedBytes += init.body.byteLength;
+          } else if (typeof init?.body === 'string') {
+            compressedBytes += Buffer.byteLength(init.body, 'utf8');
+          }
+          return await gzServer.fetch(new Request(url, init));
+        };
+
+        const dbGz = createBenchDatabase(storageMode, 'sync-device-gz');
+        const remoteGz = new SelfHostedRemoteAdapter({
+          url: 'http://localhost/api/sync',
+          token: 'bench-sync-secret',
+          tables: ['tasks'],
+          compress: true,
+          compressMinBytes: 512,
+          fetch: gzFetch,
+        });
+        const clientGz = new LocalFirstClient({
+          local: dbGz.adapter,
+          remote: remoteGz,
+          network: new DefaultNetworkStatusProvider(true),
+          tables: ['tasks'],
+          autoSchema: true,
+          autoStart: false,
+          logger: false,
+        });
+        try {
+          await createRealisticSchema(dbGz.adapter);
+          await clientGz.initialize();
+          await clientGz.insertMany('tasks', tasks);
+
+          results.push(
+            await measureWorkload({
+              suite: SUITE,
+              name: 'Device A outbox drain (gzip)',
+              description:
+                'Pushes offline backlog with Content-Encoding: gzip compression',
+              operations: tasks.length,
+              fn: async () => {
+                while ((await OutboxStore.getCounts(dbGz.adapter)).pending > 0) {
+                  await clientGz.syncWorker.pushLocalChanges();
+                }
+                const savedPct =
+                  rawBytes > 0
+                    ? Math.round((1 - compressedBytes / rawBytes) * 100)
+                    : 0;
+                return `${(compressedBytes / 1024).toFixed(1)} KB wire vs ${(rawBytes / 1024).toFixed(1)} KB raw (${savedPct}% smaller)`;
+              },
+            }),
+          );
+        } finally {
+          await clientGz.close().catch(() => {});
+          dbGz.cleanup();
+        }
+      }
+
       // 2. Device B cold pull from server cursor 0
       {
         let materialized = 0;

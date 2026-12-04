@@ -1,4 +1,9 @@
 import { subscribeLiveQuery } from '../../dist/reactive/live-query.js';
+import {
+  TabCoordinator,
+  type BroadcastChannelLike,
+} from '../../dist/reactive/tab-coordinator.js';
+import { EventEmitter } from '../../dist/reactive/event-emitter.js';
 import type { DeltaChange } from '../../dist/core/types.js';
 import {
   createBenchClient,
@@ -166,6 +171,79 @@ export const reactiveFanoutScenario: BenchmarkScenario = {
         for (const d of disposers) d();
       } finally {
         await env.cleanup();
+      }
+    }
+
+    // 3. TabCoordinator multi-tab event broadcast (1 leader + 3 follower tabs)
+    {
+      const listeners = new Set<(ev: { data: unknown }) => void>();
+      const makeChannel = (): BroadcastChannelLike => {
+        let own: ((ev: { data: unknown }) => void) | null = null;
+        return {
+          postMessage(message) {
+            for (const l of listeners) {
+              if (l !== own) l({ data: message });
+            }
+          },
+          addEventListener(_type, listener) {
+            own = listener;
+            listeners.add(listener);
+          },
+          removeEventListener(_type, listener) {
+            listeners.delete(listener);
+          },
+          close() {
+            if (own) listeners.delete(own);
+          },
+        };
+      };
+
+      const tabs = Array.from({ length: 4 }, () => {
+        const events = new EventEmitter();
+        const client = {
+          events,
+          syncWorker: { start: () => {}, stop: () => {} },
+        };
+        const coord = new TabCoordinator(client, {
+          tables: ['tasks'],
+          channel: makeChannel(),
+          heartbeatMs: 60_000,
+        });
+        return { events, coord };
+      });
+
+      for (const t of tabs) t.coord.start();
+      let mirrored = 0;
+      for (let i = 1; i < tabs.length; i++) {
+        tabs[i].events.on('tasks', () => {
+          mirrored += 1;
+        });
+      }
+
+      const broadcastOps = Math.max(500, scale.datasetSize);
+      try {
+        results.push(
+          await measureWorkload({
+            suite: SUITE,
+            name: 'TabCoordinator broadcast (4 tabs)',
+            description:
+              'Mirrors table change events across 4 coordinated tabs without echo loops',
+            operations: broadcastOps,
+            fn: async () => {
+              for (let i = 0; i < broadcastOps; i++) {
+                tabs[0].events.emit('tasks', {
+                  operation: 'UPDATE',
+                  rowId: `t-${i}`,
+                  payload: { id: `t-${i}`, status: 'done' },
+                  source: 'local',
+                });
+              }
+              return `${mirrored.toLocaleString()} cross-tab events delivered`;
+            },
+          }),
+        );
+      } finally {
+        for (const t of tabs) t.coord.stop();
       }
     }
 

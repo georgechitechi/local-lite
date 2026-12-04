@@ -134,4 +134,13 @@ export interface PaymentReservationStore {
     status: Extract<PaymentStatus, 'completed' | 'failed' | 'unknown'>,
     error?: string | null,
   ) => Promise<void>;
+  /**
+   * Optional atomic transition from a non-final state to 'completed' | 'failed'.
+   * Returns true only for the single caller that wins the transition.
+   */
+  claimFinal?: (
+    actionId: string,
+    status: Extract<PaymentStatus, 'completed' | 'failed'>,
+    error?: string | null,
+  ) => Promise<boolean>;
 }

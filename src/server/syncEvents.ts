@@ -39,6 +39,11 @@ export interface SyncEventsEndpointOptions {
   authenticate: (request: Request) => Promise<boolean>;
   scopeQueryParam?: string;
   heartbeatMs?: number;
+  /**
+   * When false (default), requests without a non-empty scope query parameter
+   * are rejected with 400 to prevent accidental cross-tenant event leaks.
+   */
+  allowGlobalStream?: boolean;
 }
 
 export function createSyncEventsHandler(
@@ -46,6 +51,7 @@ export function createSyncEventsHandler(
 ): (request: Request) => Promise<Response> {
   const scopeParam = options.scopeQueryParam ?? 'scopeId';
   const heartbeatMs = options.heartbeatMs ?? 25_000;
+  const allowGlobalStream = options.allowGlobalStream === true;
 
   return async (request: Request): Promise<Response> => {
     if (request.method.toUpperCase() !== 'GET') {
@@ -58,6 +64,12 @@ export function createSyncEventsHandler(
 
     const url = new URL(request.url);
     const filterScope = url.searchParams.get(scopeParam)?.trim() || '';
+    if (!filterScope && !allowGlobalStream) {
+      return Response.json(
+        { error: `Missing required "${scopeParam}" query parameter.` },
+        { status: 400 },
+      );
+    }
     const encoder = new TextEncoder();
     let cleanup: (() => void) | null = null;
 
@@ -88,7 +100,13 @@ export function createSyncEventsHandler(
           cleanup = null;
         };
 
-        request.signal.addEventListener('abort', () => cleanup?.());
+        if (request.signal.aborted) {
+          cleanup();
+        } else {
+          request.signal.addEventListener('abort', () => cleanup?.(), {
+            once: true,
+          });
+        }
       },
       cancel() {
         cleanup?.();

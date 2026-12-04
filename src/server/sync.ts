@@ -6,6 +6,12 @@ import type {
 } from '../core/types.js';
 import type { LocalDBAdapter } from '../adapters/local/index.js';
 import type { ApiEndpoint, ApiRequestContext } from './index.js';
+import { timingSafeEqual } from '../utils/crypto.js';
+import {
+  gzipDecode,
+  PayloadTooLargeError,
+  supportsGzipStreams,
+} from '../utils/compression.js';
 
 export interface ServerSyncRecord {
   rowId: string;
@@ -578,7 +584,7 @@ export function createSyncEndpoint(
     'Access-Control-Allow-Origin': options.corsOrigin || '*',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers':
-      'Content-Type, Authorization, x-sync-secret',
+      'Content-Type, Content-Encoding, Authorization, x-sync-secret',
   };
 
   const parseBoundedInteger = (
@@ -602,11 +608,14 @@ export function createSyncEndpoint(
       return authUser;
     }
     if (!options.secret) return options.allowUnauthenticated === true;
-    const authHeader = request.headers.get('authorization');
-    const syncSecret = request.headers.get('x-sync-secret');
-    const match =
-      authHeader === `Bearer ${options.secret}` || syncSecret === options.secret;
-    return match ? { type: 'admin', isAdmin: true } : false;
+    const authHeader = request.headers.get('authorization') || '';
+    const syncSecret = request.headers.get('x-sync-secret') || '';
+    const bearerMatch =
+      authHeader.startsWith('Bearer ') &&
+      timingSafeEqual(authHeader.slice('Bearer '.length), options.secret);
+    const headerMatch =
+      syncSecret.length > 0 && timingSafeEqual(syncSecret, options.secret);
+    return bearerMatch || headerMatch ? { type: 'admin', isAdmin: true } : false;
   };
 
   // POST: Push batch of mutations (or combined push+pull batch)
@@ -630,18 +639,47 @@ export function createSyncEndpoint(
       );
     }
     try {
-      body = await request.json();
-    } catch {
+      const contentEncoding = (
+        request.headers.get('content-encoding') || ''
+      ).toLowerCase();
+      let rawText: string;
+
+      if (contentEncoding.includes('gzip')) {
+        if (!supportsGzipStreams()) {
+          return Response.json(
+            { error: 'Unsupported Media Type: gzip not supported in runtime' },
+            { status: 415, headers: corsHeaders },
+          );
+        }
+        const compressed = new Uint8Array(await request.arrayBuffer());
+        if (compressed.byteLength > maxRequestBytes) {
+          return Response.json(
+            { error: 'Payload Too Large' },
+            { status: 413, headers: corsHeaders },
+          );
+        }
+        const decompressed = await gzipDecode(compressed, maxRequestBytes);
+        rawText = new TextDecoder().decode(decompressed);
+      } else {
+        rawText = await request.text();
+        if (new TextEncoder().encode(rawText).byteLength > maxRequestBytes) {
+          return Response.json(
+            { error: 'Payload Too Large' },
+            { status: 413, headers: corsHeaders },
+          );
+        }
+      }
+      body = JSON.parse(rawText);
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) {
+        return Response.json(
+          { error: 'Payload Too Large' },
+          { status: 413, headers: corsHeaders },
+        );
+      }
       return Response.json(
         { error: 'Bad Request: Invalid JSON body' },
         { status: 400, headers: corsHeaders },
-      );
-    }
-
-    if (JSON.stringify(body).length > maxRequestBytes) {
-      return Response.json(
-        { error: 'Payload Too Large' },
-        { status: 413, headers: corsHeaders },
       );
     }
 

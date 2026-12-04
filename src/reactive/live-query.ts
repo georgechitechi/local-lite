@@ -33,20 +33,45 @@ function containsFunction(value: unknown, seen = new Set<object>()): boolean {
   return Object.values(value).some((item) => containsFunction(item, seen));
 }
 
-function stableSerialize(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableSerialize).join(',')}]`;
+function stableSerialize(
+  value: unknown,
+  seen = new Set<object>(),
+): string | null {
+  if (Array.isArray(value)) {
+    if (seen.has(value)) return null;
+    seen.add(value);
+    const parts: string[] = [];
+    for (const item of value) {
+      const serialized = stableSerialize(item, seen);
+      if (serialized === null) return null;
+      parts.push(serialized);
+    }
+    seen.delete(value);
+    return `[${parts.join(',')}]`;
+  }
   if (value && typeof value === 'object') {
-    return `{${Object.keys(value as Record<string, unknown>)
-      .sort()
-      .map((key) => `${JSON.stringify(key)}:${stableSerialize((value as Record<string, unknown>)[key])}`)
-      .join(',')}}`;
+    if (seen.has(value)) return null;
+    seen.add(value);
+    const parts: string[] = [];
+    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+      const serialized = stableSerialize(
+        (value as Record<string, unknown>)[key],
+        seen,
+      );
+      if (serialized === null) return null;
+      parts.push(`${JSON.stringify(key)}:${serialized}`);
+    }
+    seen.delete(value);
+    return `{${parts.join(',')}}`;
   }
   return JSON.stringify(value) ?? 'undefined';
 }
 
 function getShareKey(tableName: string, options?: QueryOptions): string | null {
   if (containsFunction(options)) return null;
-  return `${tableName}:${stableSerialize(options ?? null)}`;
+  const serialized = stableSerialize(options ?? null);
+  if (serialized === null) return null;
+  return `${tableName}:${serialized}`;
 }
 
 function createSharedQuery(
@@ -86,6 +111,7 @@ function createSharedQuery(
       shared.scheduled = true;
       queueMicrotask(async () => {
         shared.scheduled = false;
+        if (shared.subscribers.size === 0) return;
         shared.running = true;
         try {
           do {
@@ -130,12 +156,15 @@ export function subscribeLiveQuery<T = Record<string, unknown>>(
     if (!shared) {
       shared = createSharedQuery(client, tableName, options, shareKey, registry);
       registry.set(shareKey, shared);
-    } else if (!shared.state.loading) {
-      queueMicrotask(() => onUpdate(shared!.state as LiveQueryState<T>));
     }
     const subscriber = onUpdate as Subscriber<unknown>;
-    shared.subscribers.add(subscriber);
     let active = true;
+    shared.subscribers.add(subscriber);
+    if (!shared.state.loading) {
+      queueMicrotask(() => {
+        if (active) onUpdate(shared!.state as LiveQueryState<T>);
+      });
+    }
     return {
       refresh: shared.refresh,
       dispose() {

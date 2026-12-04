@@ -1,3 +1,5 @@
+import { requireSecureRandomBytes } from './crypto.js';
+
 /**
  * Generates an RFC4122 version 4 compliant UUID.
  * Works natively across Web, React Native (Hermes), Node.js, and Expo without bare global lookups.
@@ -43,4 +45,3 @@ export function generateUUID(): string {
 }
 
 export const uuidv4 = generateUUID;
-import { requireSecureRandomBytes } from './crypto.js';

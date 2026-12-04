@@ -10,128 +10,132 @@
 | **RAM** | 15.67 GB |
 | **SQLite Mode** | `disk` (WAL + synchronous=NORMAL) |
 | **Workload Scale** | `standard` |
-| **Git Commit** | `46bc7bc` |
-| **Timestamp** | 2026-12-04T09:43:01.904Z |
+| **Git Commit** | `a47ab8e` |
+| **Timestamp** | 2026-12-04T14:57:18.761Z |
 
 ## Raw SQLite vs local-lite (Overhead Tax)
 
 | Benchmark | Ops | Total (ms) | Ops/sec | p50 (ms) | p95 (ms) | p99 (ms) | CV% | Notes |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| [Raw SQLite] SELECT by PK | 150 | 1.1 | **131,441** | 0.01 | 0.01 | 0.04 | 74% |  |
-| [local-lite] client.findById() | 150 | 2.9 | **51,123** | 0.01 | 0.03 | 0.09 | 79% | +0.008ms p50 vs raw SQLite (2.33x) |
-| [Raw SQLite] Filtered + paginated | 150 | 67.5 | **2,222** | 0.44 | 0.70 | 0.87 | 33% |  |
-| [local-lite] client.findMany() | 150 | 73.7 | **2,035** | 0.49 | 0.66 | 0.78 | 27% | +0.057ms p50 vs raw SQLite (1.13x) |
-| [Raw SQLite] Single INSERT | 150 | 23.8 | **6,291** | 0.07 | 0.16 | 3.74 | 429% |  |
-| [local-lite] insert() skipOutbox | 150 | 18.3 | **8,199** | 0.09 | 0.17 | 0.44 | 243% | +0.020ms p50 vs raw SQLite (1.29x) |
-| [local-lite] insert() with outbox | 150 | 36.3 | **4,127** | 0.15 | 0.27 | 3.84 | 216% | +0.083ms p50 vs raw SQLite (2.22x — includes atomic outbox TX) |
-| [Raw SQLite] Bulk TX (1000 rows) | 1,000 | 8.7 | **115,536** | — | — | — | — |  |
-| [local-lite] insertMany (1000 rows) | 1,000 | 20.8 | **48,199** | — | — | — | — | 2.40x raw SQLite (8.7ms vs 20.8ms, includes outbox + events) |
+| [Raw SQLite] SELECT by PK | 150 | 1.1 | **142,180** | 0.01 | 0.01 | 0.02 | 40% |  |
+| [local-lite] client.findById() | 150 | 1.4 | **105,448** | 0.01 | 0.01 | 0.02 | 24% | +0.002ms p50 vs raw SQLite (1.33x) |
+| [Raw SQLite] Filtered + paginated | 150 | 72.1 | **2,082** | 0.47 | 0.77 | 1.30 | 42% |  |
+| [local-lite] client.findMany() | 150 | 88.1 | **1,703** | 0.55 | 1.00 | 1.04 | 34% | +0.082ms p50 vs raw SQLite (1.17x) |
+| [Raw SQLite] Single INSERT | 150 | 38.1 | **3,934** | 0.07 | 0.24 | 4.27 | 632% |  |
+| [local-lite] insert() skipOutbox | 150 | 20.8 | **7,216** | 0.09 | 0.18 | 0.71 | 300% | +0.019ms p50 vs raw SQLite (1.27x) |
+| [local-lite] insert() with outbox | 150 | 44.7 | **3,353** | 0.16 | 0.48 | 4.95 | 222% | +0.093ms p50 vs raw SQLite (2.33x — includes atomic outbox TX) |
+| [Raw SQLite] Bulk TX (1000 rows) | 1,000 | 9.4 | **106,160** | — | — | — | — |  |
+| [local-lite] insertMany (1000 rows) | 1,000 | 20.6 | **48,597** | — | — | — | — | 2.18x raw SQLite (9.4ms vs 20.6ms, includes outbox + events) |
 
 ## Cold Boot & Bulk Hydration
 
 | Benchmark | Ops | Total (ms) | Ops/sec | p50 (ms) | p95 (ms) | p99 (ms) | CV% | Notes |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| applyDeltasLocally() cold pull | 2,600 | 92.6 | **28,078** | — | — | — | — | 2,500 task events emitted |
-| insertMany() with outbox | 2,500 | 50.0 | **50,008** | — | — | — | — | 2,500 outbox rows queued |
-| insertMany() skipOutbox | 2,500 | 14.8 | **168,413** | — | — | — | — |  |
-| client.batch() multi-table | 1,100 | 34.8 | **31,658** | — | — | — | — |  |
+| applyDeltasLocally() cold pull | 2,600 | 99.9 | **26,033** | — | — | — | — | 2,500 task events emitted |
+| insertMany() with outbox | 2,500 | 37.2 | **67,174** | — | — | — | — | 2,500 outbox rows queued |
+| insertMany() skipOutbox | 2,500 | 18.1 | **138,463** | — | — | — | — |  |
+| client.batch() multi-table | 1,100 | 28.9 | **38,050** | — | — | — | — |  |
 
 ## Offline Writes & Outbox Coalescing
 
 | Benchmark | Ops | Total (ms) | Ops/sec | p50 (ms) | p95 (ms) | p99 (ms) | CV% | Notes |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| client.insert() optimistic write | 150 | 30.9 | **4,849** | 0.12 | 0.25 | 3.71 | 273% |  |
-| client.update() optimistic write | 150 | 23.2 | **6,468** | 0.09 | 0.17 | 3.63 | 284% |  |
-| Draft storm (coalesceOutbox: false) | 600 | 98.5 | **6,093** | — | — | — | — | outbox rows: 600/600 (0% compacted) |
-| OutboxStore.getCounts() SQL agg | 150 | 5.2 | **29,046** | 0.03 | 0.05 | 0.09 | 25% |  |
-| getOutboxRecords() paginated (50) | 150 | 18.6 | **8,087** | 0.11 | 0.20 | 0.24 | 31% |  |
-| Draft storm (coalesceOutbox: true) | 600 | 105.4 | **5,691** | — | — | — | — | outbox rows: 100/600 (83% compacted) |
+| client.insert() optimistic write | 150 | 37.8 | **3,968** | 0.15 | 0.28 | 3.28 | 297% |  |
+| client.update() optimistic write | 150 | 22.7 | **6,613** | 0.09 | 0.16 | 3.76 | 287% |  |
+| Draft storm (coalesceOutbox: false) | 600 | 115.5 | **5,195** | — | — | — | — | outbox rows: 600/600 (0% compacted) |
+| OutboxStore.getCounts() SQL agg | 150 | 5.5 | **27,422** | 0.03 | 0.04 | 0.05 | 34% |  |
+| getOutboxRecords() paginated (50) | 150 | 17.7 | **8,484** | 0.11 | 0.21 | 0.33 | 35% |  |
+| Draft storm (coalesceOutbox: true) | 600 | 95.6 | **6,276** | — | — | — | — | outbox rows: 100/600 (83% compacted) |
 
 ## End-to-End Self-Hosted Sync
 
 | Benchmark | Ops | Total (ms) | Ops/sec | p50 (ms) | p95 (ms) | p99 (ms) | CV% | Notes |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| Device A outbox drain (push) | 600 | 27.4 | **21,883** | — | — | — | — | 12 HTTP push batches (50 ops/batch) |
-| Device B full delta pull | 600 | 19.3 | **31,153** | — | — | — | — | 600 rows materialized on Device B |
-| Two-device incremental roundtrip | 50 | 64.7 | **773** | 0.94 | 1.41 | 15.21 | 154% |  |
-| Local-first UI write (80ms 4G net) | 10 | 1.3 | **7,444** | 0.13 | 0.17 | 0.17 | 11% | 663x faster UI response than blocking 4G REST (83.5ms) |
-| Cloud-blocking write (80ms 4G net) | 10 | 855.1 | **12** | 83.48 | 96.11 | 96.11 | 5% |  |
+| Device A outbox drain (push) | 600 | 28.1 | **21,355** | — | — | — | — | 12 HTTP push batches (50 ops/batch) |
+| Device A outbox drain (gzip) | 600 | 40.1 | **14,969** | — | — | — | — | 46.5 KB wire vs 281.8 KB raw (83% smaller) |
+| Device B full delta pull | 600 | 17.9 | **33,445** | — | — | — | — | 600 rows materialized on Device B |
+| Two-device incremental roundtrip | 50 | 64.7 | **773** | 1.04 | 1.75 | 9.21 | 90% |  |
+| Local-first UI write (80ms 4G net) | 10 | 7.5 | **1,332** | 0.13 | 6.13 | 6.13 | 239% | 682x faster UI response than blocking 4G REST (87.9ms) |
+| Cloud-blocking write (80ms 4G net) | 10 | 884.9 | **11** | 87.94 | 96.05 | 96.05 | 6% |  |
 
 ## Conflict Resolution & CRDTs
 
 | Benchmark | Ops | Total (ms) | Ops/sec | p50 (ms) | p95 (ms) | p99 (ms) | CV% | Notes |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| Conflict storm (last-write-wins) | 600 | 12.8 | **47,023** | — | — | — | — |  |
-| Conflict storm (3-way field-merge) | 600 | 23.4 | **25,671** | — | — | — | — |  |
-| CRDT merges (PN-Counter + LWW-Set) | 25,000 | 21.8 | **1,145,869** | — | — | — | — |  |
+| Conflict storm (last-write-wins) | 600 | 14.4 | **41,562** | — | — | — | — |  |
+| Conflict storm (3-way field-merge) | 600 | 25.2 | **23,845** | — | — | — | — |  |
+| ConflictQueueManager capture+resolve | 200 | 37.1 | **5,397** | — | — | — | — | 100 conflicts queued & resolved |
+| CRDT merges (PN-Counter + LWW-Set) | 25,000 | 16.3 | **1,536,315** | — | — | — | — |  |
 
 ## Real-World App Queries
 
 | Benchmark | Ops | Total (ms) | Ops/sec | p50 (ms) | p95 (ms) | p99 (ms) | CV% | Notes |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| findById() PK lookup | 150 | 1.3 | **115,991** | 0.01 | 0.01 | 0.02 | 15% |  |
-| findByIds() batched (25 ids) | 150 | 14.4 | **10,402** | 0.08 | 0.13 | 0.18 | 79% |  |
-| findMany() filtered + paginated | 150 | 79.8 | **1,880** | 0.50 | 0.90 | 1.16 | 35% |  |
-| QueryBuilder INNER JOIN + sort | 100 | 56.3 | **1,776** | 0.51 | 0.81 | 0.84 | 21% |  |
-| QueryBuilder aggregate() KPIs | 150 | 51.8 | **2,893** | 0.30 | 0.45 | 0.47 | 28% |  |
-| QueryBuilder .with() eager load | 60 | 56.5 | **1,061** | 0.88 | 1.45 | 1.53 | 17% | 1.12x faster p50 than N+1 (0.98ms) |
-| Manual N+1 relation queries | 60 | 60.4 | **993** | 0.98 | 1.18 | 1.36 | 7% |  |
-| QueryBuilder .prepare() reuse | 150 | 9.0 | **16,631** | 0.06 | 0.07 | 0.10 | 31% |  |
+| findById() PK lookup | 150 | 1.3 | **118,129** | 0.01 | 0.01 | 0.01 | 14% |  |
+| findByIds() batched (25 ids) | 150 | 10.8 | **13,921** | 0.06 | 0.10 | 0.15 | 75% |  |
+| findMany() filtered + paginated | 150 | 80.6 | **1,861** | 0.54 | 0.76 | 1.06 | 30% |  |
+| QueryBuilder INNER JOIN + sort | 100 | 57.9 | **1,728** | 0.51 | 0.84 | 1.20 | 27% |  |
+| QueryBuilder aggregate() KPIs | 150 | 52.0 | **2,885** | 0.29 | 0.47 | 0.66 | 36% |  |
+| QueryBuilder .with() eager load | 60 | 69.8 | **860** | 1.10 | 1.60 | 1.82 | 21% | 1.05x faster p50 than N+1 (1.15ms) |
+| Manual N+1 relation queries | 60 | 75.9 | **791** | 1.15 | 1.78 | 2.14 | 21% |  |
+| QueryBuilder .prepare() reuse | 150 | 9.8 | **15,333** | 0.06 | 0.09 | 0.23 | 44% |  |
+| QueryBuilder + slowQuery hook | 150 | 9.8 | **15,359** | 0.06 | 0.12 | 0.18 | 34% | 0 slow queries (>50ms) |
 
 ## Reactive UI Subscriber Fanout
 
 | Benchmark | Ops | Total (ms) | Ops/sec | p50 (ms) | p95 (ms) | p99 (ms) | CV% | Notes |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| insert() with 0 liveQuery subs | 50 | 28.3 | **1,769** | 0.43 | 0.74 | 7.04 | 166% |  |
-| insert() with 10 liveQuery subs | 50 | 56.4 | **886** | 0.87 | 1.99 | 6.94 | 81% | 530 liveQuery re-executions triggered |
-| insert() with 25 liveQuery subs | 50 | 146.7 | **341** | 2.51 | 6.23 | 10.06 | 55% | 1,325 liveQuery re-executions triggered |
-| applyDeltas(100) + 0 liveQuery | 100 | 15.2 | **6,566** | — | — | — | — |  |
-| applyDeltas(100) + 10 liveQuery | 100 | 24.1 | **4,147** | — | — | — | — | 10 liveQuery refreshes fired |
+| insert() with 0 liveQuery subs | 50 | 28.1 | **1,779** | 0.41 | 0.81 | 7.99 | 192% |  |
+| insert() with 10 liveQuery subs | 50 | 43.1 | **1,159** | 0.67 | 1.40 | 7.89 | 119% | 530 liveQuery re-executions triggered |
+| insert() with 25 liveQuery subs | 50 | 50.1 | **997** | 0.75 | 1.89 | 7.74 | 103% | 1,325 liveQuery re-executions triggered |
+| applyDeltas(100) + 0 liveQuery | 100 | 18.4 | **5,442** | — | — | — | — |  |
+| applyDeltas(100) + 10 liveQuery | 100 | 14.0 | **7,146** | — | — | — | — | 10 liveQuery refreshes fired |
+| TabCoordinator broadcast (4 tabs) | 2,500 | 4.6 | **546,245** | — | — | — | — | 7,500 cross-tab events delivered |
 
 ## Full-Text Search (FTS5)
 
 | Benchmark | Ops | Total (ms) | Ops/sec | p50 (ms) | p95 (ms) | p99 (ms) | CV% | Notes |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| search.rebuildIndex() FTS5 | 1,500 | 11.2 | **133,555** | — | — | — | — |  |
-| search.query() BM25 + hydration | 150 | 78.9 | **1,900** | 0.49 | 0.67 | 0.96 | 18% |  |
-| search.query() FTS5-only | 150 | 59.6 | **2,518** | 0.33 | 0.70 | 0.93 | 33% |  |
-| insert() with live FTS5 auto-index | 80 | 70.4 | **1,136** | 0.60 | 1.61 | 9.70 | 138% |  |
+| search.rebuildIndex() FTS5 | 1,500 | 12.4 | **121,240** | — | — | — | — |  |
+| search.query() BM25 + hydration | 150 | 87.3 | **1,718** | 0.50 | 0.95 | 1.16 | 28% |  |
+| search.query() FTS5-only | 150 | 60.0 | **2,500** | 0.33 | 0.64 | 0.87 | 33% |  |
+| insert() with live FTS5 auto-index | 80 | 100.8 | **794** | 0.69 | 1.64 | 25.36 | 226% |  |
 
 ## Security (AES-256-GCM) & Audit Trail
 
 | Benchmark | Ops | Total (ms) | Ops/sec | p50 (ms) | p95 (ms) | p99 (ms) | CV% | Notes |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| Plaintext insert + findById | 120 | 21.8 | **5,495** | 0.09 | 0.15 | 0.52 | 485% |  |
-| AES-256-GCM FieldEncryptor roundtrip | 120 | 38.0 | **3,162** | 0.28 | 0.51 | 0.61 | 28% | +0.19ms p50 crypto overhead vs plaintext |
-| AuditManager record + undo + redo | 60 | 27.4 | **2,194** | 0.34 | 0.57 | 5.00 | 131% |  |
+| Plaintext insert + findById | 120 | 20.2 | **5,946** | 0.09 | 0.20 | 0.91 | 377% |  |
+| AES-256-GCM FieldEncryptor roundtrip | 120 | 51.5 | **2,328** | 0.41 | 0.67 | 0.76 | 29% | +0.32ms p50 crypto overhead vs plaintext |
+| AuditManager record + undo + redo | 60 | 26.5 | **2,262** | 0.33 | 0.52 | 5.23 | 143% |  |
 
 ## WAL Mixed Read/Write Contention
 
 | Benchmark | Ops | Total (ms) | Ops/sec | p50 (ms) | p95 (ms) | p99 (ms) | CV% | Notes |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| Mixed UI reads + sync deltas + txs | 640 | 55.5 | **11,535** | 25.11 | 25.71 | 25.78 | 1% | read latency shown; 0 locking errors |
+| Mixed UI reads + sync deltas + txs | 640 | 56.7 | **11,279** | 28.84 | 29.67 | 29.77 | 2% | read latency shown; 0 locking errors |
 
 ## Dataset Scaling & Maintenance
 
 | Benchmark | Ops | Total (ms) | Ops/sec | p50 (ms) | p95 (ms) | p99 (ms) | CV% | Notes |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| Scale 1k rows: findById() | 80 | 0.7 | **116,397** | 0.01 | 0.01 | 0.03 | 30% | DB+WAL on disk: 1.06 MB |
-| Scale 1k rows: findMany(25) | 80 | 21.5 | **3,728** | 0.26 | 0.43 | 0.53 | 29% |  |
-| Scale 5k rows: findById() | 80 | 0.7 | **111,935** | 0.01 | 0.01 | 0.02 | 17% | DB+WAL on disk: 3.01 MB |
-| Scale 5k rows: findMany(25) | 80 | 52.7 | **1,519** | 0.64 | 1.02 | 1.27 | 28% |  |
-| Scale 15k rows: findById() | 80 | 0.8 | **103,266** | 0.01 | 0.02 | 0.02 | 26% | DB+WAL on disk: 15.04 MB |
-| Scale 15k rows: findMany(25) | 80 | 118.4 | **676** | 1.45 | 2.08 | 2.32 | 20% |  |
-| Crash recovery (PROCESSING->PENDING) | 300 | 1.1 | **266,501** | — | — | — | — | 300 pending restored, 0 stuck |
-| maintenance.getStorageStats() | 1 | 0.5 | **1,979** | — | — | — | — | 7.23 MB (1851 pages) |
-| maintenance.checkpoint(TRUNCATE) | 1 | 17.6 | **57** | — | — | — | — | 15.04 MB -> 7.26 MB |
-| maintenance.vacuum() | 3,000 | 52.0 | **57,669** | — | — | — | — | disk: 11.60 MB (-23% vs pre-maintenance) |
+| Scale 1k rows: findById() | 80 | 0.7 | **108,006** | 0.01 | 0.01 | 0.03 | 29% | DB+WAL on disk: 1.06 MB |
+| Scale 1k rows: findMany(25) | 80 | 24.2 | **3,306** | 0.27 | 0.51 | 0.93 | 41% |  |
+| Scale 5k rows: findById() | 80 | 1.3 | **63,786** | 0.01 | 0.02 | 0.13 | 91% | DB+WAL on disk: 3.01 MB |
+| Scale 5k rows: findMany(25) | 80 | 48.8 | **1,639** | 0.60 | 0.89 | 1.06 | 23% |  |
+| Scale 15k rows: findById() | 80 | 0.7 | **115,423** | 0.01 | 0.01 | 0.03 | 27% | DB+WAL on disk: 15.04 MB |
+| Scale 15k rows: findMany(25) | 80 | 117.2 | **683** | 1.44 | 2.02 | 2.44 | 19% |  |
+| Crash recovery (PROCESSING->PENDING) | 300 | 1.3 | **240,442** | — | — | — | — | 300 pending restored, 0 stuck |
+| maintenance.getStorageStats() | 1 | 0.5 | **1,893** | — | — | — | — | 7.23 MB (1851 pages) |
+| maintenance.checkpoint(TRUNCATE) | 1 | 13.7 | **73** | — | — | — | — | 15.04 MB -> 7.26 MB |
+| maintenance.vacuum() | 3,000 | 41.5 | **72,302** | — | — | — | — | disk: 11.60 MB (-23% vs pre-maintenance) |
 
 ## Subsystems (KV, Actions, Blobs, Export)
 
 | Benchmark | Ops | Total (ms) | Ops/sec | p50 (ms) | p95 (ms) | p99 (ms) | CV% | Notes |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| kvStore set + get + delete | 100 | 8.1 | **12,347** | 0.07 | 0.12 | 0.15 | 26% |  |
-| actions.enqueue() + cancel() | 80 | 15.6 | **5,130** | 0.09 | 0.14 | 7.87 | 444% |  |
-| storage 16KB blob + SHA-256 | 40 | 15.2 | **2,641** | 0.24 | 0.57 | 3.55 | 138% |  |
-| exportTablesToJson() | 1,100 | 3.2 | **344,590** | — | — | — | — | 489.0 KB JSON |
-| importTablesFromJson() | 1,100 | 23.1 | **47,546** | — | — | — | — |  |
+| kvStore set + get + delete | 100 | 8.4 | **11,948** | 0.08 | 0.13 | 0.17 | 29% |  |
+| actions.enqueue() + cancel() | 80 | 12.4 | **6,459** | 0.09 | 0.15 | 4.58 | 323% |  |
+| storage 16KB blob + SHA-256 | 40 | 16.4 | **2,446** | 0.27 | 0.51 | 3.72 | 133% |  |
+| exportTablesToJson() | 1,100 | 3.3 | **338,868** | — | — | — | — | 489.0 KB JSON |
+| importTablesFromJson() | 1,100 | 22.9 | **47,933** | — | — | — | — |  |
