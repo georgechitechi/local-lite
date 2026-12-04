@@ -6,7 +6,7 @@ import { SelfHostedRemoteAdapter } from '../src/adapters/remote/self-hosted.js';
 import { DefaultNetworkStatusProvider } from '../src/adapters/network/index.js';
 import { SQLiteServerSyncStorage } from '../src/server/sync.js';
 
-describe('Next-level hardening', () => {
+describe('AbortSignal Propagation & SQLiteServerSyncStorage', () => {
   describe('AbortSignal propagation', () => {
     it('aborts SelfHostedRemoteAdapter fetch when SyncWorker requestTimeoutMs elapses', async () => {
       const raw = new DatabaseSync(':memory:');

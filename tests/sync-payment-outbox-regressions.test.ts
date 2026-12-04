@@ -20,7 +20,7 @@ import {
   MemoryServerSyncStorage,
 } from '../src/server/index.js';
 
-describe('Blocker regression tests (P0-P2)', () => {
+describe('Sync, Payment, Outbox & LiveQuery Regressions', () => {
   it('P0-1 & P1-1: PostgresRemoteAdapter qualifies updated_at in ON CONFLICT WHERE and uses LIMIT pageSize + 1', async () => {
     const queries: Array<{ sql: string; params: unknown[] }> = [];
     const adapter = new PostgresRemoteAdapter({

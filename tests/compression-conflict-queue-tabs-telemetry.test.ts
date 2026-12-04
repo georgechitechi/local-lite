@@ -27,7 +27,7 @@ import {
 } from '../src/backups/encryption.js';
 import { gzipEncode } from '../src/utils/compression.js';
 
-describe('New local-first features & P1 hardening', () => {
+describe('Gzip Compression, ConflictQueue, TabCoordinator & Slow-Query Telemetry', () => {
   it('P1: decryptBackupData rejects out-of-range PBKDF2 iteration headers (CPU DoS protection)', async () => {
     const encrypted = await encryptBackupData(
       new TextEncoder().encode('hello backup'),

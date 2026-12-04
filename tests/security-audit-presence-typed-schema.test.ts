@@ -6,7 +6,7 @@ import { createTestClient } from '../src/testing/index.js';
 import { PresenceChannel, PresenceTransport } from '../src/presence/index.js';
 import { OutboxStore } from '../src/core/outbox-store.js';
 
-describe('Phases 3, 4 & 5: Security, DX, Testing & Presence', () => {
+describe('Field Encryption, Audit Undo/Redo, Typed Schema & Presence', () => {
   it('FieldEncryptor transparently encrypts and decrypts configured columns', async () => {
     const encryptor = new FieldEncryptor({
       key: 'super-secret-passphrase',
@@ -22,7 +22,7 @@ describe('Phases 3, 4 & 5: Security, DX, Testing & Presence', () => {
     expect(typeof encrypted.ssn).toBe('string');
     expect(encrypted.ssn.startsWith('enc:v1:')).toBe(true);
     expect(typeof encrypted.notes).toBe('string');
-    expect((encrypted.notes as string).startsWith('enc:v1:')).toBe(true);
+    expect(String(encrypted.notes).startsWith('enc:v1:')).toBe(true);
 
     // Idempotent if already encrypted
     const reEncrypted = await encryptor.encryptPayload('users', encrypted);
@@ -163,7 +163,7 @@ describe('Phases 3, 4 & 5: Security, DX, Testing & Presence', () => {
     });
 
     const updated = await OutboxStore.getPending(handle.client.db);
-    expect(updated[0].payload.title).toBe('Fixed Payload');
+    expect(updated[0].payload?.title).toBe('Fixed Payload');
 
     await handle.dispose();
   });

@@ -11,7 +11,7 @@ import {
 } from '../src/react/index.js';
 import { SyncInspector } from '../src/devtools/index.js';
 
-describe('local-lite Architectural Enhancements', () => {
+describe('JSON Hydration, Scoped Sync, Projections & Soft-Delete Filtering', () => {
   let db: MockDB;
   let remote: MemoryDemoRemoteAdapter;
   let network: DefaultNetworkStatusProvider;
