@@ -11,7 +11,7 @@ import { liveQuery as svelteLiveQuery } from '../src/svelte/index.js';
 import { useLiveQuery as vueUseLiveQuery } from '../src/vue/index.js';
 import { createLiveQuery as solidCreateLiveQuery } from '../src/solid/index.js';
 
-describe('Phase 2: Adapters & Framework Bindings', () => {
+describe('Adapters & Framework Bindings (WASM, Postgres, WS, Svelte/Vue/Solid)', () => {
   it('SqliteWasmAdapter executes queries and serializes transactions', async () => {
     const calls: Array<{ sql: string; bind?: any[] }> = [];
     const mockWasmDb = {

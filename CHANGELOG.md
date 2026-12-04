@@ -2,6 +2,32 @@
 
 All notable changes to `local-lite` are documented in this file.
 
+## [Unreleased]
+
+### Added
+- **Fine-Grained O(1) Reactivity & Structural Sharing:**
+  - `EventEmitter.onRow()` and `EventEmitter.onField()` for O(1) row/column notifications.
+  - `reconcileRows()` structural sharing in `subscribeLiveQuery()`, `useLiveQuery()`, and `useLiveQueries()` so unchanged rows preserve exact object references.
+  - `subscribeLiveRow()`, `subscribeLiveField()`, and React `useLiveField()` with a 0-SQL event-payload fast path on field updates.
+- **Sync Shapes (`SyncShapeManager`):** Declarative partial-sync filtering (`filterDeltas`) and local-only auto-eviction (`pruneTable` / `pruneAll` by `where`, `maxAgeMs`, and `maxRows`) without generating outbox deletes.
+- **Manual Conflict Queue (`ConflictQueueManager`):** Persistent `_sync_conflicts` queue with `createManualConflictResolver()`, `listConflicts()`, and `resolveConflict(client, id, 'local' | 'remote' | { merged })`.
+- **Gzip Sync Compression:** Zero-dependency `CompressionStream('gzip')` support on `SelfHostedRemoteAdapter` (`compress: true`, ~84% wire savings) and automatic `Content-Encoding: gzip` decoding with streaming `maxRequestBytes` zip-bomb protection in `createSyncEndpoint()`.
+- **Multi-Tab Web Coordination (`TabCoordinator`):** Single-leader `SyncWorker` election, failover, and echo-free `BroadcastChannel` event mirroring.
+- **Slow-Query Observability:** Optional `slowQueryThresholdMs` and `onSlowQuery` hooks on `LocalFirstClientConfig` (plus `'query:slow'` events).
+- **Real-World Benchmark Suite & Market Comparison:** 12-suite (67-benchmark) on-disk WAL SQLite benchmark harness (`npm run bench` / `bench:quick` / `bench:heavy`), published results in `docs/benchmarks.md`, and ecosystem comparison in `docs/comparison.md`.
+
+### Performance
+- **44x faster FTS5 `rebuildIndex()`** via single-transaction batching and `SearchStore.insertRow()`.
+- **22x faster two-device incremental sync** by fixing `MemoryServerSyncStorage.getDeltas()` cursor-vs-timestamp filtering with O(log N) binary search.
+- **15x faster reactive delta sync** via microtask coalescing and shared-query deduplication in `subscribeLiveQuery()`.
+- **2.5x faster `insertMany()` & +67% faster `applyDeltasLocally()`** via multi-row `TableManager.applyBulkInserts()`, compiled SQL template caching, `NodeSQLiteAdapter` idle-queue fast path + 250-entry LRU statement cache, and `idx_sync_outbox_ts` index.
+
+### Fixed & Hardened
+- **PostgreSQL Adapter (`PostgresRemoteAdapter`):** Qualified target-table `updated_at` in `ON CONFLICT DO UPDATE ... WHERE` (fixes ambiguous column SQLSTATE `42702`) and switched `fetchChanges()` to `LIMIT pageSize + 1`.
+- **Payments (`createPaymentServerHandler` & `createSqlPaymentStore`):** Added atomic `claimFinal()` + in-process callback guard to prevent duplicate webhook double-fulfillment, fixed MySQL `CREATE UNIQUE INDEX` DDL, and cleared rejected `ensureSchema()` promises.
+- **Security:** Constant-time `timingSafeEqual` for sync & email secrets, bounded PBKDF2 iteration check in `decryptBackupData()`, required `scopeId` by default in `createSyncEventsHandler()`, atomic OTP attempt increment in `SQLiteServerAuthStorage`, and raw-byte POST size checks before `JSON.parse()`.
+- **Single Runtime Dependency:** Implemented RFC 4122 `uuidv5` natively in `src/utils/uuid.ts` using `@noble/hashes`, removing the `uuid` npm dependency.
+
 ## [3.3.0] - 2026-11-22
 
 ### Breaking Changes

@@ -1,0 +1,217 @@
+import type { LocalFirstClient } from './client.js';
+import type { DeltaChange, DeltaChanges, WhereFilter } from './types.js';
+import { matchesWhere } from './query.js';
+import { escapeIdentifier } from '../utils/sql.js';
+
+export interface SyncShape {
+  /** Target table governed by this shape. */
+  table: string;
+  /** Optional predicate filter (uses the same WhereFilter syntax as findMany). */
+  where?: WhereFilter;
+  /** Optional rolling time window in ms (rows older than `now - maxAgeMs` are evicted locally). */
+  maxAgeMs?: number;
+  /** Timestamp column checked by `maxAgeMs` and `maxRows` ordering. Default: `'updated_at'`. */
+  timestampColumn?: string;
+  /** Optional cap on local rows retained for this table (keeps newest by `timestampColumn`). */
+  maxRows?: number;
+}
+
+export interface ShapePruneResult {
+  table: string;
+  evictedCount: number;
+}
+
+/**
+ * Evaluates whether a single row satisfies a declarative `SyncShape`.
+ */
+export function matchesSyncShape(
+  shape: SyncShape,
+  row: Record<string, any> | null | undefined,
+  now = Date.now(),
+): boolean {
+  if (!row || typeof row !== 'object') return false;
+
+  if (shape.maxAgeMs !== undefined && shape.maxAgeMs >= 0) {
+    const tsCol = shape.timestampColumn ?? 'updated_at';
+    const rawTs = row[tsCol];
+    const ts =
+      typeof rawTs === 'number'
+        ? rawTs
+        : typeof rawTs === 'string'
+          ? Date.parse(rawTs) || Number(rawTs)
+          : NaN;
+    if (Number.isFinite(ts) && ts < now - shape.maxAgeMs) {
+      return false;
+    }
+  }
+
+  if (shape.where) {
+    return matchesWhere(row, shape.where);
+  }
+
+  return true;
+}
+
+/**
+ * Manages declarative partial-sync "Shapes" with local-only eviction (`skipOutbox: true`).
+ * Keeps mobile/web SQLite databases small and fast even when backend tables grow to millions of rows.
+ */
+export class SyncShapeManager {
+  private shapes = new Map<string, SyncShape>();
+
+  constructor(initialShapes: SyncShape[] = []) {
+    for (const shape of initialShapes) {
+      this.defineShape(shape);
+    }
+  }
+
+  defineShape(shape: SyncShape): void {
+    if (!shape.table || !shape.table.trim()) {
+      throw new TypeError('SyncShape.table must be a non-empty string.');
+    }
+    this.shapes.set(shape.table, { ...shape });
+  }
+
+  removeShape(table: string): void {
+    this.shapes.delete(table);
+  }
+
+  getShape(table: string): SyncShape | undefined {
+    return this.shapes.get(table);
+  }
+
+  listShapes(): SyncShape[] {
+    return Array.from(this.shapes.values());
+  }
+
+  /**
+   * Filters incoming remote `DeltaChanges` against registered shapes:
+   * - Rows matching the shape pass through untouched.
+   * - `DELETE` operations always pass through.
+   * - `INSERT`/`UPDATE` rows outside the shape are converted into local-only `DELETE`s
+   *   so previously cached rows that fall out of shape are evicted cleanly.
+   */
+  filterDeltas(deltas: DeltaChanges, now = Date.now()): DeltaChanges {
+    if (
+      !deltas.changes ||
+      deltas.changes.length === 0 ||
+      this.shapes.size === 0
+    ) {
+      return deltas;
+    }
+
+    const filtered: DeltaChange[] = [];
+    for (const change of deltas.changes) {
+      const shape = this.shapes.get(change.tableName);
+      if (!shape || change.operation === 'DELETE') {
+        filtered.push(change);
+        continue;
+      }
+
+      if (matchesSyncShape(shape, change.payload, now)) {
+        filtered.push(change);
+      } else {
+        // Row moved out of shape: evict locally without generating an outbox mutation
+        filtered.push({
+          ...change,
+          operation: 'DELETE',
+          payload: null,
+        });
+      }
+    }
+
+    return {
+      ...deltas,
+      changes: filtered,
+    };
+  }
+
+  /**
+   * Evicts local rows in `table` that fall outside its registered `SyncShape`
+   * (`maxAgeMs`, `where`, and/or `maxRows`). Never writes to `sync_outbox`.
+   */
+  async pruneTable(
+    client: LocalFirstClient,
+    table: string,
+    now = Date.now(),
+  ): Promise<ShapePruneResult> {
+    const shape = this.shapes.get(table);
+    if (!shape) return { table, evictedCount: 0 };
+
+    const pk = client.getPrimaryKey();
+    const tsCol = shape.timestampColumn ?? 'updated_at';
+    const safeTable = escapeIdentifier(table);
+    const safePk = escapeIdentifier(pk);
+
+    const rows = await client.findMany<Record<string, any>>(table, {
+      includeDeleted: true,
+    });
+    if (rows.length === 0) return { table, evictedCount: 0 };
+
+    const evictIds = new Set<string>();
+    const kept: Record<string, any>[] = [];
+
+    for (const row of rows) {
+      const id =
+        row[pk] !== undefined && row[pk] !== null ? String(row[pk]) : null;
+      if (!id) continue;
+      if (!matchesSyncShape(shape, row, now)) {
+        evictIds.add(id);
+      } else {
+        kept.push(row);
+      }
+    }
+
+    if (
+      shape.maxRows !== undefined &&
+      shape.maxRows >= 0 &&
+      kept.length > shape.maxRows
+    ) {
+      kept.sort((a, b) => Number(b[tsCol] ?? 0) - Number(a[tsCol] ?? 0));
+      for (let i = shape.maxRows; i < kept.length; i++) {
+        const id = kept[i][pk];
+        if (id !== undefined && id !== null) evictIds.add(String(id));
+      }
+    }
+
+    if (evictIds.size === 0) return { table, evictedCount: 0 };
+
+    const ids = Array.from(evictIds);
+    const CHUNK = 500;
+    await client.db.transaction(async (tx) => {
+      for (let i = 0; i < ids.length; i += CHUNK) {
+        const chunk = ids.slice(i, i + CHUNK);
+        const placeholders = chunk.map(() => '?').join(', ');
+        await tx.execute(
+          `DELETE FROM ${safeTable} WHERE ${safePk} IN (${placeholders})`,
+          chunk,
+        );
+      }
+    });
+
+    for (const id of ids) {
+      client.events.emit(table, {
+        operation: 'DELETE',
+        rowId: id,
+        payload: null,
+        source: 'remote',
+      });
+    }
+
+    return { table, evictedCount: ids.length };
+  }
+
+  /**
+   * Prunes all tables that have a registered `SyncShape`.
+   */
+  async pruneAll(
+    client: LocalFirstClient,
+    now = Date.now(),
+  ): Promise<ShapePruneResult[]> {
+    const results: ShapePruneResult[] = [];
+    for (const table of this.shapes.keys()) {
+      results.push(await this.pruneTable(client, table, now));
+    }
+    return results;
+  }
+}

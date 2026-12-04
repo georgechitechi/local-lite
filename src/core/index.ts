@@ -5,6 +5,7 @@ export * from './query.js';
 export * from './sync-worker.js';
 export * from './conflict.js';
 export * from './conflict-queue.js';
+export * from './sync-shapes.js';
 export * from './outbox-store.js';
 export * from './command-outbox.js';
 export * from './meta-store.js';
