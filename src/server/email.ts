@@ -91,9 +91,15 @@ export function createNodemailerHandler(
 export interface EmailEndpointOptions {
   /**
    * Secret token required in `Authorization: Bearer <secret>` or `x-app-secret` header.
-   * If not set, incoming requests are processed without secret token validation.
+   * Required unless `allowUnauthenticated` is explicitly enabled for local development.
    */
   secret?: string;
+
+  /** Explicitly allow unauthenticated local development use. */
+  allowUnauthenticated?: boolean;
+
+  /** Maximum request body size in bytes. Default: 256 KiB. */
+  maxRequestBytes?: number;
 
   /**
    * CORS allowed origins (e.g. '*' or 'https://myapp.com'). Default: '*'
@@ -141,6 +147,15 @@ export interface EmailEndpointOptions {
 export function createEmailEndpoint(
   options: EmailEndpointOptions = {},
 ): ApiEndpoint {
+  if (!options.secret && !options.allowUnauthenticated) {
+    throw new TypeError(
+      'Email endpoint authentication is required. Configure secret or explicitly set allowUnauthenticated for local development.',
+    );
+  }
+  const maxRequestBytes = Math.max(
+    1024,
+    Math.floor(options.maxRequestBytes ?? 256 * 1024),
+  );
   const corsHeaders: Record<string, string> = {
     'Access-Control-Allow-Origin': options.corsOrigin || '*',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -151,7 +166,7 @@ export function createEmailEndpoint(
   const handlePost = async ({
     request,
   }: ApiRequestContext<unknown>): Promise<Response> => {
-    // 1. Check secret token if configured
+    // 1. Check secret token unless explicitly configured for local development
     if (options.secret) {
       const authHeader =
         request.headers.get('authorization') ||
@@ -165,10 +180,25 @@ export function createEmailEndpoint(
       }
     }
 
+    const contentLength = Number(request.headers.get('content-length') || 0);
+    if (contentLength > maxRequestBytes) {
+      return Response.json(
+        { error: 'Payload Too Large' },
+        { status: 413, headers: corsHeaders },
+      );
+    }
+
     // 2. Parse payload
     let payload: any;
     try {
-      payload = await request.json();
+      const raw = await request.text();
+      if (new TextEncoder().encode(raw).byteLength > maxRequestBytes) {
+        return Response.json(
+          { error: 'Payload Too Large' },
+          { status: 413, headers: corsHeaders },
+        );
+      }
+      payload = JSON.parse(raw);
     } catch {
       return Response.json(
         { error: 'Bad Request: Invalid JSON payload' },
@@ -226,9 +256,8 @@ export function createEmailEndpoint(
         { status: 200, headers: corsHeaders },
       );
     } catch (err: any) {
-      const message = err instanceof Error ? err.message : String(err);
       return Response.json(
-        { error: 'Email dispatch failed: ' + message },
+        { error: 'Email dispatch failed.' },
         { status: 500, headers: corsHeaders },
       );
     }

@@ -322,14 +322,12 @@ export function createCronEndpoint(
   options: CronEndpointOptions,
 ): (request: Request) => Promise<Response> {
   return async function handleCronRequest(request: Request): Promise<Response> {
-    if (options.authenticate) {
-      const ok = await options.authenticate(request);
-      if (!ok) {
-        return Response.json(
-          { error: 'Unauthorized' },
-          { status: 401, headers: CRON_JSON_HEADERS },
-        );
-      }
+    const ok = await options.authenticate(request);
+    if (!ok) {
+      return Response.json(
+        { error: 'Unauthorized' },
+        { status: 401, headers: CRON_JSON_HEADERS },
+      );
     }
 
     const url = new URL(request.url);

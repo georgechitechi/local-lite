@@ -18,14 +18,12 @@ export function generateUUID(): string {
     try {
       gCrypto.getRandomValues(bytes);
     } catch {
-      for (let i = 0; i < 16; i++) {
-        bytes[i] = Math.floor(Math.random() * 256);
-      }
+      requireSecureRandomBytes(16).forEach((value, index) => {
+        bytes[index] = value;
+      });
     }
   } else {
-    for (let i = 0; i < 16; i++) {
-      bytes[i] = Math.floor(Math.random() * 256);
-    }
+    bytes.set(requireSecureRandomBytes(16));
   }
 
   // RFC4122 §4.4: Set version to 0100 (v4) and variant to 10xx (RFC4122)
@@ -45,3 +43,4 @@ export function generateUUID(): string {
 }
 
 export const uuidv4 = generateUUID;
+import { requireSecureRandomBytes } from './crypto.js';

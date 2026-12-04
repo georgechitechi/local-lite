@@ -120,5 +120,5 @@ export interface ServerCronScheduler {
 
 export interface CronEndpointOptions {
   scheduler: ServerCronScheduler;
-  authenticate?: (request: Request) => Promise<boolean> | boolean;
+  authenticate: (request: Request) => Promise<boolean> | boolean;
 }

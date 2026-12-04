@@ -34,6 +34,18 @@ export interface PaymentInitiateInput {
   metadata?: Record<string, unknown>;
 }
 
+/** Values bound into a short-lived signed payment intent for anonymous checkout. */
+export interface PaymentIntentPayload {
+  actionId: string;
+  amount: number;
+  currency: string;
+  userId?: string;
+  metadata?: Record<string, unknown>;
+  callbackUrl?: string;
+  returnUrl?: string;
+  description?: string;
+}
+
 export interface PaymentInitiateResult {
   success: boolean;
   status: PaymentStatus;

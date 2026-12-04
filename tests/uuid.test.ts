@@ -51,7 +51,7 @@ describe('UUID Utilities (RFC4122 v4)', () => {
     }
   });
 
-  it('falls back to Math.random when crypto is completely undefined (e.g. legacy Hermes/react-native)', () => {
+  it('fails closed when crypto is completely unavailable', () => {
     const originalDesc = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
     try {
       Object.defineProperty(globalThis, 'crypto', {
@@ -60,8 +60,9 @@ describe('UUID Utilities (RFC4122 v4)', () => {
         writable: true,
       });
 
-      const id = generateUUID();
-      expect(id).toMatch(UUID_V4_REGEX);
+      expect(() => generateUUID()).toThrow(
+        'Secure random number generation is unavailable.',
+      );
     } finally {
       if (originalDesc) {
         Object.defineProperty(globalThis, 'crypto', originalDesc);

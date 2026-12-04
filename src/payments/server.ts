@@ -1,12 +1,45 @@
 import crypto from 'node:crypto';
-import type { SqlExecutor } from '../server/sqlDialect.js';
+import { quoteIdent, type SqlExecutor } from '../server/sqlDialect.js';
+import { createSignedToken, verifySignedToken } from '../keys/signed-token.js';
 import type { PaymentRegistry } from './registry.js';
 import type {
   PaymentInitiateInput,
   PaymentReservationRecord,
   PaymentReservationStore,
   PaymentWebhookResult,
+  PaymentIntentPayload,
 } from './types.js';
+
+export function createPaymentIntentToken(
+  payload: PaymentIntentPayload,
+  secret: string,
+  expiresInMs = 15 * 60 * 1000,
+): string {
+  return createSignedToken({ payload, secret, expiresInMs });
+}
+
+export function verifyPaymentIntentToken(
+  token: string,
+  secret: string,
+): PaymentIntentPayload | null {
+  const result = verifySignedToken<PaymentIntentPayload>(token, secret, {
+    clockSkewSeconds: 5,
+  });
+  if (!result.valid || !result.payload) return null;
+  const payload = result.payload;
+  if (
+    typeof payload.actionId !== 'string' ||
+    !payload.actionId ||
+    typeof payload.amount !== 'number' ||
+    !Number.isFinite(payload.amount) ||
+    payload.amount <= 0 ||
+    typeof payload.currency !== 'string' ||
+    !/^[A-Z]{3}$/.test(payload.currency)
+  ) {
+    return null;
+  }
+  return payload;
+}
 
 export function sha256Hex(value: string): string {
   return crypto.createHash('sha256').update(value).digest('hex');
@@ -73,6 +106,7 @@ export function createSqlPaymentStore(
   executor: SqlExecutor,
   tableName = '_payment_requests',
 ): PaymentReservationStore {
+  const table = quoteIdent(tableName, executor.dialect);
   const mapRow = (row: any): PaymentReservationRecord | null => {
     if (!row) return null;
     return {
@@ -97,28 +131,28 @@ export function createSqlPaymentStore(
   return {
     async findByActionId(actionId) {
       const rows = await executor.query(
-        `SELECT * FROM ${tableName} WHERE action_id = ? LIMIT 1`,
+        `SELECT * FROM ${table} WHERE action_id = ? LIMIT 1`,
         [actionId],
       );
       return mapRow(rows[0]);
     },
     async findByCallbackHash(callbackHash) {
       const rows = await executor.query(
-        `SELECT * FROM ${tableName} WHERE callback_hash = ? LIMIT 1`,
+        `SELECT * FROM ${table} WHERE callback_hash = ? LIMIT 1`,
         [callbackHash],
       );
       return mapRow(rows[0]);
     },
     async findByProviderRef(providerRef) {
       const rows = await executor.query(
-        `SELECT * FROM ${tableName} WHERE checkout_id = ? OR action_id = ? LIMIT 1`,
+        `SELECT * FROM ${table} WHERE checkout_id = ? OR action_id = ? LIMIT 1`,
         [providerRef, providerRef],
       );
       return mapRow(rows[0]);
     },
     async reserve(record) {
       await executor.execute(
-        `INSERT INTO ${tableName} (action_id, user_id, provider, currency, phone, email, amount, callback_hash, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO ${table} (action_id, user_id, provider, currency, phone, email, amount, callback_hash, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           record.actionId,
           record.userId || '',
@@ -134,7 +168,7 @@ export function createSqlPaymentStore(
     },
     async markPending(actionId, update) {
       await executor.execute(
-        `UPDATE ${tableName} SET status = ?, checkout_id = ?, customer_message = ? WHERE action_id = ?`,
+        `UPDATE ${table} SET status = ?, checkout_id = ?, customer_message = ? WHERE action_id = ?`,
         [
           'pending',
           update.providerRef || actionId,
@@ -145,7 +179,7 @@ export function createSqlPaymentStore(
     },
     async markFinal(actionId, status, error = null) {
       await executor.execute(
-        `UPDATE ${tableName} SET status = ?, error = ? WHERE action_id = ?`,
+        `UPDATE ${table} SET status = ?, error = ? WHERE action_id = ?`,
         [status, error, actionId],
       );
     },
@@ -156,6 +190,16 @@ export interface PaymentServerHandlerOptions {
   registry: PaymentRegistry;
   store: PaymentReservationStore;
   callbackBaseUrl?: string;
+  /** Authenticates administrative/status operations and trusted initiation. */
+  authenticate?: (
+    request: Request,
+  ) => Promise<boolean | unknown> | boolean | unknown;
+  /** Secret used to verify short-lived anonymous checkout intents. */
+  paymentIntentSecret?: string;
+  /** Local-only escape hatch; never enable on an internet-facing endpoint. */
+  allowUnauthenticatedInitiation?: boolean;
+  maxAmount?: number;
+  allowedCurrencies?: string[];
   onCompleted?: (
     reservation: PaymentReservationRecord,
     webhook: PaymentWebhookResult,
@@ -173,15 +217,51 @@ export interface PaymentServerHandlerOptions {
 export function createPaymentServerHandler(
   options: PaymentServerHandlerOptions,
 ): (request: Request) => Promise<Response> {
-  const { registry, store, callbackBaseUrl, onCompleted, onReconcile } =
-    options;
+  const {
+    registry,
+    store,
+    callbackBaseUrl,
+    onCompleted,
+    onReconcile,
+    authenticate,
+    paymentIntentSecret,
+    allowUnauthenticatedInitiation,
+    maxAmount,
+    allowedCurrencies,
+  } = options;
+
+  const verifyRequest = async (request: Request): Promise<boolean> => {
+    if (!authenticate) return allowUnauthenticatedInitiation === true;
+    return Boolean(await authenticate(request));
+  };
 
   async function handleInitiate(request: Request): Promise<Response> {
-    const body: any = await request.json();
-    const actionId = body?.actionId;
+    const body: any = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return Response.json({ error: 'Invalid JSON payload.' }, { status: 400 });
+    }
+    const authenticated = await verifyRequest(request);
+    let intent: PaymentIntentPayload | null = null;
+    if (
+      !authenticated &&
+      paymentIntentSecret &&
+      typeof body.paymentIntent === 'string'
+    ) {
+      intent = verifyPaymentIntentToken(
+        body.paymentIntent,
+        paymentIntentSecret,
+      );
+    }
+    if (!authenticated && !intent) {
+      return Response.json(
+        { error: 'Payment authentication is required.' },
+        { status: 401 },
+      );
+    }
+    const actionId = intent?.actionId ?? body.actionId;
     const provider = body?.provider || 'manual';
-    const amount = Number(body?.amount);
-    const currency = String(body?.currency || '')
+    const amount = intent?.amount ?? Number(body?.amount);
+    const currency = String(intent?.currency ?? body?.currency ?? '')
       .trim()
       .toUpperCase();
 
@@ -191,7 +271,9 @@ export function createPaymentServerHandler(
       actionId.length > 128 ||
       !Number.isFinite(amount) ||
       amount <= 0 ||
-      !currency
+      !currency ||
+      (maxAmount !== undefined && amount > maxAmount) ||
+      (allowedCurrencies && !allowedCurrencies.includes(currency))
     ) {
       return Response.json(
         {
@@ -251,12 +333,12 @@ export function createPaymentServerHandler(
       provider,
       currency,
       amount,
-      userId: body?.userId,
+      userId: intent?.userId ?? body?.userId,
       phone: body?.phone,
       email: body?.email,
       callbackHash: sha256Hex(callbackToken),
       status: 'initializing',
-      metadata: body?.metadata,
+      metadata: intent?.metadata ?? body?.metadata,
     });
 
     try {
@@ -265,13 +347,13 @@ export function createPaymentServerHandler(
         provider,
         amount,
         currency,
-        userId: body?.userId,
+        userId: intent?.userId ?? body?.userId,
         phone: body?.phone,
         email: body?.email,
-        callbackUrl,
-        returnUrl: body?.returnUrl,
-        description: body?.description,
-        metadata: body?.metadata,
+        callbackUrl: intent?.callbackUrl ?? callbackUrl,
+        returnUrl: intent?.returnUrl ?? body?.returnUrl,
+        description: intent?.description ?? body?.description,
+        metadata: intent?.metadata ?? body?.metadata,
       };
       const result = await registry.initiate(input);
       if (result.status === 'completed') {
@@ -458,16 +540,25 @@ export function createPaymentServerHandler(
       }
       return handleOptions(request);
     }
+    if (pathname.endsWith('/callback')) {
+      if (request.method !== 'POST') {
+        return Response.json({ error: 'Method Not Allowed' }, { status: 405 });
+      }
+      return handleCallback(request);
+    }
     if (pathname.endsWith('/status') && request.method === 'GET') {
+      if (!(await verifyRequest(request))) {
+        return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      }
       return handleStatus(request);
     }
     if (request.method !== 'POST') {
       return Response.json({ error: 'Method Not Allowed' }, { status: 405 });
     }
-    if (pathname.endsWith('/callback')) {
-      return handleCallback(request);
-    }
     if (pathname.endsWith('/reconcile')) {
+      if (!(await verifyRequest(request))) {
+        return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      }
       return handleReconcile(request);
     }
     return handleInitiate(request);

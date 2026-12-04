@@ -501,6 +501,12 @@ export interface ServerSyncEndpointOptions {
    */
   secret?: string;
 
+  /**
+   * Explicitly allow unauthenticated access. Only use for a private local
+   * development server; the secure default is to require `secret` or `authHandler`.
+   */
+  allowUnauthenticated?: boolean;
+
   /** Maximum JSON request size in bytes. Default: 2 MiB. */
   maxRequestBytes?: number;
 
@@ -595,7 +601,7 @@ export function createSyncEndpoint(
       if (!authUser) return false;
       return authUser;
     }
-    if (!options.secret) return true;
+    if (!options.secret) return options.allowUnauthenticated === true;
     const authHeader = request.headers.get('authorization');
     const syncSecret = request.headers.get('x-sync-secret');
     const match =

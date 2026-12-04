@@ -9,10 +9,25 @@ import {
 } from '../src/payments/index.js';
 import {
   createMemoryPaymentStore,
+  createPaymentIntentToken,
   createPaymentServerHandler,
+  verifyPaymentIntentToken,
 } from '../src/payments/server.js';
 
 describe('local-lite/payments', () => {
+  it('supports tamper-evident anonymous payment intents', () => {
+    const token = createPaymentIntentToken(
+      { actionId: 'rent_1', amount: 1200, currency: 'USD' },
+      'intent-secret',
+    );
+    expect(verifyPaymentIntentToken(token, 'intent-secret')).toMatchObject({
+      actionId: 'rent_1',
+      amount: 1200,
+      currency: 'USD',
+    });
+    expect(verifyPaymentIntentToken(`${token}x`, 'intent-secret')).toBeNull();
+  });
+
   it('filters available payment options by currency, country, online state, and enabledProviders', () => {
     const registry = createPaymentRegistry({
       providers: [
@@ -210,6 +225,7 @@ describe('local-lite/payments', () => {
     const handler = createPaymentServerHandler({
       registry,
       store,
+      allowUnauthenticatedInitiation: true,
       callbackBaseUrl: 'https://api.example.com/payments/callback',
       onCompleted: async (reservation, webhook) => {
         completed.push(`${reservation.actionId}:${webhook.receiptNumber}`);

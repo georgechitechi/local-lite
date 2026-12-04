@@ -1,5 +1,6 @@
 import { DBExecutable } from '../core/schema-manager.js';
 import { SearchIndexConfig, SearchQueryOptions } from './types.js';
+import { escapeIdentifier } from '../utils/sql.js';
 
 export function getFtsTableName(table: string): string {
   return `_fts_${table}`;
@@ -13,12 +14,22 @@ export class SearchStore {
     db: DBExecutable,
     config: SearchIndexConfig,
   ): Promise<void> {
-    const ftsTable = getFtsTableName(config.table);
+    if (!config.table.trim()) throw new TypeError('Search table is required.');
+    if (!config.columns.length || config.columns.some((c) => !c.trim())) {
+      throw new TypeError('At least one non-empty search column is required.');
+    }
     const cols = config.columns.map((c) => c.trim()).filter(Boolean);
     const tokenize = config.tokenize || 'unicode61';
+    if (!/^[A-Za-z0-9_]+(?:\s+[A-Za-z0-9_]+)*$/.test(tokenize)) {
+      throw new TypeError('Invalid FTS tokenizer configuration.');
+    }
+    const ftsTable = escapeIdentifier(getFtsTableName(config.table));
 
     // row_id is UNINDEXED in FTS5 so it does not pollute search tokens
-    const columnDefs = ['row_id UNINDEXED', ...cols].join(', ');
+    const columnDefs = [
+      'row_id UNINDEXED',
+      ...cols.map((column) => escapeIdentifier(column)),
+    ].join(', ');
 
     const sql = `CREATE VIRTUAL TABLE IF NOT EXISTS ${ftsTable} USING fts5(${columnDefs}, tokenize='${tokenize}');`;
     await db.execute(sql);

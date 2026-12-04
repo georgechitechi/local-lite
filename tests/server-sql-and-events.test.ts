@@ -302,6 +302,7 @@ describe('local-lite server SQL dialect, SSE events & scheduler', () => {
     const handler = createPaymentServerHandler({
       registry: createPaymentRegistry({ providers: [] }),
       store,
+      allowUnauthenticatedInitiation: true,
       onReconcile: async (res) =>
         Response.json({ reconciled: res.actionId, status: res.status }),
     });

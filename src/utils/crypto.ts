@@ -30,34 +30,13 @@ export function base64UrlEncode(bytes: Uint8Array): string {
 
 /**
  * Generates cryptographically secure random bytes across Web, Expo/React Native, and Node.js.
- * Falls back to Math.random() only when no CSPRNG is available.
+ *
+ * Security-sensitive callers must fail closed when the runtime has no CSPRNG.
+ * A Math.random() fallback would make credentials, salts, and reset tokens
+ * predictable in legacy runtimes.
  */
 export function getRandomBytes(length: number): Uint8Array {
-  const cryptoObj =
-    typeof globalThis !== 'undefined' ? (globalThis as any).crypto : undefined;
-  if (cryptoObj?.getRandomValues) {
-    try {
-      return cryptoObj.getRandomValues(new Uint8Array(length));
-    } catch {
-      // Fallback below
-    }
-  }
-  try {
-    // Dynamic fallback for Node.js environments without globalThis.crypto
-    const nodeCrypto = (globalThis as any).process?.versions?.node
-      ? (globalThis as any).require('node:crypto')
-      : null;
-    if (nodeCrypto?.randomBytes) {
-      return new Uint8Array(nodeCrypto.randomBytes(length));
-    }
-  } catch {
-    // Fallback ignored
-  }
-  const fallback = new Uint8Array(length);
-  for (let i = 0; i < length; i++) {
-    fallback[i] = Math.floor(Math.random() * 256);
-  }
-  return fallback;
+  return requireSecureRandomBytes(length);
 }
 
 /**
