@@ -494,13 +494,31 @@ export class TransactionalClient {
     }
 
     const payload = { [foreignKey]: null };
-    if (!options.skipOutbox) {
+    await this.enqueueBatchOutboxAndEvents(
+      tableName,
+      rowIds,
+      'UPDATE',
+      payload,
+      timestamp,
+      options.skipOutbox,
+    );
+  }
+
+  private async enqueueBatchOutboxAndEvents(
+    tableName: string,
+    rowIds: string[],
+    operation: SyncOp,
+    payload: Record<string, any> | null,
+    timestamp: number,
+    skipOutbox?: boolean,
+  ): Promise<void> {
+    if (!skipOutbox) {
       if (!this.parent.coalesceOutbox) {
         const ops = rowIds.map((id) => ({
           id: generateUUID(),
           tableName,
           rowId: id,
-          operation: 'UPDATE' as SyncOp,
+          operation,
           payload,
           timestamp,
         }));
@@ -516,7 +534,7 @@ export class TransactionalClient {
             this.tx,
             tableName,
             id,
-            'UPDATE',
+            operation,
             payload,
             timestamp,
             pendingMap,
@@ -529,7 +547,7 @@ export class TransactionalClient {
     for (const id of rowIds) {
       this.queuedTableEvents.push({
         tableName,
-        event: { operation: 'UPDATE', rowId: id, payload, source: 'local' },
+        event: { operation, rowId: id, payload, source: 'local' },
       });
     }
   }
@@ -568,49 +586,14 @@ export class TransactionalClient {
       }
     }
 
-    if (!options.skipOutbox) {
-      if (!this.parent.coalesceOutbox) {
-        const ops = unvisitedIds.map((id) => ({
-          id: generateUUID(),
-          tableName,
-          rowId: id,
-          operation: 'DELETE' as SyncOp,
-          payload: null,
-          timestamp,
-        }));
-        await OutboxStore.insertRecords(this.tx, ops);
-        for (const op of ops) this.queuedOutboxIds.push(op.id);
-      } else {
-        const pendingMap = await OutboxStore.getActivePendingMap(
-          this.tx,
-          unvisitedIds,
-        );
-        for (const id of unvisitedIds) {
-          const outboxId = await this.parent.recordOutboxMutation(
-            this.tx,
-            tableName,
-            id,
-            'DELETE',
-            null,
-            timestamp,
-            pendingMap,
-          );
-          if (outboxId) this.queuedOutboxIds.push(outboxId);
-        }
-      }
-    }
-
-    for (const id of unvisitedIds) {
-      this.queuedTableEvents.push({
-        tableName,
-        event: {
-          operation: 'DELETE',
-          rowId: id,
-          payload: null,
-          source: 'local',
-        },
-      });
-    }
+    await this.enqueueBatchOutboxAndEvents(
+      tableName,
+      unvisitedIds,
+      'DELETE',
+      null,
+      timestamp,
+      options.skipOutbox,
+    );
   }
 
   private async applyMutation(

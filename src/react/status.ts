@@ -20,8 +20,8 @@ export interface UseSyncStatusResult {
  *
  * Performance notes:
  * - sync:status events update isOnline/isPushing/isPulling/pendingCount in-place (no DB query).
- * - The 50-record outbox fetch (pendingRecords) only runs on mount and on explicit refresh().
- * - sync:push / sync:pull only trigger a lightweight pendingCount update via sync:status.
+ * - When pendingCount reaches 0, pendingRecords is cleared immediately with 0 DB queries.
+ * - sync_outbox / sync:push events coalesce a lightweight pendingRecords refresh so inspector UIs never show stale items.
  */
 export function useSyncStatus(
   client: LocalFirstClient | null | undefined,
@@ -64,6 +64,20 @@ export function useSyncStatus(
     }
   }, [client]);
 
+  const scheduleOutboxRefresh = useCoalescedRunner(async () => {
+    if (!client || !client.db) return;
+    try {
+      const records = await client
+        .getOutboxRecords({ limit: 50 })
+        .catch(() => []);
+      setPendingRecords((prev) =>
+        prev.length === 0 && records.length === 0 ? prev : records,
+      );
+    } catch {
+      // Ignored if client is stopping
+    }
+  });
+
   useEffect(() => {
     if (!client || !client.db) return;
 
@@ -71,7 +85,7 @@ export function useSyncStatus(
     refresh();
 
     // sync:status fires after every push/pull cycle — update scalar fields directly,
-    // no DB round-trip needed. pendingCount comes from the event payload.
+    // no DB round-trip needed. Clear pendingRecords immediately when queue drains to 0.
     const unsubStatus = client.events.on(
       'sync:status',
       (e: SyncStatusEvent) => {
@@ -79,8 +93,19 @@ export function useSyncStatus(
         setIsPushing(e.isPushing);
         setIsPulling(e.isPulling);
         setPendingCount(e.pendingCount);
+        if (e.pendingCount === 0) {
+          setPendingRecords((prev) => (prev.length === 0 ? prev : []));
+        }
       },
     );
+
+    const unsubOutbox = client.events.on('sync_outbox', () => {
+      scheduleOutboxRefresh();
+    });
+
+    const unsubPush = client.events.on('sync:push', () => {
+      scheduleOutboxRefresh();
+    });
 
     // Only refresh lastSyncedAt after a completed pull (lightweight meta query only)
     const unsubPull = client.events.on(
@@ -101,9 +126,11 @@ export function useSyncStatus(
 
     return () => {
       unsubStatus();
+      unsubOutbox();
+      unsubPush();
       unsubPull();
     };
-  }, [client, refresh]);
+  }, [client, refresh, scheduleOutboxRefresh]);
 
   return {
     isOnline,

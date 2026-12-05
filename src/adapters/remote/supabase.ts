@@ -272,103 +272,82 @@ export class SupabaseRemoteAdapter implements RemoteDBAdapter {
     const failedIds: string[] = [];
     const errors: Record<string, string> = {};
 
+    const recordFailure = (
+      opId: string,
+      err: unknown,
+      table: string,
+      operation: string,
+      log = false,
+    ) => {
+      const msg = formatSupabaseError(err, { table, operation });
+      if (log) this.logger.error(msg);
+      failedIds.push(opId);
+      errors[opId] = msg;
+    };
+
+    const runSingle = async (
+      item: SyncOperation,
+      operation: string,
+      exec: () => Promise<{ error?: any }>,
+      log = false,
+    ) => {
+      try {
+        const { error } = await exec();
+        if (error) {
+          recordFailure(item.id, error, item.tableName, operation, log);
+        } else {
+          successfulIds.push(item.id);
+        }
+      } catch (err: any) {
+        recordFailure(item.id, err, item.tableName, operation, log);
+      }
+    };
+
     let i = 0;
     while (i < operations.length) {
       const op = operations[i];
+      const batch: SyncOperation[] = [];
+      while (
+        i < operations.length &&
+        operations[i].operation === op.operation &&
+        operations[i].tableName === op.tableName
+      ) {
+        batch.push(operations[i]);
+        i++;
+      }
 
-      // Batch consecutive INSERTs for the same table
       if (op.operation === 'INSERT') {
-        const batch: SyncOperation[] = [];
-        while (
-          i < operations.length &&
-          operations[i].operation === 'INSERT' &&
-          operations[i].tableName === op.tableName
-        ) {
-          batch.push(operations[i]);
-          i++;
-        }
-
         if (batch.length === 1) {
-          try {
-            const rowData = this.buildRowData(batch[0]);
-            const { error } = await client.from(op.tableName).upsert(rowData);
-            if (error) {
-              const msg = formatSupabaseError(error, {
-                table: op.tableName,
-                operation: 'INSERT',
-              });
-              this.logger.error(msg);
-              failedIds.push(batch[0].id);
-              errors[batch[0].id] = msg;
-            } else {
-              successfulIds.push(batch[0].id);
-            }
-          } catch (err: any) {
-            const msg = formatSupabaseError(err, {
-              table: op.tableName,
-              operation: 'INSERT',
-            });
-            this.logger.error(msg);
-            failedIds.push(batch[0].id);
-            errors[batch[0].id] = msg;
-          }
+          await runSingle(
+            batch[0],
+            'INSERT',
+            () => client.from(op.tableName).upsert(this.buildRowData(batch[0])),
+            true,
+          );
         } else {
-          // Bulk upsert for multiple consecutive inserts
-          const retryIndividually = async () => {
+          const retryEach = async () => {
             for (const item of batch) {
-              try {
-                const singleRow = this.buildRowData(item);
-                const { error: singleErr } = await client
-                  .from(op.tableName)
-                  .upsert(singleRow);
-                if (singleErr) {
-                  const msg = formatSupabaseError(singleErr, {
-                    table: op.tableName,
-                    operation: 'INSERT',
-                  });
-                  failedIds.push(item.id);
-                  errors[item.id] = msg;
-                } else {
-                  successfulIds.push(item.id);
-                }
-              } catch (singleErr: any) {
-                const msg = formatSupabaseError(singleErr, {
-                  table: op.tableName,
-                  operation: 'INSERT',
-                });
-                failedIds.push(item.id);
-                errors[item.id] = msg;
-              }
+              await runSingle(item, 'INSERT', () =>
+                client.from(op.tableName).upsert(this.buildRowData(item)),
+              );
             }
           };
-
           try {
             const rows = batch.map((item) => this.buildRowData(item));
             const { error } = await client.from(op.tableName).upsert(rows);
             if (!error) {
               for (const item of batch) successfulIds.push(item.id);
             } else {
-              await retryIndividually();
+              await retryEach();
             }
           } catch {
-            await retryIndividually();
+            await retryEach();
           }
         }
         continue;
       }
 
-      // Batch consecutive DELETEs for the same table
       if (op.operation === 'DELETE') {
-        const batch: SyncOperation[] = [];
-        while (
-          i < operations.length &&
-          operations[i].operation === 'DELETE' &&
-          operations[i].tableName === op.tableName
-        ) {
-          batch.push(operations[i]);
-          i++;
-        }
-
         const patch: Record<string, any> = {
           [this.deletedColumn]: this.deletedValue,
         };
@@ -377,69 +356,33 @@ export class SupabaseRemoteAdapter implements RemoteDBAdapter {
         }
 
         if (batch.length === 1) {
-          try {
-            const { error } = await client
-              .from(op.tableName)
-              .update(patch)
-              .eq(this.primaryKey, op.rowId);
-
-            if (error) {
-              const msg = formatSupabaseError(error, {
-                table: op.tableName,
-                operation: 'DELETE',
-              });
-              this.logger.error(msg);
-              failedIds.push(op.id);
-              errors[op.id] = msg;
-            } else {
-              successfulIds.push(op.id);
-            }
-          } catch (err: any) {
-            const msg = formatSupabaseError(err, {
-              table: op.tableName,
-              operation: 'DELETE',
-            });
-            this.logger.error(msg);
-            failedIds.push(op.id);
-            errors[op.id] = msg;
-          }
+          await runSingle(
+            op,
+            'DELETE',
+            () =>
+              client
+                .from(op.tableName)
+                .update(patch)
+                .eq(this.primaryKey, op.rowId),
+            true,
+          );
         } else {
-          // Bulk soft-delete using .in() to collapse N round-trips into 1
           const rowIds = batch.map((item) => item.rowId);
           try {
             const { error } = await client
               .from(op.tableName)
               .update(patch)
               .in(this.primaryKey, rowIds);
-
             if (!error) {
               for (const item of batch) successfulIds.push(item.id);
             } else {
-              // Fallback to individual updates if .in() fails
               for (const item of batch) {
-                try {
-                  const { error: singleErr } = await client
+                await runSingle(item, 'DELETE', () =>
+                  client
                     .from(op.tableName)
                     .update(patch)
-                    .eq(this.primaryKey, item.rowId);
-                  if (singleErr) {
-                    const msg = formatSupabaseError(singleErr, {
-                      table: op.tableName,
-                      operation: 'DELETE',
-                    });
-                    failedIds.push(item.id);
-                    errors[item.id] = msg;
-                  } else {
-                    successfulIds.push(item.id);
-                  }
-                } catch (singleErr: any) {
-                  const msg = formatSupabaseError(singleErr, {
-                    table: op.tableName,
-                    operation: 'DELETE',
-                  });
-                  failedIds.push(item.id);
-                  errors[item.id] = msg;
-                }
+                    .eq(this.primaryKey, item.rowId),
+                );
               }
             }
           } catch {
@@ -449,18 +392,7 @@ export class SupabaseRemoteAdapter implements RemoteDBAdapter {
         continue;
       }
 
-      // Batch consecutive UPDATEs for the same table
       if (op.operation === 'UPDATE') {
-        const batch: SyncOperation[] = [];
-        while (
-          i < operations.length &&
-          operations[i].operation === 'UPDATE' &&
-          operations[i].tableName === op.tableName
-        ) {
-          batch.push(operations[i]);
-          i++;
-        }
-
         if (batch.length === 1) {
           const item = batch[0];
           try {
@@ -472,85 +404,38 @@ export class SupabaseRemoteAdapter implements RemoteDBAdapter {
               .select(this.primaryKey);
 
             if (error) {
-              const msg = formatSupabaseError(error, {
-                table: op.tableName,
-                operation: 'UPDATE',
-              });
-              this.logger.error(msg);
-              failedIds.push(item.id);
-              errors[item.id] = msg;
+              recordFailure(item.id, error, op.tableName, 'UPDATE', true);
             } else if (!data || data.length === 0) {
-              const { error: upsertErr } = await client
-                .from(op.tableName)
-                .upsert(patch);
-              if (upsertErr) {
-                const msg = formatSupabaseError(upsertErr, {
-                  table: op.tableName,
-                  operation: 'UPSERT_FALLBACK',
-                });
-                this.logger.error(msg);
-                failedIds.push(item.id);
-                errors[item.id] = msg;
-              } else {
-                successfulIds.push(item.id);
-              }
+              await runSingle(
+                item,
+                'UPSERT_FALLBACK',
+                () => client.from(op.tableName).upsert(patch),
+                true,
+              );
             } else {
               successfulIds.push(item.id);
             }
           } catch (err: any) {
-            const msg = formatSupabaseError(err, {
-              table: op.tableName,
-              operation: 'UPDATE',
-            });
-            this.logger.error(msg);
-            failedIds.push(item.id);
-            errors[item.id] = msg;
+            recordFailure(item.id, err, op.tableName, 'UPDATE', true);
           }
         } else {
-          // Bulk upsert for multiple consecutive updates (merges fields by primaryKey in 1 HTTP call)
           const rows = batch.map((item) => this.buildRowData(item));
           try {
             const { error } = await client.from(op.tableName).upsert(rows);
             if (!error) {
               for (const item of batch) successfulIds.push(item.id);
             } else {
-              // Fallback to individual updates if bulk upsert has a schema conflict
               for (const item of batch) {
-                try {
-                  const singleRow = this.buildRowData(item);
-                  const { error: singleErr } = await client
-                    .from(op.tableName)
-                    .upsert(singleRow);
-                  if (singleErr) {
-                    const msg = formatSupabaseError(singleErr, {
-                      table: op.tableName,
-                      operation: 'UPDATE',
-                    });
-                    failedIds.push(item.id);
-                    errors[item.id] = msg;
-                  } else {
-                    successfulIds.push(item.id);
-                  }
-                } catch (singleErr: any) {
-                  const msg = formatSupabaseError(singleErr, {
-                    table: op.tableName,
-                    operation: 'UPDATE',
-                  });
-                  failedIds.push(item.id);
-                  errors[item.id] = msg;
-                }
+                await runSingle(item, 'UPDATE', () =>
+                  client.from(op.tableName).upsert(this.buildRowData(item)),
+                );
               }
             }
           } catch {
-            for (const item of batch) {
-              failedIds.push(item.id);
-            }
+            for (const item of batch) failedIds.push(item.id);
           }
         }
-        continue;
       }
-
-      i++;
     }
 
     if (failedIds.length === 0) {
