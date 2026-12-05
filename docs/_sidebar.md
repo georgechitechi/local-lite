@@ -24,7 +24,6 @@
   * [🔑 Authentication (Google, Microsoft, GitHub, Apple)](auth.md)
   * [🛡️ Offline Session Management](session.md)
   * [🔐 API Keys & Signed Tokens](api-keys.md)
-  * [🌐 Google Sign-In & Drive Guide](google-auth.md)
 
 * **Backups & Maintenance**
   * [📦 Cloud Backups & Zero-Knowledge Encryption](backups.md)

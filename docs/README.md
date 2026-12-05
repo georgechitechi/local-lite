@@ -71,10 +71,7 @@ Welcome to the official documentation for **`local-lite`**, a lightweight, vendo
     - GitHub OAuth with verified email resolution
     - Sign in with Apple (Native iOS & OAuth)
     - Pluggable storage adapters (AsyncStorage, SecureStore, MMKV)
-13. **[Google Sign-In & Drive Guide](./google-auth.md)**
-    - Dedicated guide for zero-backend Google authentication
-    - Unified Google Drive cloud backup synergy
-14. **[Conflict Resolution & Field Merge](./conflict-resolution.md)**
+13. **[Conflict Resolution & Field Merge](./conflict-resolution.md)**
     - Smart 3-Way field-level merge (`createFieldMergeResolver`)
     - Last-Write-Wins (LWW)
     - Client-Wins & Server-Wins
