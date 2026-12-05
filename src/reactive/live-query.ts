@@ -46,7 +46,7 @@ function shallowEqualRow(a: unknown, b: unknown): boolean {
  */
 export function reconcileRows<T>(prev: T[], next: T[], primaryKey = 'id'): T[] {
   if (!prev || prev.length === 0) return next;
-  if (!next || next.length === 0) return prev.length === 0 ? prev : next;
+  if (!next || next.length === 0) return next;
 
   const prevByKey = new Map<unknown, T>();
   for (let i = 0; i < prev.length; i++) {

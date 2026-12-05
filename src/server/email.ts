@@ -239,7 +239,7 @@ export function createEmailEndpoint(
         { ok: true, id: messageId, result },
         { status: 200, headers: corsHeaders },
       );
-    } catch (err: any) {
+    } catch {
       return Response.json(
         { error: 'Email dispatch failed.' },
         { status: 500, headers: corsHeaders },

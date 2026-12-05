@@ -26,7 +26,6 @@ export class ActionManager {
   private handlers = new Map<string, ActionHandler<any, any>>();
   private definitions = new Map<string, ActionDefinition<any, any>>();
   private rateLimitTimestamps: number[] = [];
-  private isFlushing = false;
   private flushRerunRequested = false;
   private networkUnsubscribe?: () => void;
 

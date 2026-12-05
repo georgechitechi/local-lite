@@ -65,7 +65,6 @@ export async function createSyncClient(
     }
     const emailHandler = createEmailHandler({
       provider: config.email.provider,
-      transport: config.email.transport,
       apiKey: config.email.apiKey,
       endpoint: config.email.endpoint,
       headers: config.email.headers,

@@ -2408,12 +2408,7 @@ export class LocalFirstClient {
   async getTables(
     options: { includeInternal?: boolean } = {},
   ): Promise<string[]> {
-    const includeInternal = options.includeInternal ?? false;
-    const allTables = await this.getAllTableNames(options);
-    if (includeInternal) {
-      return allTables;
-    }
-    return allTables.filter((name) => !isInternalTable(name));
+    return this.getAllTableNames(options);
   }
 
   async getAllTableNames(

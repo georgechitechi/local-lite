@@ -273,18 +273,7 @@ export class SyncWorker {
       this.remoteUnsubscribe();
       this.remoteUnsubscribe = undefined;
     }
-    if (this.pushIntervalTimer) {
-      clearInterval(this.pushIntervalTimer);
-      this.pushIntervalTimer = undefined;
-    }
-    if (this.pullIntervalTimer) {
-      clearInterval(this.pullIntervalTimer);
-      this.pullIntervalTimer = undefined;
-    }
-    if (this.pushDebounceTimer) {
-      clearTimeout(this.pushDebounceTimer);
-      this.pushDebounceTimer = undefined;
-    }
+    this.clearTimers();
     if (this.networkUnsubscribe) {
       this.networkUnsubscribe();
       this.networkUnsubscribe = undefined;
@@ -295,14 +284,7 @@ export class SyncWorker {
     this.activeControllers.clear();
   }
 
-  /**
-   * Pauses recurring interval timers and active sync loops to conserve battery and data.
-   */
-  pause(): void {
-    if (this.isPaused) return;
-    this.isPaused = true;
-    this.logger.info('App backgrounded: pausing sync timers');
-
+  private clearTimers(): void {
     if (this.pushIntervalTimer) {
       clearInterval(this.pushIntervalTimer);
       this.pushIntervalTimer = undefined;
@@ -315,6 +297,16 @@ export class SyncWorker {
       clearTimeout(this.pushDebounceTimer);
       this.pushDebounceTimer = undefined;
     }
+  }
+
+  /**
+   * Pauses recurring interval timers and active sync loops to conserve battery and data.
+   */
+  pause(): void {
+    if (this.isPaused) return;
+    this.isPaused = true;
+    this.logger.info('App backgrounded: pausing sync timers');
+    this.clearTimers();
     this.emitStatus();
   }
 

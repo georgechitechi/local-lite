@@ -48,6 +48,21 @@ export class ExpoSQLiteAdapter implements LocalDBAdapter {
     );
   }
 
+  private enqueueWrite<T>(fn: () => Promise<T>): Promise<T> {
+    const run = async (): Promise<T> => {
+      try {
+        return await fn();
+      } finally {
+        this.pendingWrites -= 1;
+      }
+    };
+    const wasIdle = this.pendingWrites === 0;
+    this.pendingWrites += 1;
+    const next = wasIdle ? run() : this.writeQueue.then(run, run);
+    this.writeQueue = next.catch(() => {});
+    return next;
+  }
+
   async execute(query: string, params: any[] = []): Promise<any[]> {
     const trimmed = query.trim();
 
@@ -56,19 +71,7 @@ export class ExpoSQLiteAdapter implements LocalDBAdapter {
       return this.db.getAllAsync(trimmed, params);
     }
 
-    const run = async (): Promise<any[]> => {
-      try {
-        return await this.runWrite(this.db, trimmed, params);
-      } finally {
-        this.pendingWrites -= 1;
-      }
-    };
-
-    const wasIdle = this.pendingWrites === 0;
-    this.pendingWrites += 1;
-    const next = wasIdle ? run() : this.writeQueue.then(run, run);
-    this.writeQueue = next.catch(() => {});
-    return await next;
+    return this.enqueueWrite(() => this.runWrite(this.db, trimmed, params));
   }
 
   async transaction<T>(
@@ -84,30 +87,20 @@ export class ExpoSQLiteAdapter implements LocalDBAdapter {
       },
     });
 
-    const run = async (): Promise<T> => {
-      try {
-        let result!: T;
-        if (typeof this.db.withExclusiveTransactionAsync === 'function') {
-          await this.db.withExclusiveTransactionAsync(async (tx) => {
-            result = await action(makeTxWrapper(tx));
-          });
-        } else {
-          await this.db.withTransactionAsync(async () => {
-            result = await action(makeTxWrapper(this.db));
-          });
-        }
-        return result;
-      } finally {
-        this.pendingWrites -= 1;
-      }
-    };
-
     // Serialize transactions to prevent SQLite concurrency crashes
-    const wasIdle = this.pendingWrites === 0;
-    this.pendingWrites += 1;
-    const next = wasIdle ? run() : this.writeQueue.then(run, run);
-    this.writeQueue = next.catch(() => {});
-    return await next;
+    return this.enqueueWrite(async () => {
+      let result!: T;
+      if (typeof this.db.withExclusiveTransactionAsync === 'function') {
+        await this.db.withExclusiveTransactionAsync(async (tx) => {
+          result = await action(makeTxWrapper(tx));
+        });
+      } else {
+        await this.db.withTransactionAsync(async () => {
+          result = await action(makeTxWrapper(this.db));
+        });
+      }
+      return result;
+    });
   }
 
   /**
