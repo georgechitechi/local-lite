@@ -87,6 +87,12 @@ export class TabCoordinator {
       this.channel = new BroadcastChannel(this.channelName);
     }
 
+    // Become leader immediately without attaching BroadcastChannel listeners when unavailable
+    if (!this.channel) {
+      this.setLeader(true);
+      return;
+    }
+
     // Mirror outgoing table mutations from this tab to sibling tabs
     for (const tableName of this.options.tables) {
       const unsub = this.client.events.on(
@@ -105,21 +111,13 @@ export class TabCoordinator {
       this.unsubscribers.push(unsub);
     }
 
-    if (this.channel) {
-      this.messageListener = (ev: { data: unknown }) => {
-        this.handleMessage(ev.data as TabMessage);
-      };
-      if (typeof this.channel.addEventListener === 'function') {
-        this.channel.addEventListener('message', this.messageListener);
-      } else {
-        this.channel.onmessage = this.messageListener;
-      }
-    }
-
-    // Become leader immediately if no BroadcastChannel exists or no leader heartbeat arrives
-    if (!this.channel) {
-      this.setLeader(true);
-      return;
+    this.messageListener = (ev: { data: unknown }) => {
+      this.handleMessage(ev.data as TabMessage);
+    };
+    if (typeof this.channel.addEventListener === 'function') {
+      this.channel.addEventListener('message', this.messageListener);
+    } else {
+      this.channel.onmessage = this.messageListener;
     }
 
     // Check liveness & claim leadership if no leader is active

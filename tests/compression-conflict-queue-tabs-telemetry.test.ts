@@ -262,6 +262,72 @@ describe('Gzip Compression, ConflictQueue, TabCoordinator & Slow-Query Telemetry
     follower.stop();
   });
 
+  it('Feature: LocalFirstClient built-in multiTab coordinates leadership and cleans up on close()', async () => {
+    const listeners = new Set<(ev: { data: unknown }) => void>();
+    const makeChannel = (): BroadcastChannelLike => {
+      let ownListener: ((ev: { data: unknown }) => void) | null = null;
+      return {
+        postMessage(message) {
+          for (const l of listeners) {
+            if (l !== ownListener) l({ data: message });
+          }
+        },
+        addEventListener(_type, listener) {
+          ownListener = listener;
+          listeners.add(listener);
+        },
+        removeEventListener(_type, listener) {
+          listeners.delete(listener);
+        },
+        close() {
+          if (ownListener) listeners.delete(ownListener);
+        },
+      };
+    };
+
+    const clientA = new LocalFirstClient({
+      local: new NodeSQLiteAdapter(new DatabaseSync(':memory:')),
+      remote: new MemoryDemoRemoteAdapter(0),
+      network: new DefaultNetworkStatusProvider(false),
+      tables: ['tasks'],
+      autoSchema: true,
+      autoStart: false,
+      logger: false,
+      multiTab: { channel: makeChannel(), heartbeatMs: 1000 },
+    });
+    const clientB = new LocalFirstClient({
+      local: new NodeSQLiteAdapter(new DatabaseSync(':memory:')),
+      remote: new MemoryDemoRemoteAdapter(0),
+      network: new DefaultNetworkStatusProvider(false),
+      tables: ['tasks'],
+      autoSchema: true,
+      autoStart: false,
+      logger: false,
+      multiTab: { channel: makeChannel(), heartbeatMs: 1000 },
+    });
+
+    await clientA.initialize();
+    await clientB.initialize();
+
+    clientA.startSync();
+    clientB.startSync();
+
+    expect(clientA.tabCoordinator).not.toBeNull();
+    expect(clientA.isSyncLeader !== clientB.isSyncLeader).toBe(true);
+
+    const receivedOnB: string[] = [];
+    clientB.events.on('tasks', (ev) => receivedOnB.push(ev.rowId));
+    await clientA.insert('tasks', { id: 'mt-1', title: 'Synced across tabs' });
+    expect(receivedOnB).toEqual(['mt-1']);
+
+    const leader = clientA.isSyncLeader ? clientA : clientB;
+    const follower = clientA.isSyncLeader ? clientB : clientA;
+    await leader.close();
+    expect(follower.isSyncLeader).toBe(true);
+
+    await follower.close();
+  });
+
   it('Feature: slowQueryThresholdMs & onSlowQuery report query telemetry', async () => {
     const db = new NodeSQLiteAdapter(new DatabaseSync(':memory:'));
     const slowEvents: SlowQueryEvent[] = [];

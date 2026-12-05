@@ -5,6 +5,10 @@ import {
   RemoteDBAdapter,
 } from '../adapters/remote/index.js';
 import { EventEmitter } from '../reactive/event-emitter.js';
+import {
+  TabCoordinator,
+  type TabCoordinatorOptions,
+} from '../reactive/tab-coordinator.js';
 import { SyncWorker, SyncWorkerOptions } from './sync-worker.js';
 import { TableManager } from './table-manager.js';
 import { OutboxStore, type OutboxDeleteClause } from './outbox-store.js';
@@ -89,6 +93,8 @@ export interface SlowQueryEvent {
   timestamp: number;
 }
 
+export type MultiTabConfig = Omit<TabCoordinatorOptions, 'tables'>;
+
 export interface LocalFirstClientConfig {
   local: LocalDBAdapter;
   remote: RemoteDBAdapter;
@@ -135,6 +141,12 @@ export interface LocalFirstClientConfig {
   slowQueryThresholdMs?: number;
   /** Callback invoked when a query exceeds `slowQueryThresholdMs`. */
   onSlowQuery?: (event: SlowQueryEvent) => void;
+  /**
+   * Coordinates multiple browser tabs sharing the same local database:
+   * elects a single leader tab to run `syncWorker` and mirrors table events across tabs.
+   * Defaults to `true` in browser environments (`window` + `BroadcastChannel`), `false` in Node/React Native.
+   */
+  multiTab?: boolean | MultiTabConfig;
 }
 
 function normalizeSchemaMigrations(
@@ -721,6 +733,7 @@ export class LocalFirstClient {
   public readonly scheduler: JobScheduler;
   public readonly session: SessionManager;
   public readonly auth: LocalAuthEngine;
+  public readonly tabCoordinator: TabCoordinator | null;
   private primaryKey: string;
   private schemaMigrations: Array<{ version: number; up: string[] }>;
   private autoStart: boolean;
@@ -879,6 +892,51 @@ export class LocalFirstClient {
       this.events,
       workerOptions,
     );
+
+    const isBrowserWithBC =
+      typeof (globalThis as any).window !== 'undefined' &&
+      typeof (globalThis as any).BroadcastChannel === 'function';
+    const multiTabEnabled =
+      config.multiTab === false
+        ? false
+        : config.multiTab !== undefined
+          ? true
+          : isBrowserWithBC;
+
+    this.tabCoordinator = multiTabEnabled
+      ? new TabCoordinator(this, {
+          tables: this.tables,
+          ...(typeof config.multiTab === 'object' ? config.multiTab : {}),
+        })
+      : null;
+  }
+
+  /** Returns `true` if this instance is the active sync leader (always `true` when `multiTab` is disabled). */
+  get isSyncLeader(): boolean {
+    return this.tabCoordinator ? this.tabCoordinator.isLeader : true;
+  }
+
+  /**
+   * Starts background syncing. When `multiTab` is enabled, coordinates leadership via `TabCoordinator`
+   * so only one browser tab runs `syncWorker` while follower tabs stay live via BroadcastChannel.
+   */
+  startSync(): void {
+    if (this.tabCoordinator) {
+      this.tabCoordinator.start();
+    } else {
+      this.syncWorker.start();
+    }
+  }
+
+  /**
+   * Stops background syncing and resigns multi-tab leadership if active.
+   */
+  stopSync(): void {
+    if (this.tabCoordinator) {
+      this.tabCoordinator.stop();
+    } else {
+      this.syncWorker.stop();
+    }
   }
 
   getPrimaryKey(): string {
@@ -1130,7 +1188,7 @@ export class LocalFirstClient {
       }
     }
 
-    if (this.autoStart) this.syncWorker.start();
+    if (this.autoStart) this.startSync();
   }
 
   private async applySchemaMigrations(): Promise<void> {
@@ -2030,7 +2088,7 @@ export class LocalFirstClient {
    * Stops all active intervals, background sync loops, and network listeners.
    */
   stop(): void {
-    this.syncWorker.stop();
+    this.stopSync();
     this.actions.stop();
     this.scheduler.stop();
   }
