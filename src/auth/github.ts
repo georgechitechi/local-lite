@@ -38,10 +38,6 @@ export type GitHubAuthTokenStore = OAuthTokenStore<
   GitHubAuthTokens,
   GitHubUser
 >;
-export type GitHubAuthKeyValueStorage = OAuthKeyValueStorage;
-export type GitHubAuthorizationRequest = OAuthAuthorizationRequest;
-export type GitHubAuthorizationResponse = OAuthAuthorizationResponse;
-
 export interface GitHubAuthClientOptions {
   clientId: string;
   clientSecret?: string;
@@ -49,10 +45,10 @@ export interface GitHubAuthClientOptions {
   redirectUri: string;
   scopes?: string[];
   authorize: (
-    request: GitHubAuthorizationRequest,
-  ) => Promise<GitHubAuthorizationResponse | null>;
+    request: OAuthAuthorizationRequest,
+  ) => Promise<OAuthAuthorizationResponse | null>;
   tokenStore?: GitHubAuthTokenStore;
-  storage?: GitHubAuthKeyValueStorage;
+  storage?: OAuthKeyValueStorage;
   randomBytes?: (length: number) => Uint8Array;
   fetch?: typeof fetch;
   allowSignup?: boolean;
@@ -79,7 +75,7 @@ export function createInMemoryGitHubTokenStore(): GitHubAuthTokenStore {
 }
 
 export function createGitHubAuthTokenStore(
-  storage: GitHubAuthKeyValueStorage,
+  storage: OAuthKeyValueStorage,
   prefix = 'local-lite-github-auth',
 ): GitHubAuthTokenStore {
   return createOAuthTokenStore(storage, prefix, validateTokens, validateUser);

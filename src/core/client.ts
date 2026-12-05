@@ -64,10 +64,10 @@ import {
   type ImportSummary,
 } from '../utils/portability.js';
 import {
-  performBackup,
-  performRestore,
+  backupDatabase,
+  restoreDatabase,
   type BackupStorage,
-  type CreateDatabaseBackupOptions,
+  type BackupDatabaseOptions,
   type EncryptedBackupOptions,
   type RestoreEncryptedBackupOptions,
 } from '../backups/index.js';
@@ -2561,9 +2561,9 @@ export class LocalFirstClient {
    */
   async backup(
     storage: BackupStorage,
-    options?: CreateDatabaseBackupOptions & Partial<EncryptedBackupOptions>,
+    options?: BackupDatabaseOptions & Partial<EncryptedBackupOptions>,
   ): Promise<string> {
-    return performBackup(this, storage, options);
+    return backupDatabase(this, storage, options);
   }
 
   /**
@@ -2574,6 +2574,6 @@ export class LocalFirstClient {
     fileNameOrId: string,
     options?: Partial<RestoreEncryptedBackupOptions>,
   ): Promise<void> {
-    return performRestore(this, storage, fileNameOrId, options);
+    return restoreDatabase(this, storage, fileNameOrId, options);
   }
 }

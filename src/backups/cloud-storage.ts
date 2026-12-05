@@ -2,10 +2,10 @@ import type {
   BackupAccessTokenProvider,
   BackupStorage,
   CloudBackupClient,
-  CreateDatabaseBackupOptions,
+  BackupDatabaseOptions,
   ResolvableBackupDatabase,
 } from './operations.js';
-import { performBackup, performRestore } from './operations.js';
+import { backupDatabase, restoreDatabase } from './operations.js';
 import type {
   EncryptedBackupOptions,
   RestoreEncryptedBackupOptions,
@@ -15,9 +15,8 @@ import {
   createPkceChallengePair,
   parseOAuthTokenResponse,
   throwOAuthError,
+  type OAuthKeyValueStorage,
 } from '../utils/oauth.js';
-
-export type { BackupAccessTokenProvider };
 
 export interface CloudBackupFile {
   id: string;
@@ -46,12 +45,6 @@ export interface GoogleDriveTokenStore {
   remove(): Promise<void>;
 }
 
-export interface GoogleDriveKeyValueStorage {
-  getItem(key: string): Promise<unknown>;
-  setItem(key: string, value: unknown): Promise<void>;
-  removeItem(key: string): Promise<void>;
-}
-
 export interface GoogleDriveAuthorizationRequest {
   authorizationUrl: string;
   redirectUri: string;
@@ -70,7 +63,7 @@ export interface GoogleDriveBackupClientOptions {
     request: GoogleDriveAuthorizationRequest,
   ) => Promise<GoogleDriveAuthorizationResponse | null>;
   tokenStore?: GoogleDriveTokenStore;
-  storage?: GoogleDriveKeyValueStorage;
+  storage?: OAuthKeyValueStorage;
   randomBytes?: (length: number) => Uint8Array;
   fetch?: typeof fetch;
 }
@@ -100,7 +93,7 @@ export function createInMemoryGoogleDriveTokenStore(): GoogleDriveTokenStore {
 }
 
 export function createGoogleDriveTokenStore(
-  storage: GoogleDriveKeyValueStorage,
+  storage: OAuthKeyValueStorage,
   key = 'local-lite-google-drive-backup-tokens',
 ): GoogleDriveTokenStore {
   return {
@@ -348,9 +341,9 @@ export abstract class BaseCloudBackupClient implements CloudBackupClient {
 
   backup(
     database: ResolvableBackupDatabase,
-    options?: CreateDatabaseBackupOptions & Partial<EncryptedBackupOptions>,
+    options?: BackupDatabaseOptions & Partial<EncryptedBackupOptions>,
   ): Promise<string> {
-    return performBackup(database, this, options);
+    return backupDatabase(database, this, options);
   }
 
   restore(
@@ -358,7 +351,7 @@ export abstract class BaseCloudBackupClient implements CloudBackupClient {
     fileNameOrId: string,
     options?: Partial<RestoreEncryptedBackupOptions>,
   ): Promise<void> {
-    return performRestore(database, this, fileNameOrId, options);
+    return restoreDatabase(database, this, fileNameOrId, options);
   }
 }
 

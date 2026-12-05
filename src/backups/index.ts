@@ -1,23 +1,18 @@
 export {
   type BackupDatabase,
+  type BackupAccessTokenProvider,
   type BackupStorage,
   type CloudBackupClient,
-  type CreateDatabaseBackupOptions,
+  type BackupDatabaseOptions,
   type ResolvableBackupDatabase,
-  createDatabaseBackup,
-  restoreDatabaseBackup,
-  performBackup,
-  performRestore,
+  backupDatabase,
+  restoreDatabase,
   resolveBackupDatabase,
 } from './operations.js';
 
 export {
-  type BackupAccessTokenProvider,
   type CloudBackupFile,
-  type GoogleDriveAuthorizationRequest,
-  type GoogleDriveAuthorizationResponse,
   type GoogleDriveBackupClientOptions,
-  type GoogleDriveKeyValueStorage,
   type GoogleDriveTokenStore,
   type GoogleDriveTokens,
   GOOGLE_DRIVE_SCOPE,

@@ -290,9 +290,7 @@ export class SelfHostedStorageUploader implements RemoteStorageUploader {
   }
 }
 
-export type SelfHostedStorageUploaderOptions = SelfHostedStorageOptions;
-
-export function selfHostedStorage(
+export function createSelfHostedStorage(
   urlOrOptions: string | (() => string) | SelfHostedStorageOptions,
   options?: Omit<SelfHostedStorageOptions, 'baseUrl'>,
 ): SelfHostedStorageUploader {
@@ -301,5 +299,3 @@ export function selfHostedStorage(
   }
   return new SelfHostedStorageUploader(urlOrOptions);
 }
-
-export const createSelfHostedStorageUploader = selfHostedStorage;

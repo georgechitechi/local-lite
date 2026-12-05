@@ -5,6 +5,12 @@ All notable changes to `local-lite` are documented in this file.
 ## [4.0.0] - 2026-12-05
 
 ### Breaking Changes (Clean v4.0 Revamp — Zero Legacy Aliases or Compat Shims)
+- **Consolidated public APIs:**
+  - Backup operations are now `backupDatabase()` and `restoreDatabase()`; removed the overlapping `createDatabaseBackup()`, `restoreDatabaseBackup()`, `performBackup()`, and `performRestore()` functions.
+  - `CloudBackupClient.backup()` and `.restore()` are required; compatibility fallbacks in React hooks were removed.
+  - React exposes only `useCloudBackup()`; removed provider-specific backup hook wrappers. Its deletion operation is returned as `delete()`.
+  - Self-hosted storage exposes only `createSelfHostedStorage()`.
+  - Removed rename-only email and OAuth type aliases.
 - **Removed duplicate API aliases:**
   - `SyncShape.maxAgeMs` removed → use `maxAge` (accepts human-readable `'90d'`/`'12h'`/`'2w'`/`'1y'` or ms numbers).
   - `uuidv4` alias removed from `local-lite/uuid` → use `generateUUID` (and `uuidv5`).

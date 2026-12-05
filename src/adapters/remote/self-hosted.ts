@@ -7,7 +7,7 @@ import {
 import { DeltaChanges, PushResult, SyncOperation } from '../../core/types.js';
 import { gzipEncode, supportsGzipStreams } from '../../utils/compression.js';
 import {
-  selfHostedStorage,
+  createSelfHostedStorage,
   type SelfHostedStorageOptions,
   type SelfHostedStorageUploader,
 } from '../../storage/selfHosted.js';
@@ -522,7 +522,7 @@ export class SelfHostedRemoteAdapter implements RemoteDBAdapter {
   createStorageUploader(
     options: Partial<SelfHostedStorageOptions> & { bucket?: string } = {},
   ): SelfHostedStorageUploader {
-    return selfHostedStorage({
+    return createSelfHostedStorage({
       baseUrl: options.baseUrl ?? (() => this.url),
       getToken: options.getToken ?? (() => this.token),
       fetch: options.fetch ?? this.fetchFn,

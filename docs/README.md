@@ -79,7 +79,7 @@ Welcome to the official documentation for **`local-lite`**, a lightweight, vendo
 15. **[Database Backups & Zero-Knowledge Encryption](./backups.md)**
     - Google Drive and Microsoft OneDrive sandboxed backups
     - Zero-Knowledge client-side encryption (AES-256-GCM + PBKDF2)
-    - React backup hooks (`useGoogleDriveBackup`, `useOneDriveBackup`)
+    - React backup hook (`useCloudBackup`)
     - Universal binary database snapshots (`exportDatabase`, `importDatabase`)
 16. **[Maintenance & Data Portability](./maintenance-portability.md)**
     - Storage breakdown, outbox pruning, VACUUM, and WAL checkpoints

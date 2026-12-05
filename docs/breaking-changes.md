@@ -31,7 +31,14 @@ into `.github/skills/` (Copilot) or `.claude/skills/` (Claude Code).
 - `CloudBackupClient.deleteBackup()` → use `client.delete()`.
 - `ExpoFileDriver.getUri()` → use `driver.resolveUri()`.
 
-### 2. Modernized local SQLite adapters & storage endpoint
+### 2. Consolidated backup and storage APIs
+- Use `backupDatabase()` and `restoreDatabase()`; the overlapping `createDatabaseBackup()`, `restoreDatabaseBackup()`, `performBackup()`, and `performRestore()` functions were removed.
+- `CloudBackupClient.backup()` and `.restore()` are required. React backup hooks no longer contain fallback implementations.
+- Use only `useCloudBackup()` from `local-lite/react`; provider-specific backup hook wrappers were removed. The hook returns `delete()`.
+- Use only `createSelfHostedStorage()` for self-hosted storage.
+- Rename-only email and OAuth type aliases were removed; use the canonical shared types.
+
+### 3. Modernized local SQLite adapters & storage endpoint
 - `ExpoSQLiteAdapter`: Dropped legacy `closeSync` fallback; requires modern Expo SQLite (`runAsync` / `closeAsync`).
 - `LibSQLAdapter`: Requires `client.transaction('write')` (dropped raw-SQL `BEGIN IMMEDIATE` fallback).
 - `OpSQLiteAdapter`: Targets modern `@op-engineering/op-sqlite` (`rows: any[]` + `executeAsync`); dropped legacy WebSQL `rows._array` / `rows.item(i)` shims.
@@ -156,7 +163,7 @@ The following redundant aliases have been removed in favor of a single canonical
 
 ### 2. Expo SQLite SDK 54+ `runAsync` required for writes
 
-`ExpoSQLiteAdapter` no longer falls back to `getAllAsync` for write statements. The injected Expo SQLite database must provide `runAsync()` (standard in Expo SDK 54+ / `expo-sqlite >= 58.0.0`).
+`ExpoSQLiteAdapter` no longer falls back to `getAllAsync` for write statements. The injected Expo SQLite database must provide `runAsync()` (standard in Expo SDK 58+ / `expo-sqlite >= 58.0.0`).
 
 ### 3. Hardened defaults & behavioral changes
 

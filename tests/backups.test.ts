@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createDatabaseBackup,
-  restoreDatabaseBackup,
+  backupDatabase,
+  restoreDatabase,
   type BackupDatabase,
   type BackupStorage,
 } from '../src/backups/index.js';
@@ -28,10 +28,10 @@ describe('database backups', () => {
       },
     };
 
-    const fileName = await createDatabaseBackup(database, storage, {
+    const fileName = await backupDatabase(database, storage, {
       fileName: 'backup.db',
     });
-    await restoreDatabaseBackup(database, storage, fileName);
+    await restoreDatabase(database, storage, fileName);
 
     expect(fileName).toBe('backup.db');
     expect(restored).toEqual(original);
@@ -51,7 +51,7 @@ describe('database backups', () => {
       read: async () => new Uint8Array([1, 2, 3]),
     };
 
-    await createDatabaseBackup(database, storage);
+    await backupDatabase(database, storage);
 
     expect(savedName).toMatch(/^local-lite-.*\.db$/);
   });
@@ -66,14 +66,14 @@ describe('database backups', () => {
       read: async () => new Uint8Array([1]),
     };
 
-    await expect(createDatabaseBackup(database, storage)).rejects.toThrow(
+    await expect(backupDatabase(database, storage)).rejects.toThrow(
       'empty database',
     );
     await expect(
-      createDatabaseBackup(database, storage, { fileName: '../backup.db' }),
+      backupDatabase(database, storage, { fileName: '../backup.db' }),
     ).rejects.toThrow('single file name');
     await expect(
-      restoreDatabaseBackup(database, storage, '../backup.db'),
+      restoreDatabase(database, storage, '../backup.db'),
     ).rejects.toThrow('single file name');
   });
 });

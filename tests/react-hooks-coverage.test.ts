@@ -55,7 +55,7 @@ const {
   useDatabaseMaintenance,
   useGitHubAuth,
   useGoogleAuth,
-  useGoogleDriveBackup,
+  useCloudBackup,
   useKVStore,
   useLiveInfiniteQuery,
   useLiveQueries,
@@ -64,7 +64,6 @@ const {
   useLocalAuth,
   useMicrosoftAuth,
   useMutations,
-  useOneDriveBackup,
   useSearch,
   useSession,
   useSyncMetrics,
@@ -252,6 +251,8 @@ describe('React hooks coverage', () => {
       ],
       save: async () => 'b2',
       read: async () => new Uint8Array([1, 2, 3]),
+      backup: async () => 'b2',
+      restore: async () => {},
       delete: async () => {},
     };
     const backupDb = {
@@ -260,21 +261,13 @@ describe('React hooks coverage', () => {
     };
 
     resetHooks();
-    const gdBackup = useGoogleDriveBackup(mockBackupClient as never, backupDb as never);
+    const backup = useCloudBackup(mockBackupClient as never, backupDb as never);
     await flush();
-    await gdBackup.refreshBackups();
-    await gdBackup.backup();
-    await gdBackup.restore('b1');
-    await gdBackup.deleteBackup('b1');
-    await gdBackup.connect();
-    await gdBackup.disconnect();
-
-    resetHooks();
-    const odBackup = useOneDriveBackup(mockBackupClient as never, backupDb as never);
-    await flush();
-    await odBackup.refreshBackups();
-    await odBackup.backup();
-    await odBackup.restore('b1');
-    await odBackup.deleteBackup('b1');
+    await backup.refreshBackups();
+    await backup.backup();
+    await backup.restore('b1');
+    await backup.delete('b1');
+    await backup.connect();
+    await backup.disconnect();
   });
 });

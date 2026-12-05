@@ -1,6 +1,6 @@
 ---
 name: local-lite-backups
-description: Implement cloud backups, AES-256-GCM database encryption, and restore operations in local-lite. Use when configuring OneDrive or Google Drive backups, encrypted SQLite backups with passphrases, backup progress hooks, or useCloudBackup / useOneDriveBackup.
+description: Implement cloud backups, AES-256-GCM database encryption, and restore operations in local-lite. Use when configuring OneDrive or Google Drive backups, encrypted SQLite backups with passphrases, backup progress hooks, or useCloudBackup.
 ---
 
 # local-lite Backups & Encryption
@@ -106,12 +106,12 @@ If the passphrase is incorrect or the backup payload has been tampered with, AES
 
 ## 5. React Integration (`useCloudBackup`)
 
-Use the `useCloudBackup` (or `useOneDriveBackup` / `useGoogleDriveBackup`) hook for reactive backup management:
+Use the `useCloudBackup` hook for reactive backup management:
 
 ```tsx
 import React from 'react';
 import { View, Text, Button, ActivityIndicator } from 'react-native';
-import { useOneDriveBackup } from 'local-lite/react';
+import { useCloudBackup } from 'local-lite/react';
 import { oneDriveClient } from './backup.config';
 import { getSyncClient } from './sync.config';
 
@@ -129,7 +129,7 @@ export function BackupScreen() {
     restore,
     refreshFiles,
     connect,
-  } = useOneDriveBackup(oneDriveClient, client?.db);
+  } = useCloudBackup(oneDriveClient, client?.db);
 
   if (!connected) {
     return <Button title="Connect to OneDrive" onPress={() => connect()} />;

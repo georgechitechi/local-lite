@@ -184,7 +184,7 @@ live synchronization.
 
 ```typescript
 import {
-  createDatabaseBackup,
+  backupDatabase,
   GoogleDriveBackupClient,
   createGoogleDriveTokenStore,
 } from 'local-lite/backups';
@@ -198,7 +198,7 @@ const drive = new GoogleDriveBackupClient({
 });
 
 await drive.connect();
-await createDatabaseBackup(database, drive);
+await backupDatabase(database, drive);
 ```
 
 The `authorize` callback opens the supplied `authorizationUrl` and returns the
@@ -243,8 +243,8 @@ create those provider credentials on the developer's behalf.
 
 ```typescript
 import {
-  createDatabaseBackup,
-  restoreDatabaseBackup,
+  backupDatabase,
+  restoreDatabase,
   type BackupDatabase,
   type BackupStorage,
 } from 'local-lite/backups';
@@ -262,8 +262,8 @@ const storage: BackupStorage = {
   read: async name => readFromPrivateBackupsDirectory(name),
 };
 
-const name = await createDatabaseBackup(database, storage);
-await restoreDatabaseBackup(database, storage, name);
+const name = await backupDatabase(database, storage);
+await restoreDatabase(database, storage, name);
 ```
 
 Backups are stored as plain `.db` files, so anyone with access to the cloud file can read

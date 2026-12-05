@@ -4,7 +4,6 @@ import {
   createGoogleAuthTokenStore,
   createInMemoryGoogleTokenStore,
   resolveUnifiedUserId,
-  type GoogleAuthKeyValueStorage,
   type GoogleUser,
 } from '../src/auth/index.js';
 
@@ -198,7 +197,7 @@ describe('GoogleAuthClient', () => {
 
   it('persists tokens and user info via key-value storage adapter', async () => {
     const memory = new Map<string, unknown>();
-    const storage: GoogleAuthKeyValueStorage = {
+    const storage = {
       getItem: async (key) => memory.get(key) ?? null,
       setItem: async (key, val) => {
         memory.set(key, val);

@@ -11,7 +11,10 @@ import {
   createFirebaseStorageUploader,
   FirebaseStorageUploaderOptions,
 } from './firebase.js';
-import { selfHostedStorage, SelfHostedStorageOptions } from './selfHosted.js';
+import {
+  createSelfHostedStorage,
+  SelfHostedStorageOptions,
+} from './selfHosted.js';
 
 export type UnifiedStorageOptions =
   | ({ provider: 'supabase' } & SupabaseStorageUploaderOptions)
@@ -45,7 +48,7 @@ export function createStorageUploader(
         options as FirebaseStorageUploaderOptions,
       );
     case 'self-hosted':
-      return selfHostedStorage(
+      return createSelfHostedStorage(
         (options?.baseUrl ? options : client) as SelfHostedStorageOptions,
       );
     default:

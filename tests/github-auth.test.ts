@@ -4,7 +4,6 @@ import {
   createGitHubAuthTokenStore,
   createInMemoryGitHubTokenStore,
   resolveUnifiedUserId,
-  type GitHubAuthKeyValueStorage,
   type GitHubUser,
 } from '../src/auth/index.js';
 
@@ -153,7 +152,7 @@ describe('GitHubAuthClient', () => {
 
   it('persists tokens and user info via key-value storage adapter', async () => {
     const memory = new Map<string, unknown>();
-    const storage: GitHubAuthKeyValueStorage = {
+    const storage = {
       getItem: async (key) => memory.get(key) ?? null,
       setItem: async (key, val) => {
         memory.set(key, val);

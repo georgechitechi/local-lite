@@ -6,18 +6,14 @@
 import {
   GoogleDriveBackupClient,
   OneDriveBackupClient,
-  performBackup,
-  performRestore,
-  createDatabaseBackup,
-  restoreDatabaseBackup,
+  backupDatabase,
+  restoreDatabase,
   createEncryptedDatabaseBackup,
   restoreEncryptedDatabaseBackup,
 } from 'local-lite/backups';
 
 import {
   useCloudBackup,
-  useGoogleDriveBackup,
-  useOneDriveBackup,
 } from 'local-lite/react';
 ```
 
@@ -132,12 +128,12 @@ If the passphrase is incorrect or the file was modified in transit, decryption i
 
 ## ⚛️ 5. React Hooks for Cloud Backups
 
-Use `useGoogleDriveBackup` or `useOneDriveBackup` to manage cloud backups reactively in your UI:
+Use `useCloudBackup` to manage cloud backups reactively in your UI:
 
 ```tsx
 import React from 'react';
 import { View, Text, Button, FlatList, ActivityIndicator } from 'react-native';
-import { useGoogleDriveBackup } from 'local-lite/react';
+import { useCloudBackup } from 'local-lite/react';
 import { googleDriveBackup } from './backup';
 
 export function CloudBackupScreen({ client }) {
@@ -151,8 +147,8 @@ export function CloudBackupScreen({ client }) {
     disconnect,
     backup,
     restore,
-    deleteBackup,
-  } = useGoogleDriveBackup(googleDriveBackup, client, {
+    delete,
+  } = useCloudBackup(googleDriveBackup, client, {
     passphrase: 'optional-user-passphrase',
     autoRefresh: true,
   });
@@ -187,7 +183,7 @@ export function CloudBackupScreen({ client }) {
             </View>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button title="Restore" onPress={() => restore(item.name)} disabled={isRestoring} />
-              <Button title="Delete" color="#ef4444" onPress={() => deleteBackup(item.id)} />
+              <Button title="Delete" color="#ef4444" onPress={() => delete(item.id)} />
             </View>
           </View>
         )}

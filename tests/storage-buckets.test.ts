@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   BlobStorageManager,
   MemoryFileDriver,
-  selfHostedStorage,
+  createSelfHostedStorage,
   type StorageBucketRecord,
 } from '../src/storage/index.js';
 import {
@@ -169,7 +169,7 @@ describe('local-lite multi-bucket storage & createStorageEndpoint', () => {
           : null,
     });
 
-    const uploader = selfHostedStorage('https://api.example.com', {
+    const uploader = createSelfHostedStorage('https://api.example.com', {
       getToken: () => 'ok',
       fetch: (input, init) =>
         handler(new Request(String(input), init as RequestInit)),

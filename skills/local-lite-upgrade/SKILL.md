@@ -109,7 +109,7 @@ Search the codebase for each affected pattern and apply the migration:
 ### Hardened Defaults & Server Storage
 * **Remote Timeouts**: `SyncWorker` defaults to `requestTimeoutMs: 30000` (with `AbortSignal` forwarded to `SelfHostedRemoteAdapter`). Set `requestTimeoutMs: 0` to disable.
 * **Persistent Self-Hosted Server**: Prefer `SQLiteServerSyncStorage` from `local-lite/server` over `MemoryServerSyncStorage` in production; both default to `maxChangeLogEntries: 10000`.
-* **Expo SQLite**: `ExpoSQLiteAdapter` requires Expo SDK 54+ (`runAsync()` / `execAsync()` / `withExclusiveTransactionAsync()`).
+* **Expo SQLite**: `ExpoSQLiteAdapter` requires Expo SDK 58+ (`runAsync()` / `execAsync()` / `withExclusiveTransactionAsync()`).
 
 ### Schema Migrations (`schemaMigrations` vs `migrations`)
 * **Old**: `createSyncClient({ migrations: [ ... ] })`

@@ -135,38 +135,27 @@ function useOAuthClient<TUser, TSignInArgs extends any[] = []>(
   };
 }
 
-export type UseGoogleAuthResult = UseOAuthResult<GoogleUser>;
-
 export function useGoogleAuth(
   client: GoogleAuthClient | null | undefined,
-): UseGoogleAuthResult {
+): UseOAuthResult<GoogleUser> {
   return useOAuthClient(client, 'GoogleAuthClient');
 }
 
-export type UseMicrosoftAuthResult = UseOAuthResult<MicrosoftUser>;
-
 export function useMicrosoftAuth(
   client: MicrosoftAuthClient | null | undefined,
-): UseMicrosoftAuthResult {
+): UseOAuthResult<MicrosoftUser> {
   return useOAuthClient(client, 'MicrosoftAuthClient');
 }
 
-export type UseGitHubAuthResult = UseOAuthResult<GitHubUser>;
-
 export function useGitHubAuth(
   client: GitHubAuthClient | null | undefined,
-): UseGitHubAuthResult {
+): UseOAuthResult<GitHubUser> {
   return useOAuthClient(client, 'GitHubAuthClient');
 }
 
-export type UseAppleAuthResult = UseOAuthResult<
-  AppleUser,
-  [nativeCredential?: AppleNativeCredential]
->;
-
 export function useAppleAuth(
   client: AppleAuthClient | null | undefined,
-): UseAppleAuthResult {
+): UseOAuthResult<AppleUser, [nativeCredential?: AppleNativeCredential]> {
   return useOAuthClient(client, 'AppleAuthClient');
 }
 

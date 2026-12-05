@@ -6,8 +6,6 @@ import {
 } from '../src/backups/index.js';
 import {
   useCloudBackup,
-  useGoogleDriveBackup,
-  useOneDriveBackup,
 } from '../src/react/backups.js';
 
 class MockCloudBackupClient implements CloudBackupClient {
@@ -56,7 +54,21 @@ class MockCloudBackupClient implements CloudBackupClient {
     return d;
   }
 
-  async deleteBackup(fileName: string): Promise<void> {
+  async backup(database: BackupDatabase, options: any = {}): Promise<string> {
+    const fileName = options.fileName ?? 'backup.db';
+    await this.save(fileName, await database.exportDatabase());
+    return fileName;
+  }
+
+  async restore(
+    database: BackupDatabase,
+    fileName: string,
+    _options?: any,
+  ): Promise<void> {
+    await database.importDatabase(await this.read(fileName));
+  }
+
+  async delete(fileName: string): Promise<void> {
     this.stored.delete(fileName);
     this.files = this.files.filter((f) => f.id !== fileName);
   }
@@ -67,10 +79,8 @@ class MockCloudBackupClient implements CloudBackupClient {
 }
 
 describe('React Backup Hooks & Client API', () => {
-  it('exposes identical intuitive hook signatures and operations as auth', () => {
+  it('exposes the unified cloud backup hook', () => {
     expect(typeof useCloudBackup).toBe('function');
-    expect(typeof useGoogleDriveBackup).toBe('function');
-    expect(typeof useOneDriveBackup).toBe('function');
   });
 
   it('performs full backup, list, delete, and restore cycle using mock storage', async () => {
@@ -109,7 +119,7 @@ describe('React Backup Hooks & Client API', () => {
     );
 
     // Delete
-    await mockClient.deleteBackup('test-1.db');
+    await mockClient.delete('test-1.db');
     const updatedFiles = await mockClient.list();
     expect(updatedFiles.length).toBe(0);
 

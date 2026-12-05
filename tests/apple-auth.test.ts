@@ -3,7 +3,6 @@ import {
   AppleAuthClient,
   createAppleAuthTokenStore,
   createInMemoryAppleTokenStore,
-  type AppleAuthKeyValueStorage,
   type AppleUser,
 } from '../src/auth/index.js';
 
@@ -93,7 +92,7 @@ describe('AppleAuthClient', () => {
 
   it('persists tokens and user info via key-value storage adapter', async () => {
     const memory = new Map<string, unknown>();
-    const storage: AppleAuthKeyValueStorage = {
+    const storage = {
       getItem: async (key) => memory.get(key) ?? null,
       setItem: async (key, val) => {
         memory.set(key, val);

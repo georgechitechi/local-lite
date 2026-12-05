@@ -28,18 +28,18 @@ export interface CloudBackupClient extends BackupStorage {
   list(): Promise<CloudBackupFile[]>;
   delete(fileIdOrName: string): Promise<void>;
   onStatusChange?(listener: (connected: boolean) => void): () => void;
-  backup?(
+  backup(
     database: ResolvableBackupDatabase,
-    options?: CreateDatabaseBackupOptions & Partial<EncryptedBackupOptions>,
+    options?: BackupDatabaseOptions & Partial<EncryptedBackupOptions>,
   ): Promise<string>;
-  restore?(
+  restore(
     database: ResolvableBackupDatabase,
     fileNameOrId: string,
     options?: Partial<RestoreEncryptedBackupOptions>,
   ): Promise<void>;
 }
 
-export interface CreateDatabaseBackupOptions {
+export interface BackupDatabaseOptions {
   fileName?: string;
 }
 
@@ -88,12 +88,19 @@ function validateFileName(fileName: string): void {
   }
 }
 
-export async function createDatabaseBackup(
+export async function backupDatabase(
   database: ResolvableBackupDatabase,
   storage: BackupStorage,
-  options: CreateDatabaseBackupOptions = {},
+  options: BackupDatabaseOptions & Partial<EncryptedBackupOptions> = {},
 ): Promise<string> {
   const resolved = resolveBackupDatabase(database);
+  if (options.passphrase && options.passphrase.trim()) {
+    return createEncryptedDatabaseBackup(resolved, storage, {
+      passphrase: options.passphrase,
+      fileName: options.fileName,
+      iterations: options.iterations,
+    });
+  }
   const fileName =
     options.fileName ??
     `local-lite-${new Date().toISOString().replace(/[:.]/g, '-')}.db`;
@@ -107,57 +114,28 @@ export async function createDatabaseBackup(
   return fileName;
 }
 
-export async function restoreDatabaseBackup(
+export async function restoreDatabase(
   database: ResolvableBackupDatabase,
   storage: BackupStorage,
   fileName: string,
+  options: Partial<RestoreEncryptedBackupOptions> = {},
 ): Promise<void> {
   validateFileName(fileName);
   const resolved = resolveBackupDatabase(database);
+  if (options.passphrase && options.passphrase.trim()) {
+    return restoreEncryptedDatabaseBackup(resolved, storage, fileName, {
+      passphrase: options.passphrase,
+    });
+  }
   const databaseBytes = await storage.read(fileName);
-  if (databaseBytes.length === 0) {
-    throw new Error('Cannot restore an empty database backup.');
-  }
-  await resolved.importDatabase(databaseBytes);
-}
-
-export async function performBackup(
-  database: ResolvableBackupDatabase,
-  storage: BackupStorage,
-  options: CreateDatabaseBackupOptions & Partial<EncryptedBackupOptions> = {},
-): Promise<string> {
-  const resolved = resolveBackupDatabase(database);
-  if (options.passphrase && options.passphrase.trim()) {
-    return createEncryptedDatabaseBackup(resolved, storage, {
-      passphrase: options.passphrase,
-      fileName: options.fileName,
-      iterations: options.iterations,
-    });
-  }
-  return createDatabaseBackup(resolved, storage, options);
-}
-
-export async function performRestore(
-  database: ResolvableBackupDatabase,
-  storage: BackupStorage,
-  fileNameOrId: string,
-  options: Partial<RestoreEncryptedBackupOptions> = {},
-): Promise<void> {
-  const resolved = resolveBackupDatabase(database);
-  if (options.passphrase && options.passphrase.trim()) {
-    return restoreEncryptedDatabaseBackup(resolved, storage, fileNameOrId, {
-      passphrase: options.passphrase,
-    });
-  }
-
-  const rawBytes = await storage.read(fileNameOrId);
-  if (isEncryptedBackup(rawBytes)) {
+  if (isEncryptedBackup(databaseBytes)) {
     throw new Error(
       'This backup is encrypted. A passphrase is required to restore it.',
     );
   }
-  if (rawBytes.length === 0) {
+
+  if (databaseBytes.length === 0) {
     throw new Error('Cannot restore an empty database backup.');
   }
-  await resolved.importDatabase(rawBytes);
+  await resolved.importDatabase(databaseBytes);
 }

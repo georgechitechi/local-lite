@@ -17,8 +17,6 @@ import {
   useGitHubAuth,
   useAppleAuth,
   useCloudBackup,
-  useGoogleDriveBackup,
-  useOneDriveBackup,
 } from 'local-lite/react';
 ```
 
@@ -369,13 +367,11 @@ Each hook returns `{ user, isSignedIn, loading, error, signIn, signOut }`. See *
 ## 9. Cloud Backup Hooks
 
 * `useCloudBackup(backupClient, database, options)`
-* `useGoogleDriveBackup(googleDriveClient, database, options)`
-* `useOneDriveBackup(oneDriveClient, database, options)`
 
 Provides complete cloud backup lifecycle in React:
 
 ```tsx
-import { useGoogleDriveBackup } from 'local-lite/react';
+import { useCloudBackup } from 'local-lite/react';
 import { googleDriveBackup } from './backup-client';
 
 export function BackupManager({ client }) {
@@ -387,8 +383,8 @@ export function BackupManager({ client }) {
     backups,
     backup,
     restore,
-    deleteBackup,
-  } = useGoogleDriveBackup(googleDriveBackup, client, {
+    delete,
+  } = useCloudBackup(googleDriveBackup, client, {
     passphrase: 'user-secret-passphrase', // Optional zero-knowledge encryption
   });
 
@@ -403,7 +399,7 @@ export function BackupManager({ client }) {
         <View key={b.id}>
           <Text>{b.name} ({new Date(b.createdAt).toLocaleDateString()})</Text>
           <Button title="Restore" onPress={() => restore(b.name)} />
-          <Button title="Delete" onPress={() => deleteBackup(b.id)} />
+          <Button title="Delete" onPress={() => delete(b.id)} />
         </View>
       ))}
     </View>

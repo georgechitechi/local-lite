@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GoogleAuthClient } from '../src/auth/google.js';
 import { MicrosoftAuthClient } from '../src/auth/microsoft.js';
-import { performBackup, performRestore } from '../src/backups/index.js';
+import { backupDatabase, restoreDatabase } from '../src/backups/index.js';
 
 function response(body: object, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -196,23 +196,23 @@ describe('Cloud Backup - Auth Integration & React Patterns', () => {
     };
 
     // Backup with passphrase
-    const fileName = await performBackup(db, storage, {
+    const fileName = await backupDatabase(db, storage, {
       passphrase: 'correct-horse-battery-staple',
     });
     expect(fileName).toMatch(/\.enc\.db$/);
 
     // Attempt restore without passphrase on encrypted backup -> must fail informatively
-    await expect(performRestore(db, storage, fileName)).rejects.toThrow(
+    await expect(restoreDatabase(db, storage, fileName)).rejects.toThrow(
       'This backup is encrypted. A passphrase is required to restore it.',
     );
 
     // Attempt restore with wrong passphrase -> must fail
     await expect(
-      performRestore(db, storage, fileName, { passphrase: 'wrong-password' }),
+      restoreDatabase(db, storage, fileName, { passphrase: 'wrong-password' }),
     ).rejects.toThrow('decryption failed');
 
     // Restore with correct passphrase
-    await performRestore(db, storage, fileName, {
+    await restoreDatabase(db, storage, fileName, {
       passphrase: 'correct-horse-battery-staple',
     });
     expect(new TextDecoder().decode(restoredData)).toBe(

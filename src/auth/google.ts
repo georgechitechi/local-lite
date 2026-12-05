@@ -4,8 +4,6 @@ import {
   createInMemoryOAuthTokenStore,
   createOAuthTokenStore,
   isValidPkceOAuthTokens,
-  type OAuthAuthorizationRequest,
-  type OAuthAuthorizationResponse,
   type OAuthKeyValueStorage,
   type OAuthTokenStore,
   type PkceOAuthClientOptions,
@@ -31,15 +29,7 @@ export interface GoogleUser extends AuthUser {
   locale?: string;
 }
 
-export type GoogleAuthTokens = PkceOAuthTokens;
-export type GoogleAuthTokenStore = OAuthTokenStore<
-  GoogleAuthTokens,
-  GoogleUser
->;
-export type GoogleAuthKeyValueStorage = OAuthKeyValueStorage;
-export type GoogleAuthorizationRequest = OAuthAuthorizationRequest;
-export type GoogleAuthorizationResponse = OAuthAuthorizationResponse;
-
+export type GoogleAuthTokenStore = OAuthTokenStore<PkceOAuthTokens, GoogleUser>;
 export interface GoogleAuthClientOptions extends PkceOAuthClientOptions<GoogleUser> {
   prompt?: 'consent' | 'select_account' | 'none';
   accessType?: 'offline' | 'online';
@@ -56,11 +46,11 @@ function validateUser(value: unknown): value is GoogleUser {
 }
 
 export function createInMemoryGoogleTokenStore(): GoogleAuthTokenStore {
-  return createInMemoryOAuthTokenStore<GoogleAuthTokens, GoogleUser>();
+  return createInMemoryOAuthTokenStore<PkceOAuthTokens, GoogleUser>();
 }
 
 export function createGoogleAuthTokenStore(
-  storage: GoogleAuthKeyValueStorage,
+  storage: OAuthKeyValueStorage,
   prefix = 'local-lite-google-auth',
 ): GoogleAuthTokenStore {
   return createOAuthTokenStore(

@@ -82,8 +82,6 @@ export interface EmailDeliveryConfig extends EmailHandlerOptions {
   silentDev?: boolean;
 }
 
-export type NodemailerHandlerOptions = EmailHandlerOptions;
-
 export interface EmailMailOptions {
   to?: any;
   from?: any;
@@ -105,8 +103,6 @@ export interface EmailSendResult {
   rejected?: Array<string | any>;
   [key: string]: any;
 }
-
-export type NodemailerSendResult = EmailSendResult;
 
 export type ConcreteEmailHandler = (
   payload: EmailPayload,

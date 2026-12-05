@@ -33,8 +33,6 @@ export interface AppleAuthTokens {
 }
 
 export type AppleAuthTokenStore = OAuthTokenStore<AppleAuthTokens, AppleUser>;
-export type AppleAuthKeyValueStorage = OAuthKeyValueStorage;
-
 export interface AppleAuthorizationRequest {
   authorizationUrl: string;
   redirectUri: string;
@@ -74,7 +72,7 @@ export interface AppleAuthClientOptions {
     request: AppleAuthorizationRequest,
   ) => Promise<AppleAuthorizationResponse | null>;
   tokenStore?: AppleAuthTokenStore;
-  storage?: AppleAuthKeyValueStorage;
+  storage?: OAuthKeyValueStorage;
   randomBytes?: (length: number) => Uint8Array;
   fetch?: typeof fetch;
 }
@@ -107,7 +105,7 @@ export function createInMemoryAppleTokenStore(): AppleAuthTokenStore {
 }
 
 export function createAppleAuthTokenStore(
-  storage: AppleAuthKeyValueStorage,
+  storage: OAuthKeyValueStorage,
   prefix = 'local-lite-apple-auth',
 ): AppleAuthTokenStore {
   return createOAuthTokenStore(storage, prefix, validateTokens, validateUser);

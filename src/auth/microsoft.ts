@@ -4,8 +4,6 @@ import {
   createInMemoryOAuthTokenStore,
   createOAuthTokenStore,
   isValidPkceOAuthTokens,
-  type OAuthAuthorizationRequest,
-  type OAuthAuthorizationResponse,
   type OAuthKeyValueStorage,
   type OAuthTokenStore,
   type PkceOAuthClientOptions,
@@ -32,15 +30,10 @@ export interface MicrosoftUser extends AuthUser {
   userPrincipalName?: string;
 }
 
-export type MicrosoftAuthTokens = PkceOAuthTokens;
 export type MicrosoftAuthTokenStore = OAuthTokenStore<
-  MicrosoftAuthTokens,
+  PkceOAuthTokens,
   MicrosoftUser
 >;
-export type MicrosoftAuthKeyValueStorage = OAuthKeyValueStorage;
-export type MicrosoftAuthorizationRequest = OAuthAuthorizationRequest;
-export type MicrosoftAuthorizationResponse = OAuthAuthorizationResponse;
-
 export interface MicrosoftAuthClientOptions extends PkceOAuthClientOptions<MicrosoftUser> {
   tenantId?: 'common' | 'consumers' | 'organizations' | string;
   prompt?: 'select_account' | 'consent' | 'login' | 'none';
@@ -57,11 +50,11 @@ function validateUser(value: unknown): value is MicrosoftUser {
 }
 
 export function createInMemoryMicrosoftTokenStore(): MicrosoftAuthTokenStore {
-  return createInMemoryOAuthTokenStore<MicrosoftAuthTokens, MicrosoftUser>();
+  return createInMemoryOAuthTokenStore<PkceOAuthTokens, MicrosoftUser>();
 }
 
 export function createMicrosoftAuthTokenStore(
-  storage: MicrosoftAuthKeyValueStorage,
+  storage: OAuthKeyValueStorage,
   prefix = 'local-lite-microsoft-auth',
 ): MicrosoftAuthTokenStore {
   return createOAuthTokenStore(

@@ -3,10 +3,7 @@ import type {
   CloudBackupClient,
   CloudBackupFile,
   ResolvableBackupDatabase,
-  GoogleDriveBackupClient,
-  OneDriveBackupClient,
 } from '../backups/index.js';
-import { performBackup, performRestore } from '../backups/index.js';
 
 export interface UseCloudBackupOptions {
   passphrase?: string;
@@ -32,7 +29,7 @@ export interface UseCloudBackupResult {
     fileNameOrId: string,
     options?: { passphrase?: string },
   ) => Promise<void>;
-  deleteBackup: (fileNameOrId: string) => Promise<void>;
+  delete: (fileNameOrId: string) => Promise<void>;
 }
 
 export function useCloudBackup(
@@ -196,17 +193,10 @@ export function useCloudBackup(
         const passphrase = backupOptions?.passphrase ?? defaultPassphrase;
         let createdFileName: string;
 
-        if (typeof client.backup === 'function') {
-          createdFileName = await client.backup(currentDb, {
-            fileName: backupOptions?.fileName,
-            passphrase,
-          });
-        } else {
-          createdFileName = await performBackup(currentDb, client, {
-            fileName: backupOptions?.fileName,
-            passphrase,
-          });
-        }
+        createdFileName = await client.backup(currentDb, {
+          fileName: backupOptions?.fileName,
+          passphrase,
+        });
 
         setLastBackupAt(new Date().toISOString());
 
@@ -249,11 +239,7 @@ export function useCloudBackup(
       try {
         const passphrase = restoreOptions?.passphrase ?? defaultPassphrase;
 
-        if (typeof client.restore === 'function') {
-          await client.restore(currentDb, fileNameOrId, { passphrase });
-        } else {
-          await performRestore(currentDb, client, fileNameOrId, { passphrase });
-        }
+        await client.restore(currentDb, fileNameOrId, { passphrase });
       } catch (err: any) {
         const e = err instanceof Error ? err : new Error(String(err));
         setError(e);
@@ -265,7 +251,7 @@ export function useCloudBackup(
     [client, defaultPassphrase],
   );
 
-  const deleteBackup = useCallback(
+  const removeBackup = useCallback(
     async (fileNameOrId: string): Promise<void> => {
       if (!client) throw new Error('Cloud backup client is not initialized.');
       setError(null);
@@ -304,22 +290,6 @@ export function useCloudBackup(
     refreshBackups,
     backup,
     restore,
-    deleteBackup,
+    delete: removeBackup,
   };
-}
-
-export function useGoogleDriveBackup(
-  client: GoogleDriveBackupClient | null | undefined,
-  database?: ResolvableBackupDatabase,
-  options?: UseCloudBackupOptions,
-): UseCloudBackupResult {
-  return useCloudBackup(client, database, options);
-}
-
-export function useOneDriveBackup(
-  client: OneDriveBackupClient | null | undefined,
-  database?: ResolvableBackupDatabase,
-  options?: UseCloudBackupOptions,
-): UseCloudBackupResult {
-  return useCloudBackup(client, database, options);
 }
