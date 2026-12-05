@@ -7,13 +7,29 @@ description: Review a codebase that uses the local-lite npm package for code tha
 
 Checklist and automated review instructions for upgrading apps to the latest version of `local-lite`.
 
-## 0. Upgrade Checklist (3.3.0 Changes)
+## 0. Upgrade Checklist (3.4.0 Changes)
+
+* **Removed Deprecated `EventEmitter.enableCrossTab()`**:
+  - `client.events.enableCrossTab()` and the 3rd `options?: { skipBroadcast?: boolean }` arg on `EventEmitter.emit()` were removed.
+  - **Action**: Remove manual `enableCrossTab()` calls. Multi-tab coordination is now built into `LocalFirstClient` via `multiTab` (auto-enabled in browsers with `BroadcastChannel`; use `client.startSync()` / `client.stopSync()`, or `TabCoordinator` from `'local-lite/core'`).
+* **`createSyncEventsHandler()` Requires `?scopeId=` by Default**:
+  - SSE connections without `?scopeId=` now return HTTP `400` instead of opening a global cross-tenant stream.
+  - **Action**: Pass `?scopeId=<id>` from SSE clients, or pass `allowGlobalStream: true` explicitly for single-tenant servers.
+* **New Zero-Boilerplate Built-In Config Options (Optional Upgrades)**:
+  - Move manual `SyncShapeManager` / `sync:pull` prune wiring into `shapes: [{ table: 'audit_logs', maxAge: '90d', maxRows: 2000 }]` (supports `dryRun: true` via `client.shapes.pruneAll(client, { dryRun: true })`).
+  - Replace manual `ConflictQueueManager` pre-client wiring with `conflictResolver: 'manual'` and use `client.conflicts`.
+  - Enable `compress: true` on `SelfHostedRemoteAdapter` for automatic gzip push compression (~84% smaller payloads).
+  - Use `useLiveField(client, table, rowId, field)` from `'local-lite/react'` for 0-SQL single-field subscriptions.
+  - Use `client.getDiagnostics()` for redacted support-bundle snapshots (no payloads/secrets).
+  - Drop external `uuid` package in favor of `import { uuidv4, uuidv5 } from 'local-lite/uuid'`.
+
+## 0.1 Upgrade Checklist (3.3.0 Changes)
 
 * **Removed `config` Re-Export from Root `'local-lite'`**:
   - `'local-lite'` no longer re-exports `createSyncClient`, `defineSyncConfig`, `resolveLocalAdapter`, `resolveRemoteAdapter`, `LocalLiteConfig`, or config option types.
   - **Action**: Change imports of those symbols from `'local-lite'` to `'local-lite/config'`.
 
-## 0.1 Upgrade Checklist (3.2.0 Changes)
+## 0.2 Upgrade Checklist (3.2.0 Changes)
 
 * **Universal Scope Defaults (`scope_id` / `scopeId`)**:
   - `SqlServerSyncStorage` defaults `scopeField` to `'scope_id'` and `createSyncEventsHandler` defaults `scopeQueryParam` to `'scopeId'`.
@@ -24,7 +40,7 @@ Checklist and automated review instructions for upgrading apps to the latest ver
   - Removed `createDarajaAdapter`, `formatKenyanPhone`, `businessId`/`tenantId`/`contractId`/`merchantRequestId`, and hardcoded rental-app routes in `SelfHostedRemoteAdapter.call()`.
   - **Action**: Use `createPaymentAdapter()` with `metadata` for custom/regional gateways.
 
-## 0.1 Upgrade Checklist (3.1.0 Changes)
+## 0.3 Upgrade Checklist (3.1.0 Changes)
 
 * **ESM-Only & Node 24+**:
   - `local-lite` now ships native ESM (`"type": "module"`) and requires `"node": ">=24.0.0"`.
@@ -36,7 +52,7 @@ Checklist and automated review instructions for upgrading apps to the latest ver
   - `useLiveQuery`, `liveQuery`, `createLiveQuery`, `useSearch`, `useSession`, `useKVStore`, `PostgresQueryResult`, `PostgresExecutor`, `FieldEncryptor`, and `AuditEntry` no longer default to `any`.
   - **Action**: Pass explicit generics (e.g. `useLiveQuery<Todo>(...)`) or narrow `unknown` return values.
 
-## 0.2 Upgrade Checklist (3.0.0 Breaking Changes)
+## 0.4 Upgrade Checklist (3.0.0 Breaking Changes)
 
 * **Trimmed Root & Config Barrels**:
   - `'local-lite'` now exports only `core`, `config`, `schema`, and `utils` (`uuid`, `sql`, `portability`).
@@ -79,8 +95,7 @@ Search the codebase for each affected pattern and apply the migration:
 ### Hardened Defaults & Server Storage
 * **Remote Timeouts**: `SyncWorker` defaults to `requestTimeoutMs: 30000` (with `AbortSignal` forwarded to `SelfHostedRemoteAdapter`). Set `requestTimeoutMs: 0` to disable.
 * **Persistent Self-Hosted Server**: Prefer `SQLiteServerSyncStorage` from `local-lite/server` over `MemoryServerSyncStorage` in production; both default to `maxChangeLogEntries: 10000`.
-* **Expo SQLite**: `ExpoSQLiteAdapter` requires Expo SDK 51+ (`runAsync()` / `execAsync()`).
-* **Expo SQLite**: `ExpoSQLiteAdapter` requires Expo SDK 54+ (`runAsync()` / `execAsync()`).
+* **Expo SQLite**: `ExpoSQLiteAdapter` requires Expo SDK 54+ (`runAsync()` / `execAsync()` / `withExclusiveTransactionAsync()`).
 
 ### Schema Migrations (`schemaMigrations` vs `migrations`)
 * **Old**: `createSyncClient({ migrations: [ ... ] })`

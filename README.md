@@ -66,6 +66,13 @@ remain configurable; the existing default conflict strategy is last-write-wins.
 For an application-level upgrade checklist or AI-assisted code review (including `v3.0.0` breaking changes), see the
 [Breaking Changes and AI Code-Review Guide](./docs/breaking-changes.md).
 
+### What's new in 3.4.0
+
+- **Built-In Client Features:** `multiTab` (automatic single-leader browser tab coordination), `shapes` (human-readable `maxAge: '90d'` + SQL-pushdown local pruning + `dryRun`), `conflictResolver: 'manual'` (`client.conflicts`), `audit` (`client.audit`), `sqlCipherKey`, `client.presence()`, and redacted `client.getDiagnostics()`.
+- **Fine-Grained Reactivity & Gzip Sync:** `useLiveField()` (0-SQL event fast path), `reconcileRows()` structural sharing, and zero-dependency gzip compression (`compress: true`) on `SelfHostedRemoteAdapter` ↔ `createSyncEndpoint()`.
+- **Performance & Hardening:** Cold-start `sqlite_master` warm-up, `ExpoSQLiteAdapter` exclusive-tx & CTE read fast path, LWW stale-client convergence healing, seeded chaos sync invariants, and single-dependency runtime (dropped `uuid`).
+- **Behavioral Notes:** Removed deprecated `EventEmitter.enableCrossTab()` (replaced by built-in `multiTab`) and required `?scopeId=` by default in `createSyncEventsHandler()` (opt out with `allowGlobalStream: true`). See [Breaking Changes](./docs/breaking-changes.md).
+
 ### What's new in 3.2.0
 
 - **100% Universal & Region-Agnostic:** Removed remaining domain/regional bindings (`createDarajaAdapter`, `businessId`/`tenantId`/`contractId`/`merchantRequestId` payment columns, hardcoded `SelfHostedRemoteAdapter` app RPC routes, and `includeBusinessSyncIndexes`).

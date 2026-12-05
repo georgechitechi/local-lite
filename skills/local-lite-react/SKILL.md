@@ -13,7 +13,9 @@ Comprehensive guide to building reactive, offline-first user interfaces using `l
 
 | Hook | Purpose |
 | :--- | :--- |
-| `useLiveQuery(client, sql, params, deps)` | Reactive SQLite query. Auto-re-runs whenever relevant tables mutate. |
+| `useLiveQuery(client, sql, params, deps)` | Reactive SQLite query with structural sharing (`reconcileRows`). Auto-re-runs when relevant tables mutate. |
+| `useLiveRow(client, table, rowId)` | O(1) reactive subscription to a single row by primary key. |
+| `useLiveField(client, table, rowId, field)` | O(1) single-field subscription with a 0-SQL event-payload fast path on updates. |
 | `useSyncStatus(client)` | Tracks online/offline status, sync worker state, and outbox changes. |
 | `useLocalAuth(client.auth)` | Manages zero-backend SQLite authentication, user profiles, and sessions. |
 | `useKVStore(client, key, default)` | Reactive key-value store for preferences and application state. |

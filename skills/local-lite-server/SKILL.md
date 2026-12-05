@@ -16,6 +16,7 @@ Guide for building framework-neutral REST API handlers, route parameters, middle
 * **Next.js App Router Route Handlers** (`app/api/.../route.ts`)
 * **Cloudflare Workers / Edge / Node.js** standalone HTTP servers
 * **Integration Tests** using single-call `server.fetch(request)` dispatchers
+* **Turnkey Sync & SSE:** `createSyncEndpoint()` supports automatic `Content-Encoding: gzip` decoding (with streaming `maxRequestBytes` zip-bomb protection) and LWW stale-client healing; `createSyncEventsHandler()` requires `?scopeId=` by default (pass `allowGlobalStream: true` to opt in to a global stream).
 
 ---
 

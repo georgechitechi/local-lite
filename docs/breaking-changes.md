@@ -1,6 +1,6 @@
 # Breaking Changes and AI Code-Review Guide
 
-This guide records breaking changes introduced in `local-lite` (`3.3.0`, `3.2.0`, `3.1.0`, `3.0.0`, and `2.0.0`) and gives
+This guide records breaking and behavioral changes introduced in `local-lite` (`3.4.0`, `3.3.0`, `3.2.0`, `3.1.0`, `3.0.0`, and `2.0.0`) and gives
 an actionable checklist for reviewing an application or repository update.
 Use it when upgrading to this version or when asking an AI assistant to check
 whether dependent code needs changes.
@@ -21,6 +21,18 @@ This guide ships with the package at
 `node_modules/local-lite/skills/local-lite-upgrade/SKILL.md` (setup and custom
 adapter skills live beside it); copy the folders
 into `.github/skills/` (Copilot) or `.claude/skills/` (Claude Code).
+
+## Changes in 3.4.0
+
+### 1. Removed deprecated `EventEmitter.enableCrossTab()`
+
+- `EventEmitter.enableCrossTab()` and the 3rd `options?: { skipBroadcast?: boolean }` parameter on `EventEmitter.emit()` have been removed.
+- **Migration:** Multi-tab browser coordination is now built into `LocalFirstClient` via `multiTab` (auto-enabled in browsers with `BroadcastChannel`; call `client.startSync()` / `client.stopSync()`, or instantiate `TabCoordinator` from `'local-lite/core'` directly).
+
+### 2. `createSyncEventsHandler()` requires `?scopeId=` by default
+
+- SSE requests without a `?scopeId=` query parameter now return HTTP `400` instead of subscribing to a global cross-tenant stream.
+- **Migration:** Pass `?scopeId=<id>` from SSE clients, or explicitly opt in with `createSyncEventsHandler({ allowGlobalStream: true })` for single-tenant servers.
 
 ## Changes in 3.3.0
 

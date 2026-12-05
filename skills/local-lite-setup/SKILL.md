@@ -114,7 +114,12 @@ export const syncConfig = defineSyncConfig({
   // 5. Automatic updated_at timestamp maintenance
   touchUpdatedAt: true,
 
-  // 6. Zero-backend local SQLite authentication
+  // 6. Optional built-in multi-tab web sync, local-only log retention shapes, & slow-query telemetry
+  multiTab: { channelName: 'my-app-sync-tabs' }, // auto-enabled in browsers
+  shapes: [{ table: 'audit_logs', maxAge: '90d', maxRows: 2000 }],
+  slowQueryThresholdMs: 25,
+
+  // 7. Zero-backend local SQLite authentication
   auth: {
     minPasswordLength: 8,
     maxFailedAttempts: 5,
