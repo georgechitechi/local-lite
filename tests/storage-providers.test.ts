@@ -6,9 +6,9 @@ import {
   createFirebaseStorageUploader,
   createStorageUploader,
 } from '../src/storage/index.js';
-import { SupabaseAdapter } from '../src/adapters/remote/supabase.js';
+import { SupabaseRemoteAdapter } from '../src/adapters/remote/supabase.js';
 import { ConvexRemoteAdapter } from '../src/adapters/remote/convex.js';
-import { FirestoreAdapter } from '../src/adapters/remote/firestore.js';
+import { FirestoreRemoteAdapter } from '../src/adapters/remote/firestore.js';
 import { LocalFirstClient } from '../src/core/client.js';
 import { MockDB } from './helpers/mock-db.js';
 
@@ -288,9 +288,9 @@ describe('Multi-Cloud Storage Providers (Supabase, Convex, Firebase)', () => {
       expect(typeof uploader.getUrl).toBe('function');
     });
 
-    it('FirestoreAdapter exposes createStorageUploader', () => {
+    it('FirestoreRemoteAdapter exposes createStorageUploader', () => {
       const mockDb = { app: { name: 'app' }, collection: () => {} };
-      const adapter = new FirestoreAdapter(mockDb, { tables: ['items'] });
+      const adapter = new FirestoreRemoteAdapter(mockDb, { tables: ['items'] });
 
       const mockStorageModule = {
         ref: vi.fn(),
@@ -327,7 +327,7 @@ describe('Multi-Cloud Storage Providers (Supabase, Convex, Firebase)', () => {
         },
       };
 
-      const remote = new SupabaseAdapter(mockSupabaseClient, {
+      const remote = new SupabaseRemoteAdapter(mockSupabaseClient, {
         tables: ['items'],
       });
       const client = new LocalFirstClient({

@@ -161,7 +161,7 @@ The following redundant aliases have been removed in favor of a single canonical
 | `MemoryDemoRemoteAdapter` / `NoopRemoteAdapter` re-exports in `local-lite/config` | Import from `local-lite` or `local-lite/core` |
 | Legacy `migrations` error guard | Removed; use `schemaMigrations` |
 
-### 2. Expo SQLite SDK 54+ `runAsync` required for writes
+### 2. Expo SQLite SDK 58+ `runAsync` required for writes
 
 `ExpoSQLiteAdapter` no longer falls back to `getAllAsync` for write statements. The injected Expo SQLite database must provide `runAsync()` (standard in Expo SDK 58+ / `expo-sqlite >= 58.0.0`).
 

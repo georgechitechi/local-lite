@@ -13,7 +13,7 @@ export interface NodeSqliteDatabaseSync {
 }
 
 /**
- * Adapter for Node.js 22+ built-in `node:sqlite` (DatabaseSync).
+ * Adapter for Node.js 24+ built-in `node:sqlite` (DatabaseSync).
  * Provides zero-dependency, native SQLite on modern Node.js runtimes.
  */
 export class NodeSQLiteAdapter extends SyncSQLiteAdapterBase<

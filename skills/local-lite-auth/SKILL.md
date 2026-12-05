@@ -14,7 +14,7 @@ Comprehensive guide for implementing zero-backend local SQLite authentication, m
 `LocalAuthEngine` provides fully local, client-side authentication stored directly in private SQLite tables (`_local_users` and `_local_user_tokens`). It requires no remote servers or cloud accounts.
 
 ### Features
-* **PBKDF2-SHA256 Cryptography**: Fast, unboxed 32-bit integer arithmetic optimized for mobile (Hermes) and hardware-accelerated WebCrypto on Web. Seamless auto-migration of legacy `PBKDF2-SHA512` hashes upon successful sign-in.
+* **PBKDF2-SHA256 Cryptography**: Fast, unboxed 32-bit integer arithmetic optimized for mobile (Hermes) and hardware-accelerated WebCrypto on Web. v4 uses one credential format without legacy hash migration.
 * **Cryptographic Salting**: 16-byte (128-bit) secure random salt per user to prevent rainbow table attacks.
 * **Timing-Attack Protection**: Constant-time byte comparisons (`timingSafeEqual`) and dummy verification for non-existent accounts.
 * **Brute-Force Lockout**: Automatically locks accounts after consecutive failed attempts for a configurable duration.
@@ -55,8 +55,7 @@ export const syncConfig = defineSyncConfig({
     // Password reset token expiration
     resetTokenExpiryMs: 60 * 60 * 1000, // 1 hour
 
-    // Tuning (defaults: 'PBKDF2-SHA256' with 1,000 rounds)
-    algorithm: 'PBKDF2-SHA256',
+    // Tuning (PBKDF2-SHA256, 1,000 rounds by default)
     iterations: 1_000,
 
     // Optional remote auth token exchange (e.g. swap local login for backend JWT)

@@ -14,7 +14,7 @@ export interface ExpoDatabase {
 }
 
 /**
- * Adapter for modern Expo SQLite (SDK 54+).
+ * Adapter for modern Expo SQLite (SDK 58+).
  * Reads bypass the write queue; writes and transactions serialize via AsyncWriteQueue.
  */
 export class ExpoSQLiteAdapter implements LocalDBAdapter {

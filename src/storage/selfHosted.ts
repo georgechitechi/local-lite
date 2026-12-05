@@ -1,4 +1,4 @@
-import { bytesToBase64 } from './expo.js';
+import { base64Encode } from '../utils/crypto.js';
 import type {
   BlobRecord,
   RemoteStorageUploader,
@@ -132,7 +132,7 @@ export class SelfHostedStorageUploader implements RemoteStorageUploader {
         name: cleanName,
         bucket,
         mimeType: blob.mimeType || 'application/octet-stream',
-        dataBase64: bytesToBase64(data),
+        dataBase64: base64Encode(data),
       }),
     });
     const json = (await res.json().catch(() => ({}))) as Record<string, any>;

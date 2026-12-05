@@ -22,7 +22,7 @@ import {
   type SupabaseStorageUploaderOptions,
   type SupabaseStorageUploaderInstance,
 } from '../../storage/supabase.js';
-export interface SupabaseAdapterOptions {
+export interface SupabaseRemoteAdapterOptions {
   /**
    * The list of Postgres tables to sync.
    * e.g. ['todos', 'notes']
@@ -94,11 +94,11 @@ export interface SupabaseAdapterOptions {
   fetchLimit?: number;
 }
 
-export type AnySupabaseClient = any;
+type SupabaseClientLike = any;
 
 export type SupabaseClientResolver =
-  | AnySupabaseClient
-  | (() => AnySupabaseClient | null | undefined)
+  | SupabaseClientLike
+  | (() => SupabaseClientLike | null | undefined)
   | null
   | undefined;
 
@@ -122,11 +122,11 @@ export class SupabaseRemoteAdapter implements RemoteDBAdapter {
   public logger: SyncLogger;
 
   constructor(
-    clientOrOptions?: SupabaseClientResolver | SupabaseAdapterOptions,
-    maybeOptions: SupabaseAdapterOptions = {},
+    clientOrOptions?: SupabaseClientResolver | SupabaseRemoteAdapterOptions,
+    maybeOptions: SupabaseRemoteAdapterOptions = {},
   ) {
     let client: SupabaseClientResolver;
-    let options: SupabaseAdapterOptions;
+    let options: SupabaseRemoteAdapterOptions;
 
     // Allow new SupabaseRemoteAdapter(options) shorthand when no client is passed initially
     if (
@@ -138,7 +138,7 @@ export class SupabaseRemoteAdapter implements RemoteDBAdapter {
       !('storage' in clientOrOptions)
     ) {
       client = null;
-      options = clientOrOptions as SupabaseAdapterOptions;
+      options = clientOrOptions as SupabaseRemoteAdapterOptions;
     } else {
       client = clientOrOptions as SupabaseClientResolver;
       options = maybeOptions;
@@ -162,7 +162,7 @@ export class SupabaseRemoteAdapter implements RemoteDBAdapter {
   /**
    * Resolves the active Supabase client instance dynamically.
    */
-  public getClient(): AnySupabaseClient {
+  public getClient(): SupabaseClientLike {
     if (typeof this.clientResolver === 'function') {
       try {
         return this.clientResolver() ?? null;
@@ -176,7 +176,7 @@ export class SupabaseRemoteAdapter implements RemoteDBAdapter {
   /**
    * Active Supabase client instance.
    */
-  public get client(): AnySupabaseClient {
+  public get client(): SupabaseClientLike {
     return this.getClient();
   }
 
@@ -881,7 +881,6 @@ export class SupabaseRemoteAdapter implements RemoteDBAdapter {
 }
 
 export {
-  SupabaseRemoteAdapter as SupabaseAdapter,
   createSupabaseStorageUploader,
   type SupabaseStorageUploaderOptions,
   type SupabaseStorageUploaderInstance,

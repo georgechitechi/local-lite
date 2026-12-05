@@ -1,6 +1,6 @@
 ---
 name: local-lite-backups
-description: Implement cloud backups, AES-256-GCM database encryption, and restore operations in local-lite. Use when configuring OneDrive or Google Drive backups, encrypted SQLite backups with passphrases, backup progress hooks, or useCloudBackup.
+description: Implement cloud backups, AES-256-GCM database encryption, and restore operations in local-lite. Use when configuring OneDrive or Google Drive backups, encrypted SQLite backups with passphrases, or useCloudBackup.
 ---
 
 # local-lite Backups & Encryption
@@ -120,27 +120,23 @@ export function BackupScreen() {
   React.useEffect(() => { getSyncClient().then(setClient); }, []);
 
   const {
-    connected,
-    files,
+    isConnected,
+    backups,
     isBackingUp,
     isRestoring,
-    progress,
     backup,
     restore,
     refreshFiles,
     connect,
   } = useCloudBackup(oneDriveClient, client?.db);
 
-  if (!connected) {
+  if (!isConnected) {
     return <Button title="Connect to OneDrive" onPress={() => connect()} />;
   }
 
   return (
     <View>
-      <Text>Cloud Backups ({files.length} available)</Text>
-      
-      {isBackingUp && <Text>Backing up: {progress}%</Text>}
-      {isRestoring && <Text>Restoring: {progress}%</Text>}
+      <Text>Cloud Backups ({backups.length} available)</Text>
 
       <Button
         title="Create Encrypted Backup"
@@ -148,7 +144,7 @@ export function BackupScreen() {
         disabled={isBackingUp || isRestoring}
       />
 
-      {files.map((file) => (
+      {backups.map((file) => (
         <View key={file.id}>
           <Text>{file.name} ({(file.size / 1024).toFixed(1)} KB)</Text>
           <Button

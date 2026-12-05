@@ -14,7 +14,7 @@ In local-first applications, large files like inspection photos, tenant contract
 - **Out-of-the-Box Cloud Uploaders**:
   - ⚡ **Supabase Storage**: Buckets, public URLs, and signed URLs.
   - 🌐 **Convex File Storage**: `generateUploadUrl`, POST upload, `storageId`, and reactive serving queries.
-  - 🔥 **Firebase Cloud Storage**: Modular v9+ SDK & compat SDK, custom metadata, and download URLs.
+  - 🔥 **Firebase Cloud Storage**: Modular Firebase Storage SDK, custom metadata, and download URLs.
 - **Auto-Wiring**: Pass `bucket` or `uploadMutation` to `client.storage` and local-lite automatically connects to your active remote database adapter.
 - **Mobile-Ready**: Direct URI resolution (`file://`) and zero-memory-leak local file import (`saveFromUri`) from `expo-image-picker` or `expo-document-picker`.
 
@@ -27,15 +27,15 @@ and `Paths` APIs from `expo-file-system`. Older `FileSystem` module APIs and the
 ## 1. Supabase Storage Setup
 
 ```typescript
-import { SupabaseAdapter } from 'local-lite/supabase';
+import { SupabaseRemoteAdapter } from 'local-lite/supabase';
 import { ExpoFileDriver } from 'local-lite/storage';
 import { File, Directory, Paths } from 'expo-file-system';
 
-const remote = new SupabaseAdapter(supabaseClient, {
+const remote = new SupabaseRemoteAdapter(supabaseClient, {
   tables: ['properties', 'units'],
 });
 
-const client = new LocalLiteClient({
+const client = new LocalFirstClient({
   db: new ExpoSQLiteAdapter(expoDb),
   remote,
   storage: {
@@ -64,7 +64,7 @@ const remote = new ConvexRemoteAdapter(convexClient, {
   tables: ['messages', 'documents'],
 });
 
-const client = new LocalLiteClient({
+const client = new LocalFirstClient({
   db: new ExpoSQLiteAdapter(expoDb),
   remote,
   storage: {
@@ -83,18 +83,18 @@ const client = new LocalLiteClient({
 
 ## 3. Firebase Cloud Storage Setup
 
-Works seamlessly with modular (`firebase/storage`) and compat SDKs:
+Works with the modular `firebase/storage` SDK:
 
 ```typescript
-import { FirestoreAdapter } from 'local-lite/firebase';
+import { FirestoreRemoteAdapter } from 'local-lite/firebase';
 import { ExpoFileDriver } from 'local-lite/storage';
 import * as storageModule from 'firebase/storage';
 
-const remote = new FirestoreAdapter(firestoreDb, {
+const remote = new FirestoreRemoteAdapter(firestoreDb, {
   tables: ['properties', 'tenants'],
 });
 
-const client = new LocalLiteClient({
+const client = new LocalFirstClient({
   db: new ExpoSQLiteAdapter(expoDb),
   remote,
   storage: {

@@ -1,116 +1,59 @@
 ---
 name: local-lite-storage
-description: Manage binary files, images, and attachments with offline caching and cloud sync in local-lite. Use when configuring BlobStorageManager, ExpoFileDriver, syncing files to Supabase Storage, Firebase Storage, or Convex, and using useStorage or useBlobUpload.
+description: Manage binary files, images, and attachments with BlobStorageManager, local file drivers, and cloud uploaders in local-lite.
 ---
 
 # local-lite Blob & File Storage
 
-Guide for managing binary files, media, and attachments with local offline caching and cloud bucket synchronization in `local-lite`.
+`client.storage` stores blob metadata in SQLite and binary content through a `FileDriver`. Configure a driver and, when needed, a `RemoteStorageUploader` for cloud uploads.
 
----
-
-## 1. Storage Architecture
-
-`local-lite/storage` decouples file metadata in SQLite from the actual binary data on disk:
-* **Local File Drivers**: Persists binary blobs to disk (`ExpoFileDriver` on mobile, `NodeFsFileDriver` on Node.js/Electron).
-* **Remote Storage Providers**: Synchronizes files to remote cloud buckets (Supabase Storage, Firebase Storage, Convex Files).
-* **Metadata Store**: Automatically maintains offline status, upload progress, mime types, and SHA-256 checksums in the `_local_blobs` SQLite table.
-
----
-
-## 2. Configuration
-
-Enable storage in `defineSyncConfig`:
+## Configuration
 
 ```typescript
-import { defineSyncConfig } from 'local-lite/config';
+import { LocalFirstClient } from 'local-lite';
 import { ExpoFileDriver } from 'local-lite/storage';
+import { File, Directory, Paths } from 'expo-file-system';
 
-export const syncConfig = defineSyncConfig({
-  database: () => SQLite.openDatabaseAsync('app.db'),
-  tables: ['documents', 'photos'],
-
-  // Blob storage configuration
+const client = new LocalFirstClient({
+  db,
   storage: {
-    // 1. Local storage driver
-    driver: new ExpoFileDriver({
-      baseDirectory: 'attachments', // Stored in private app document directory
-    }),
-
-    // 2. Remote storage provider (e.g. Supabase Storage bucket)
-    provider: {
-      type: 'supabase',
-      bucket: 'user-attachments',
-      url: process.env.EXPO_PUBLIC_SUPABASE_URL!,
-      anonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!,
-    },
-
-    // 3. Auto-sync uploads when online
-    autoSync: true,
+    driver: new ExpoFileDriver({ File, Directory, Paths }),
+    bucket: 'user-attachments',
   },
 });
 ```
 
----
+Use `NodeFileDriver` for Node.js filesystem storage, `ExpoFileDriver` for Expo SDK 58+, or `MemoryFileDriver` for tests and ephemeral web usage.
 
-## 3. Saving & Reading Files
+## Saving and reading files
 
-### Save a File (Immediate Offline Access)
 ```typescript
-import { getSyncClient } from './sync.config';
+const blob = await client.storage.save(
+  'avatars/user-123.jpg',
+  fileBytes,
+  { name: 'user-123.jpg', mimeType: 'image/jpeg' },
+);
 
-const client = await getSyncClient();
+const result = await client.storage.get('avatars/user-123.jpg');
+const uri = await client.storage.getLocalUri('avatars/user-123.jpg');
+await client.storage.delete('avatars/user-123.jpg');
+```
 
-// Saves to local disk immediately and queues for background cloud sync
-const blob = await client.storage.save({
-  id: 'avatar-user-123.jpg',
-  data: fileBytes, // Uint8Array or Blob
-  mimeType: 'image/jpeg',
-  metadata: { userId: '123' },
+`save` accepts a `Uint8Array` or string and returns a `BlobRecord` containing status, size, checksum, and local/remote paths. `saveFromUri` is available for direct Expo picker imports.
+
+## Cloud uploaders
+
+Use provider-specific factories when configuring storage explicitly:
+
+```typescript
+import { createSupabaseStorageUploader } from 'local-lite/storage';
+
+const uploader = createSupabaseStorageUploader(supabaseClient, {
+  bucket: 'user-attachments',
 });
-
-console.log('Saved locally at:', blob.localPath);
+client.storage.setUploader(uploader);
 ```
 
-### Retrieve a File
-```typescript
-// Read as raw Uint8Array
-const data = await client.storage.read('avatar-user-123.jpg');
+The equivalent factories are `createFirebaseStorageUploader`, `createConvexStorageUploader`, and `createSelfHostedStorage`. The generic `createStorageUploader` factory is also available when the provider is selected dynamically.
 
-// Or get local file URI for <Image source={{ uri }} />
-const uri = await client.storage.getLocalUri('avatar-user-123.jpg');
-```
-
----
-
-## 4. React Integration (`useStorage` & `useBlobUpload`)
-
-Use reactive hooks from `local-lite/react` for image pickers, file attachments, and upload progress:
-
-```tsx
-import React from 'react';
-import { View, Image, Text, Button } from 'react-native';
-import { useStorage } from 'local-lite/react';
-import { getSyncClient } from './sync.config';
-
-export function DocumentViewer({ fileId }: { fileId: string }) {
-  const [client, setClient] = React.useState(null);
-  React.useEffect(() => { getSyncClient().then(setClient); }, []);
-
-  const { fileUri, isSyncing, progress, error } = useStorage(client?.storage, fileId);
-
-  if (error) return <Text>Error loading file: {error.message}</Text>;
-
-  return (
-    <View>
-      {fileUri ? (
-        <Image source={{ uri: fileUri }} style={{ width: 300, height: 300 }} />
-      ) : (
-        <Text>Loading file from local storage...</Text>
-      )}
-      {isSyncing && <Text>Syncing to cloud: {progress}%</Text>}
-    </View>
-  );
-}
-```
-
+There is no storage-specific React hook. Use `client.storage` from a component and manage loading/error state with ordinary React state or effects.

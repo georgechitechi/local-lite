@@ -21,7 +21,7 @@ import {
   FirebaseStorageUploaderInstance,
 } from '../../storage/firebase.js';
 
-export interface FirestoreAdapterOptions {
+export interface FirestoreRemoteAdapterOptions {
   /**
    * Collections (tables) synchronized with Firestore.
    * e.g. ['properties', 'tenants']
@@ -99,7 +99,7 @@ export class FirestoreRemoteAdapter implements RemoteDBAdapter {
   private liveGeneration = 0;
   public logger: SyncLogger;
 
-  constructor(db: any, options: FirestoreAdapterOptions = {}) {
+  constructor(db: any, options: FirestoreRemoteAdapterOptions = {}) {
     if (!db) {
       throw new Error(
         'FirestoreRemoteAdapter requires a firestore db instance.',
@@ -469,7 +469,6 @@ export class FirestoreRemoteAdapter implements RemoteDBAdapter {
 }
 
 export {
-  FirestoreRemoteAdapter as FirestoreAdapter,
   createFirebaseStorageUploader,
   type FirebaseStorageUploaderOptions,
   type FirebaseStorageUploaderInstance,

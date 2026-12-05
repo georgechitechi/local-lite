@@ -68,7 +68,7 @@ export async function resolveLocalAdapter(
     return new BetterSQLite3Adapter(rawDb);
   }
 
-  // 7. Node.js 22+ built-in node:sqlite (DatabaseSync) instance
+  // 7. Node.js 24+ built-in node:sqlite (DatabaseSync) instance
   if (
     rawDb &&
     typeof rawDb.prepare === 'function' &&

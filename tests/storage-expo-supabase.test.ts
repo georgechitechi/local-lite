@@ -4,7 +4,7 @@ import {
   createSupabaseStorageUploader,
   BlobStorageManager,
 } from '../src/storage/index.js';
-import { SupabaseAdapter } from '../src/adapters/remote/supabase.js';
+import { SupabaseRemoteAdapter } from '../src/adapters/remote/supabase.js';
 import { MockDB } from './helpers/mock-db.js';
 
 describe('ExpoFileDriver & Supabase Storage Integration', () => {
@@ -339,7 +339,7 @@ describe('ExpoFileDriver & Supabase Storage Integration', () => {
         },
       };
 
-      const remoteAdapter = new SupabaseAdapter(mockSupabase, {
+      const remoteAdapter = new SupabaseRemoteAdapter(mockSupabase, {
         tables: ['properties'],
       });
       const uploader = remoteAdapter.createStorageUploader({

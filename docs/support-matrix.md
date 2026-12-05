@@ -19,4 +19,4 @@ All provider-specific dependencies (`react`, `expo-sqlite`, `better-sqlite3`, `@
   - **Patch (`4.0.x`):** Bug fixes, performance improvements, and security hardening with zero breaking changes.
   - **Minor (`4.x.0`):** Backward-compatible features and additive config options.
   - **Major (`x.0.0`):** Breaking API or storage-format changes, accompanied by migration notes in `CHANGELOG.md`.
-- **Deprecations:** Public APIs are marked `@deprecated` with their replacement for at least **1 minor release** before removal in a major release (unless a security fix requires immediate removal).
+- **Deprecations:** v4 exposes no deprecated public APIs. Future deprecations will be marked `@deprecated` with a replacement for at least **1 minor release** before removal in a major release (unless a security fix requires immediate removal).

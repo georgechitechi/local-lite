@@ -9,7 +9,7 @@ const EXPO_FILE_SYSTEM_PKG = ['expo', 'file', 'system'].join('-');
 
 export interface ExpoFileDriverOptions {
   /**
-   * The modern `File` class from `expo-file-system` (SDK 57+).
+   * The modern `File` class from `expo-file-system` (SDK 58+).
    * e.g. `import { File } from 'expo-file-system'`
    */
   File?: any;
@@ -39,8 +39,6 @@ export interface ExpoFileDriverOptions {
    */
   useCache?: boolean;
 }
-
-export { bytesToBase64, base64ToBytes };
 
 /**
  * FileDriver implementation for Expo / React Native environments.

@@ -273,7 +273,7 @@ import { useLocalAuth } from 'local-lite/react';
 ```
 
 ### Features & Security:
-* **🛡️ High-Level Crypto Credentials:** PBKDF2 with SHA-256 key derivation, 1,000 rounds by default (fast execution on mobile Hermes and WebCrypto), with automated transparent migration of legacy SHA-512 hashes.
+* **🛡️ High-Level Crypto Credentials:** PBKDF2 with SHA-256 key derivation, 1,000 rounds by default (fast execution on mobile Hermes and WebCrypto), using one v4 credential format.
 * **⏱️ Constant-Time Verification:** Password comparison uses timing-safe XOR operations to defeat side-channel timing attacks.
 * **🚫 Brute-Force & Lockout Protection:** Automatically tracks consecutive failed login attempts and locks accounts temporarily (default: 5 failed attempts locks for 15 minutes).
 * **🔑 Single-Use Password Reset Tokens:** Cryptographically secure 32-byte tokens stored only as SHA-256 hashes with configurable expiry.

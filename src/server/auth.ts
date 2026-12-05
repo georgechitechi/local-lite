@@ -737,7 +737,6 @@ export function createAuthEndpoint(options: CreateAuthEndpointOptions) {
       existing.passwordHash,
       existing.salt,
       existing.iterations,
-      existing.algorithm,
     );
 
     if (!valid) {

@@ -1,5 +1,5 @@
 import { pbkdf2, pbkdf2Async } from '@noble/hashes/pbkdf2.js';
-import { sha512, sha256 } from '@noble/hashes/sha2.js';
+import { sha256 } from '@noble/hashes/sha2.js';
 import { utf8ToBytes, bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
 import { DBExecutable } from '../core/schema-manager.js';
 import { EventEmitter } from '../reactive/event-emitter.js';
@@ -70,10 +70,6 @@ export interface LocalAuthEngineOptions {
    * Database table name for reset/verification tokens. Default: '_local_user_tokens'
    */
   tokensTable?: string;
-  /**
-   * PBKDF2 hash algorithm ('PBKDF2-SHA256' or 'PBKDF2-SHA512'). Default: 'PBKDF2-SHA256'
-   */
-  algorithm?: 'PBKDF2-SHA256' | 'PBKDF2-SHA512' | string;
   /**
    * PBKDF2 hash iterations. Default: 1,000 (optimized for client-side/mobile performance)
    */
@@ -213,12 +209,8 @@ export async function derivePbkdf2Key(
   password: string,
   salt: Uint8Array,
   iterations: number,
-  algorithm: string = DEFAULT_PASSWORD_ALGORITHM,
 ): Promise<Uint8Array> {
-  const isSha256 = algorithm.toUpperCase().includes('SHA256');
-  const dkLen = isSha256 ? 32 : 64;
-  const hashName = isSha256 ? 'SHA-256' : 'SHA-512';
-  const hashFn = isSha256 ? sha256 : sha512;
+  const dkLen = 32;
 
   // 1. Try hardware-accelerated WebCrypto if supported
   const subtle =
@@ -239,7 +231,7 @@ export async function derivePbkdf2Key(
           name: 'PBKDF2',
           salt: salt as any,
           iterations,
-          hash: hashName,
+          hash: 'SHA-256',
         },
         keyMaterial,
         dkLen * 8,
@@ -253,15 +245,15 @@ export async function derivePbkdf2Key(
   // 2. Pure-JS execution:
   // With SHA-256 and <=2000 iterations, pbkdf2 uses native 32-bit unboxed integers without BigInt.
   // In Hermes on mobile, this takes ~15-25ms. Running synchronously avoids timer queue latency.
-  if (iterations <= 2000 && isSha256) {
-    return pbkdf2(hashFn, utf8ToBytes(password), salt, {
+  if (iterations <= 2000) {
+    return pbkdf2(sha256, utf8ToBytes(password), salt, {
       c: iterations,
       dkLen,
     });
   }
 
-  // 3. For large iterations or SHA-512, yield to event loop
-  return await pbkdf2Async(hashFn, utf8ToBytes(password), salt, {
+  // 3. For large iterations, yield to the event loop
+  return await pbkdf2Async(sha256, utf8ToBytes(password), salt, {
     c: iterations,
     dkLen,
     asyncTick: 50,
@@ -273,7 +265,7 @@ export async function derivePbkdf2Key(
  */
 export async function hashPassword(
   password: string,
-  options: { saltBytes?: number; iterations?: number; algorithm?: string } = {},
+  options: { saltBytes?: number; iterations?: number } = {},
 ): Promise<{
   hash: string;
   salt: string;
@@ -282,21 +274,15 @@ export async function hashPassword(
 }> {
   const saltLen = options.saltBytes ?? DEFAULT_SALT_BYTES;
   const iterations = options.iterations ?? DEFAULT_PASSWORD_ITERATIONS;
-  const algorithm = options.algorithm ?? DEFAULT_PASSWORD_ALGORITHM;
   const salt = getCryptoRandomBytes(saltLen);
 
-  const derivedKey = await derivePbkdf2Key(
-    password,
-    salt,
-    iterations,
-    algorithm,
-  );
+  const derivedKey = await derivePbkdf2Key(password, salt, iterations);
 
   return {
     hash: bytesToHex(derivedKey),
     salt: bytesToHex(salt),
     iterations,
-    algorithm,
+    algorithm: DEFAULT_PASSWORD_ALGORITHM,
   };
 }
 
@@ -308,16 +294,10 @@ export async function verifyPassword(
   expectedHashHex: string,
   saltHex: string,
   iterations: number,
-  algorithm: string = DEFAULT_PASSWORD_ALGORITHM,
 ): Promise<boolean> {
   try {
     const salt = hexToBytes(saltHex);
-    const derivedKey = await derivePbkdf2Key(
-      password,
-      salt,
-      iterations,
-      algorithm,
-    );
+    const derivedKey = await derivePbkdf2Key(password, salt, iterations);
     const actualHashHex = bytesToHex(derivedKey);
     return timingSafeEqual(
       actualHashHex.toLowerCase(),
@@ -396,14 +376,13 @@ export function mapStoredUserRow<TMetadata = any>(
 
 /**
  * Fully local, zero-backend authentication engine for SQLite.
- * Manages users, PBKDF2-SHA512 crypto credentials, offline sessions, account lockout, and tokens.
+ * Manages PBKDF2-SHA256 credentials, offline sessions, account lockout, and tokens.
  */
 export class LocalAuthEngine {
   private usersTable: string;
   private tokensTable: string;
   private sqlUsersTable: string;
   private sqlTokensTable: string;
-  private algorithm: string;
   private iterations: number;
   private saltBytes: number;
   private maxFailedAttempts: number;
@@ -445,7 +424,6 @@ export class LocalAuthEngine {
     this.sqlUsersTable = escapeIdentifier(this.usersTable);
     this.sqlTokensTable = escapeIdentifier(this.tokensTable);
 
-    this.algorithm = resolvedOptions.algorithm || DEFAULT_PASSWORD_ALGORITHM;
     this.iterations = resolvedOptions.iterations || DEFAULT_PASSWORD_ITERATIONS;
     this.saltBytes = resolvedOptions.saltBytes || DEFAULT_SALT_BYTES;
     this.maxFailedAttempts =
@@ -692,7 +670,6 @@ export class LocalAuthEngine {
     const creds = await hashPassword(options.password, {
       saltBytes: this.saltBytes,
       iterations: this.iterations,
-      algorithm: this.algorithm,
     });
 
     const metadataStr = options.metadata
@@ -812,7 +789,6 @@ export class LocalAuthEngine {
       row.password_hash,
       row.salt,
       row.iterations,
-      row.algorithm,
     );
 
     if (!isValid) {
@@ -850,32 +826,6 @@ export class LocalAuthEngine {
       `UPDATE ${this.sqlUsersTable} SET failed_login_attempts = 0, locked_until = NULL, status = 'active', last_login_at = ?, updated_at = ? WHERE id = ?;`,
       [now, now, row.id],
     );
-
-    // Auto-upgrade legacy or slower hashes to modern PBKDF2-SHA256 standard
-    if (
-      row.algorithm !== this.algorithm ||
-      row.iterations !== this.iterations
-    ) {
-      try {
-        const upgraded = await hashPassword(password, {
-          saltBytes: this.saltBytes,
-          iterations: this.iterations,
-          algorithm: this.algorithm,
-        });
-        await this.db.execute(
-          `UPDATE ${this.sqlUsersTable} SET password_hash = ?, salt = ?, iterations = ?, algorithm = ? WHERE id = ?;`,
-          [
-            upgraded.hash,
-            upgraded.salt,
-            upgraded.iterations,
-            upgraded.algorithm,
-            row.id,
-          ],
-        );
-      } catch {
-        // Non-critical upgrade
-      }
-    }
 
     const user = mapStoredUserRow<TMetadata>({
       ...row,
@@ -1026,7 +976,6 @@ export class LocalAuthEngine {
       row.password_hash,
       row.salt,
       row.iterations,
-      row.algorithm,
     );
 
     if (!isOldValid) {
@@ -1038,7 +987,6 @@ export class LocalAuthEngine {
     const creds = await hashPassword(options.newPassword, {
       saltBytes: this.saltBytes,
       iterations: this.iterations,
-      algorithm: this.algorithm,
     });
 
     await this.db.execute(
@@ -1195,7 +1143,6 @@ export class LocalAuthEngine {
     const creds = await hashPassword(newPassword, {
       saltBytes: this.saltBytes,
       iterations: this.iterations,
-      algorithm: this.algorithm,
     });
 
     // Invalidate token

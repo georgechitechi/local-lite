@@ -55,21 +55,22 @@ export const googleDriveBackup = new GoogleDriveBackupClient({
 ```typescript
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
-import { OneDriveBackupClient, createOneDriveTokenStore } from 'local-lite/backups';
+import { OneDriveBackupClient } from 'local-lite/backups';
+import { MicrosoftAuthClient } from 'local-lite/auth';
 
-export const oneDriveBackup = new OneDriveBackupClient({
+const authClient = new MicrosoftAuthClient({
   clientId: process.env.EXPO_PUBLIC_AZURE_CLIENT_ID!,
   redirectUri: Linking.createURL('oauth'),
-  tokenStore: createOneDriveTokenStore(secureStorage),
   authorize: async ({ authorizationUrl, redirectUri }) => {
     const res = await WebBrowser.openAuthSessionAsync(authorizationUrl, redirectUri);
     if (res.type !== 'success' || !res.url) return null;
     const url = new URL(res.url);
-    return {
-      code: url.searchParams.get('code') ?? '',
-      state: url.searchParams.get('state') ?? '',
-    };
+    return { code: url.searchParams.get('code') ?? '', state: url.searchParams.get('state') ?? '' };
   },
+});
+
+export const oneDriveBackup = new OneDriveBackupClient({
+  authClient,
 });
 ```
 
@@ -179,7 +180,7 @@ export function CloudBackupScreen({ client }) {
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}>
             <View>
               <Text style={{ fontWeight: '600' }}>{item.name}</Text>
-              <Text style={{ color: '#666' }}>{new Date(item.createdAt).toLocaleString()}</Text>
+              <Text style={{ color: '#666' }}>{item.modifiedAt ? new Date(item.modifiedAt).toLocaleString() : 'Unknown date'}</Text>
             </View>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button title="Restore" onPress={() => restore(item.name)} disabled={isRestoring} />

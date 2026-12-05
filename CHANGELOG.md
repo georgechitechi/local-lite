@@ -17,6 +17,9 @@ All notable changes to `local-lite` are documented in this file.
   - `LocalFirstClient.getAllTableNames()` removed → use `client.getTables()`.
   - `CloudBackupClient.deleteBackup()` removed → use `client.delete()`.
   - `ExpoFileDriver.getUri()` removed → use `driver.resolveUri()`.
+  - `SupabaseAdapter` and `FirestoreAdapter` aliases removed; use `SupabaseRemoteAdapter` and `FirestoreRemoteAdapter`.
+  - `SupabaseAdapterOptions` and `FirestoreAdapterOptions` renamed to their canonical remote-adapter option types.
+  - Local authentication now supports PBKDF2-SHA256 only; PBKDF2-SHA512 and automatic legacy-hash migration were removed.
 - **Removed legacy adapter & server fallbacks:**
   - `ExpoSQLiteAdapter`: Requires modern Expo SQLite (`runAsync`, `withExclusiveTransactionAsync` / `withTransactionAsync`, `closeAsync`); dropped `closeSync` fallback.
   - `LibSQLAdapter`: Requires modern `client.transaction('write')`; dropped raw-SQL `BEGIN IMMEDIATE` fallback.

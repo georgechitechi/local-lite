@@ -397,7 +397,7 @@ export function BackupManager({ client }) {
       />
       {backups.map((b) => (
         <View key={b.id}>
-          <Text>{b.name} ({new Date(b.createdAt).toLocaleDateString()})</Text>
+          <Text>{b.name} ({b.modifiedAt ? new Date(b.modifiedAt).toLocaleDateString() : 'unknown date'})</Text>
           <Button title="Restore" onPress={() => restore(b.name)} />
           <Button title="Delete" onPress={() => delete(b.id)} />
         </View>
