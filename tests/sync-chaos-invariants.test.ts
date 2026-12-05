@@ -46,11 +46,12 @@ describe('P0 Sync Invariants: Deterministic Chaos, Fault Injection & Crash Recov
     const storage = new SQLiteServerSyncStorage(serverDb);
     const app = createServer(
       defineServerConfig({
+        config: {},
         endpoints: {
           '/sync': createSyncEndpoint({
             storage,
             allowUnauthenticated: true,
-            maxBatchSize: 50,
+            maxOperations: 50,
             maxPullLimit: 25,
           }),
         },
@@ -91,7 +92,7 @@ describe('P0 Sync Invariants: Deterministic Chaos, Fault Injection & Crash Recov
         autoSchema: true,
         autoStart: false,
         logger: false,
-        retry: { maxRetries: 1, baseDelayMs: 1, maxDelayMs: 5 },
+        retry: { maxRetries: 1, initialDelayMs: 1, maxDelayMs: 5 },
       });
       await client.initialize();
       return client;
@@ -210,6 +211,7 @@ describe('P0 Sync Invariants: Deterministic Chaos, Fault Injection & Crash Recov
           failedIds: [],
         }),
         fetchChanges: async (since) => ({ timestamp: since, changes: [] }),
+        subscribeToLiveChanges: () => () => {},
       },
       network: new DefaultNetworkStatusProvider(false),
       tables: ['docs'],
@@ -269,6 +271,7 @@ describe('P0 Sync Invariants: Deterministic Chaos, Fault Injection & Crash Recov
 
     const app = createServer(
       defineServerConfig({
+        config: {},
         endpoints: {
           '/sync': createSyncEndpoint({
             storage,
@@ -328,8 +331,10 @@ describe('P0 Sync Invariants: Deterministic Chaos, Fault Injection & Crash Recov
       expect(counts.pending + counts.processing + counts.failed).toBe(0);
 
       // Server must have exactly 1 record for inv-1 (idempotent replay)
-      const serverDeltas = await storage.pullChanges(0, 100);
-      const matching = serverDeltas.changes.filter((c) => c.rowId === 'inv-1');
+      const serverDeltas = await storage.getDeltas(['invoices'], 0, 100);
+      const matching = serverDeltas.changes.changes.filter(
+        (c) => c.rowId === 'inv-1',
+      );
       expect(matching).toHaveLength(1);
     } finally {
       await client.close().catch(() => {});

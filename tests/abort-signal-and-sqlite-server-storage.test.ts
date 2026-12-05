@@ -165,10 +165,13 @@ describe('AbortSignal Propagation & SQLiteServerSyncStorage', () => {
       expect(page1.changes.changes.map((c) => c.rowId)).toEqual(['t1', 't2']);
 
       // Re-instantiate storage on the same SQLite DB to verify persistence
+      // Note: stale LWW write for t1 re-emitted the winning t1 record at cursor 4 so stale clients heal on pull
       const storage2 = new SQLiteServerSyncStorage(db);
       const page2 = await storage2.getDeltas(['todos'], 2, 2);
       expect(page2.hasMore).toBe(false);
-      expect(page2.changes.changes.map((c) => c.rowId)).toEqual(['t3']);
+      expect(page2.changes.changes.map((c) => c.rowId)).toEqual(['t3', 't1']);
+      const healedT1 = page2.changes.changes.find((c) => c.rowId === 't1');
+      expect(healedT1?.payload?.title).toBe('First');
     });
 
     it('compacts older changelog entries cleanly', async () => {

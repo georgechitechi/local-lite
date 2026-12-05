@@ -407,6 +407,13 @@ describe('Gzip Compression, ConflictQueue, TabCoordinator & Slow-Query Telemetry
     expect(client.shapes.getShape('notes')?.maxRows).toBe(1);
     expect(client.shapes.getShape('notes')?.maxAgeMs).toBe(90 * 86_400_000);
 
+    // Redacted diagnostics snapshot exposes health without leaking payloads
+    const diag = await client.getDiagnostics();
+    expect(diag.tables).toEqual(['notes']);
+    expect(diag.pendingConflicts).toBe(1);
+    expect(diag.outbox.pending).toBeGreaterThanOrEqual(1);
+    expect(JSON.stringify(diag)).not.toContain('remote-v3');
+
     // Presence channel defaults peerId and auto-disposes on close()
     const channel = client.presence('doc:1');
     const disposeSpy = vi.spyOn(channel, 'dispose');

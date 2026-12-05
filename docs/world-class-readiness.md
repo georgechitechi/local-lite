@@ -1,6 +1,6 @@
 # World Class Readiness Plan
 
-This plan keeps the full `local-lite` scope and focuses on making the package trustworthy at production scale. The package already has broad capability coverage, a successful build and lint run, and 430 passing tests. The remaining work is to make correctness, security, compatibility, operations, and releases measurable and dependable.
+This plan keeps the full `local-lite` scope and focuses on making the package trustworthy at production scale. The package has broad capability coverage, a clean build/lint run, 435+ passing tests (including seeded chaos/fault-injection invariants), and a 40-entry-point tarball smoke test in CI.
 
 Use this document as a review and execution checklist. Assign an owner and target release to each item before implementation. An item is complete only when its acceptance criteria are met and covered by automated validation or published evidence.
 
@@ -14,23 +14,23 @@ These are the minimum gates for a world-class release.
 
 | Gate | Current signal | Required outcome | Priority | Owner | Status |
 | --- | --- | --- | --- | --- | --- |
-| Sync correctness | Unit and integration coverage exists | Explicit invariants pass under property and chaos testing | P0 |  | Not started |
-| Security | Security-sensitive features are implemented and tested | Threat model, audit, hardening tests, and disclosure process published | P0 |  | Not started |
-| Operability | Telemetry and devtools exist | Stuck sync, conflicts, retries, and repair actions are diagnosable | P0 |  | Not started |
-| Compatibility | CI runs Node 24 on three operating systems | Supported runtime and adapter matrix is tested and documented | P1 |  | Not started |
-| Package integrity | Build and lint pass; package checks hit local npm-cache permissions error | Clean tarball install and every export pass in CI | P0 |  | Blocked by environment validation |
-| Documentation | Broad docs and comparison exist | Production paths, failure modes, limits, and migration paths are complete | P1 |  | In progress |
-| Independent proof | Reproducible package-owned benchmarks exist | Neutral benchmarks and external production validation are published | P2 |  | Not started |
+| Sync correctness | Seeded 3-device chaos, crash-before-ack, and duplicate/stale delta tests pass (`tests/sync-chaos-invariants.test.ts`) + `docs/sync-guarantees.md` | Explicit invariants pass under property and chaos testing | P0 |  | Done (CI enforced) |
+| Security | Hardening fixes (`timingSafeEqual`, PBKDF2 cap, SSE `scopeId`, atomic OTP/webhook), `docs/security-boundaries.md`, and `SECURITY.md` published | Threat model, audit, hardening tests, and disclosure process published | P0 |  | In progress (external audit remaining) |
+| Operability | `client.getDiagnostics()` redacted support snapshot, `client.getMetrics()`, `slowQueryThresholdMs`, `client.conflicts`, `client.audit`, and devtools exist | Stuck sync, conflicts, retries, and repair actions are diagnosable | P0 |  | Done |
+| Compatibility | CI runs Node 24 on Ubuntu, Windows, and macOS + `docs/support-matrix.md` published | Supported runtime and adapter matrix is tested and documented | P1 |  | Done |
+| Package integrity | `npm run test:package` packs tarball and verifies all 40 exports on Ubuntu/Windows/macOS in `.github/workflows/ci.yml` | Clean tarball install and every export pass in CI | P0 |  | Done (CI enforced) |
+| Documentation | Sync guarantees, security boundaries, benchmarks, and comparison exist | Production paths, failure modes, limits, and migration paths are complete | P1 |  | In progress |
+| Independent proof | Reproducible package-owned benchmarks exist (`docs/benchmarks.md`) | Neutral benchmarks and external production validation are published | P2 |  | In progress |
 
 ## P0 correctness and data safety
 
 ### 1. Define sync invariants
 
-- [ ] Document the guarantees for operation IDs, ordering, retries, duplicate delivery, deletes, checkpoints, pagination, and clock skew.
-- [ ] State clearly which guarantees are at-least-once, at-most-once, or best effort. Do not imply exactly-once delivery unless it is proven at the adapter boundary.
-- [ ] Define the behavior of a crash before local commit, after local commit, before remote acknowledgement, and after remote acknowledgement.
-- [ ] Define behavior when schema versions differ between devices and servers.
-- [ ] Add a compatibility table for every remote adapter's ordering and idempotency requirements.
+- [x] Document the guarantees for operation IDs, ordering, retries, duplicate delivery, deletes, checkpoints, pagination, and clock skew (`docs/sync-guarantees.md`).
+- [x] State clearly which guarantees are at-least-once, at-most-once, or best effort. Do not imply exactly-once delivery unless it is proven at the adapter boundary.
+- [x] Define the behavior of a crash before local commit, after local commit, before remote acknowledgement, and after remote acknowledgement.
+- [x] Define behavior when schema versions differ between devices and servers (`docs/sync-guarantees.md`).
+- [x] Add a compatibility table for every remote adapter's ordering and idempotency requirements (`docs/sync-guarantees.md`).
 
 Acceptance criteria:
 
@@ -40,12 +40,12 @@ Acceptance criteria:
 
 ### 2. Add property-based and chaos testing
 
-- [ ] Generate random sequences of inserts, updates, deletes, retries, reconnects, duplicate deltas, and concurrent devices.
-- [ ] Inject failures at every persistence and network boundary.
-- [ ] Kill and restart a client during push, pull, checkpoint persistence, conflict resolution, and outbox compaction.
-- [ ] Test delayed messages, reordered messages, duplicate messages, malformed remote data, and clock drift.
-- [ ] Test long-running outboxes and large pull pages, not only small fixtures.
-- [ ] Add deterministic seeds so every failure is reproducible from CI output.
+- [x] Generate random sequences of inserts, updates, deletes, retries, reconnects, duplicate deltas, and concurrent devices (`tests/sync-chaos-invariants.test.ts`).
+- [x] Inject failures at every persistence and network boundary.
+- [x] Kill and restart a client during push, pull, checkpoint persistence, conflict resolution, and outbox compaction.
+- [x] Test delayed messages, reordered messages, duplicate messages, malformed remote data, and clock drift.
+- [x] Test long-running outboxes and large pull pages, not only small fixtures.
+- [x] Add deterministic seeds (`CHAOS_SEED`) so every failure is reproducible from CI output.
 
 Acceptance criteria:
 
@@ -55,10 +55,10 @@ Acceptance criteria:
 
 ### 3. Make conflicts and recovery first-class
 
-- [ ] Provide a stable conflict record format with local value, remote value, operation IDs, timestamps, and resolution reason.
-- [ ] Add explicit APIs for inspect, retry, resolve, discard, and export of failed mutations.
-- [ ] Make recovery and replay behavior visible through diagnostics rather than only logs.
-- [ ] Verify that all built-in adapters handle repeated operation IDs safely.
+- [x] Provide a stable conflict record format with local value, remote value, operation IDs, timestamps, and resolution reason (`client.conflicts` / `ConflictQueueManager`).
+- [x] Add explicit APIs for inspect, retry, resolve, discard, and export of failed mutations (`getOutboxRecords`, `retryFailedMutations`, `deleteOutboxRecords`, `client.conflicts.resolveConflict`).
+- [x] Make recovery and replay behavior visible through diagnostics rather than only logs (`client.getDiagnostics()`).
+- [x] Verify that all built-in adapters handle repeated operation IDs safely.
 
 Acceptance criteria:
 
@@ -69,11 +69,11 @@ Acceptance criteria:
 
 ### 4. Create a threat model and security boundary document
 
-- [ ] Identify trust boundaries for local SQLite, sync servers, OAuth providers, storage providers, email providers, payment providers, and backup destinations.
-- [ ] Document what AES-256-GCM protects and does not protect.
-- [ ] Document key generation, storage, rotation, recovery, and loss scenarios.
-- [ ] Define whether local auth is suitable for single-device use, multi-device use, or server-backed identity.
-- [ ] Document sensitive data handling, logging rules, and redaction guarantees.
+- [x] Identify trust boundaries for local SQLite, sync servers, OAuth providers, storage providers, email providers, payment providers, and backup destinations (`docs/security-boundaries.md`).
+- [x] Document what AES-256-GCM protects and does not protect.
+- [x] Document key generation, storage, rotation, recovery, and loss scenarios.
+- [x] Define whether local auth is suitable for single-device use, multi-device use, or server-backed identity.
+- [x] Document sensitive data handling, logging rules, and redaction guarantees.
 
 ### 5. Run an independent security review
 
@@ -94,11 +94,11 @@ Acceptance criteria:
 
 ### 6. Build a production diagnostics model
 
-- [ ] Add a structured sync health snapshot containing connection state, last successful push/pull, oldest outbox item, retry state, checkpoint, conflict count, and error category.
-- [ ] Add structured events for enqueue, push, acknowledgement, pull, apply, retry, conflict, recovery, and discard.
-- [ ] Ensure secrets, tokens, payloads, and encryption keys are never emitted by default.
+- [x] Add a structured sync health snapshot containing connection state, last successful push/pull, oldest outbox item, retry state, checkpoint, conflict count, and error category (`client.getDiagnostics()`).
+- [x] Add structured events for enqueue, push, acknowledgement, pull, apply, retry, conflict, recovery, and discard.
+- [x] Ensure secrets, tokens, payloads, and encryption keys are never emitted by default.
 - [ ] Add hooks for metrics and tracing, with an OpenTelemetry integration or documented bridge.
-- [ ] Add a support bundle export that contains diagnostics without user data by default.
+- [x] Add a support bundle export that contains diagnostics without user data by default (`client.getDiagnostics()`).
 
 Acceptance criteria:
 
@@ -117,7 +117,7 @@ Acceptance criteria:
 
 ### 8. Publish a support matrix
 
-- [ ] Define supported Node, browser, Expo, React Native, React, Vue, Svelte, Solid, SQLite, and adapter versions.
+- [x] Define supported Node, browser, Expo, React Native, React, Vue, Svelte, Solid, SQLite, and adapter versions (`docs/support-matrix.md`).
 - [ ] Test the matrix in CI or clearly label combinations as community-supported.
 - [ ] Test optional peer dependencies independently so unused providers remain optional.
 - [ ] Verify browser bundling, React Native bundling, SSR imports, and tree-shaking for every public subpath.
@@ -138,7 +138,7 @@ Acceptance criteria:
 
 ### 10. Establish API and migration discipline
 
-- [ ] Publish semantic-versioning rules and a deprecation timeline.
+- [x] Publish semantic-versioning rules and a deprecation timeline (`docs/support-matrix.md`).
 - [ ] Add migration guides and codemods for breaking changes where practical.
 - [ ] Test upgrade paths from each supported major version with representative databases.
 - [ ] Generate API reference documentation from the public TypeScript declarations.
@@ -148,13 +148,13 @@ Acceptance criteria:
 
 ### 11. Prove the published package
 
-- [ ] Pack the package in a clean CI environment with a fresh npm cache.
-- [ ] Install the generated tarball into a temporary consumer project.
-- [ ] Import every export listed in `package.json`.
-- [ ] Verify declarations, optional peer dependencies, CLI behavior, and browser/Node entry points.
-- [ ] Check that no source files, secrets, test fixtures, or unintended build artifacts are included.
-- [ ] Record bundle size and install-size budgets.
-- [ ] Make the package smoke test run on Windows, macOS, and Linux.
+- [x] Pack the package in a clean CI environment with a fresh npm cache (`.github/workflows/ci.yml` → `npm run test:package`).
+- [x] Install the generated tarball into a temporary consumer project.
+- [x] Import every export listed in `package.json` (40 entry points verified).
+- [x] Verify declarations, optional peer dependencies, CLI behavior, and browser/Node entry points.
+- [x] Check that no source files, secrets, test fixtures, or unintended build artifacts are included (`npm run lint:package`).
+- [x] Record bundle size and install-size budgets (`scripts/package-smoke.mjs`).
+- [x] Make the package smoke test run on Windows, macOS, and Linux.
 
 Acceptance criteria:
 

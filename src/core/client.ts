@@ -104,6 +104,23 @@ export interface SlowQueryEvent {
   timestamp: number;
 }
 
+export interface ClientDiagnosticsSnapshot {
+  generatedAt: string;
+  isSyncLeader: boolean;
+  multiTabEnabled: boolean;
+  tables: string[];
+  checkpoint: number;
+  outbox: {
+    pending: number;
+    processing: number;
+    failed: number;
+    total: number;
+    oldestPendingAgeMs: number | null;
+  };
+  pendingConflicts: number;
+  metrics: SyncMetrics;
+}
+
 export type MultiTabConfig = Omit<TabCoordinatorOptions, 'tables'>;
 
 export type ManualConflictResolverConfig =
@@ -2171,6 +2188,51 @@ export class LocalFirstClient {
    */
   async getMetrics(): Promise<SyncMetrics> {
     return await this.syncWorker.getMetrics();
+  }
+
+  /**
+   * Returns a single, redacted support-bundle snapshot for diagnosing stuck sync,
+   * outbox backlog, conflicts, and checkpoints without exposing row payloads or secrets.
+   */
+  async getDiagnostics(): Promise<ClientDiagnosticsSnapshot> {
+    const now = Date.now();
+    const [metrics, counts, checkpoint, pendingConflicts, oldestRows] =
+      await Promise.all([
+        this.getMetrics(),
+        OutboxStore.getCounts(this.db),
+        MetaStore.getLastSyncedAt(this.db).catch(() => 0),
+        this.conflicts.getPendingCount().catch(() => 0),
+        this.db
+          .execute(
+            `SELECT MIN(timestamp) AS oldest FROM sync_outbox WHERE status IN ('PENDING', 'FAILED', 'PROCESSING')`,
+          )
+          .catch(() => []),
+      ]);
+
+    const rawOldest = oldestRows?.[0]?.oldest;
+    const oldestTs =
+      rawOldest !== null && rawOldest !== undefined ? Number(rawOldest) : NaN;
+    const oldestPendingAgeMs =
+      Number.isFinite(oldestTs) && oldestTs > 0
+        ? Math.max(0, now - oldestTs)
+        : null;
+
+    return {
+      generatedAt: new Date(now).toISOString(),
+      isSyncLeader: this.isSyncLeader,
+      multiTabEnabled: this.tabCoordinator !== null,
+      tables: [...this.tables],
+      checkpoint,
+      outbox: {
+        pending: counts.pending,
+        processing: counts.processing,
+        failed: counts.failed,
+        total: counts.total,
+        oldestPendingAgeMs,
+      },
+      pendingConflicts,
+      metrics,
+    };
   }
 
   /**

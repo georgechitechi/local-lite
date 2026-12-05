@@ -35,6 +35,21 @@ try {
     run(process.execPath, [npmCli, 'pack', '--json', '--pack-destination', temporaryRoot], projectRoot)
   );
   const packed = Array.isArray(packResult) ? packResult[0] : Object.values(packResult)[0];
+  const MAX_TARBALL_BYTES = 1_000_000; // 1 MB gzipped budget
+  const MAX_UNPACKED_BYTES = 5_000_000; // 5 MB unpacked budget
+  if (typeof packed.size === 'number' && packed.size > MAX_TARBALL_BYTES) {
+    throw new Error(
+      `Package tarball size (${packed.size} bytes) exceeded budget (${MAX_TARBALL_BYTES} bytes).`
+    );
+  }
+  if (
+    typeof packed.unpackedSize === 'number' &&
+    packed.unpackedSize > MAX_UNPACKED_BYTES
+  ) {
+    throw new Error(
+      `Package unpacked size (${packed.unpackedSize} bytes) exceeded budget (${MAX_UNPACKED_BYTES} bytes).`
+    );
+  }
   const tarballPath = path.join(temporaryRoot, packed.filename);
   const consumerRoot = path.join(temporaryRoot, 'consumer');
   await mkdir(consumerRoot);

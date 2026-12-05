@@ -88,8 +88,16 @@ export class MemoryServerSyncStorage implements ServerSyncStorage {
       const existing = tableMap.get(String(op.rowId));
 
       const opTime = op.timestamp ?? serverTime;
-      // Last-Write-Wins: if existing record is newer than the operation, skip overwriting
+      // Last-Write-Wins: if existing record is newer than the operation, keep existing
+      // and re-emit it in the changelog with a fresh cursor so stale/losing clients heal on pull.
       if (existing && existing.timestamp > opTime) {
+        this.monotonicCursor += 1;
+        const healed: ServerSyncRecord = {
+          ...existing,
+          cursor: this.monotonicCursor,
+        };
+        tableMap.set(healed.rowId, healed);
+        this.changeLog.push(healed);
         successfulIds.push(op.id);
         continue;
       }
@@ -302,13 +310,36 @@ export class SQLiteServerSyncStorage implements ServerSyncStorage {
         const rowId = String(op.rowId);
 
         const existingRows = await tx.execute(
-          `SELECT payload, timestamp FROM _sync_server_records WHERE table_name = ? AND row_id = ? LIMIT 1`,
+          `SELECT payload, timestamp, operation FROM _sync_server_records WHERE table_name = ? AND row_id = ? LIMIT 1`,
           [op.tableName, rowId],
         );
         const existing = existingRows?.[0];
         const opTime = op.timestamp ?? serverTime;
 
         if (existing && Number(existing.timestamp) > opTime) {
+          // Re-emit winning server record into changelog with a fresh cursor so losing/stale clients heal on pull
+          const healInsert = await tx.execute(
+            `INSERT INTO _sync_server_changelog (table_name, row_id, payload, timestamp, operation) VALUES (?, ?, ?, ?, ?)`,
+            [
+              op.tableName,
+              rowId,
+              existing.payload,
+              Number(existing.timestamp),
+              existing.operation,
+            ],
+          );
+          let healCursor = Number(healInsert?.[0]?.lastInsertRowid ?? 0);
+          if (!healCursor) {
+            const maxRows = await tx.execute(
+              `SELECT MAX(cursor) AS cursor FROM _sync_server_changelog`,
+            );
+            healCursor = Number(maxRows?.[0]?.cursor ?? 0);
+          }
+          await tx.execute(
+            `UPDATE _sync_server_records SET cursor = ? WHERE table_name = ? AND row_id = ?`,
+            [healCursor, op.tableName, rowId],
+          );
+          latestCursor = Math.max(latestCursor, healCursor);
           successfulIds.push(op.id);
           continue;
         }
