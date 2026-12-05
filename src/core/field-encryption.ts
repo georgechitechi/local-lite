@@ -1,33 +1,14 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { utf8ToBytes } from '@noble/hashes/utils.js';
-import { requireSecureRandomBytes } from '../utils/crypto.js';
+import {
+  base64Decode as fromBase64,
+  base64Encode as toBase64,
+  requireSecureRandomBytes,
+} from '../utils/crypto.js';
 import type { LocalDBAdapter } from '../adapters/local/index.js';
 
 const ENC_PREFIX = 'enc:v1:';
 const IV_LENGTH = 12;
-
-function toBase64(bytes: Uint8Array): string {
-  if (typeof Buffer !== 'undefined') {
-    return Buffer.from(bytes).toString('base64');
-  }
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) {
-    bin += String.fromCharCode(bytes[i]);
-  }
-  return btoa(bin);
-}
-
-function fromBase64(b64: string): Uint8Array {
-  if (typeof Buffer !== 'undefined') {
-    return new Uint8Array(Buffer.from(b64, 'base64'));
-  }
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) {
-    out[i] = bin.charCodeAt(i);
-  }
-  return out;
-}
 
 export interface FieldEncryptorOptions {
   /** Secret key or passphrase (hashed to 256-bit AES key if not a 32-byte Uint8Array). */

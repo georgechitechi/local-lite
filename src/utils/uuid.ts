@@ -46,8 +46,6 @@ export function generateUUID(): string {
   return hex;
 }
 
-export const uuidv4 = generateUUID;
-
 function parseUuidBytes(uuid: string): Uint8Array {
   const hex = uuid.replace(/-/g, '');
   if (!/^[0-9a-fA-F]{32}$/.test(hex)) {

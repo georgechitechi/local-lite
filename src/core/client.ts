@@ -2391,12 +2391,6 @@ export class LocalFirstClient {
   async getTables(
     options: { includeInternal?: boolean } = {},
   ): Promise<string[]> {
-    return this.getAllTableNames(options);
-  }
-
-  async getAllTableNames(
-    options: { includeInternal?: boolean } = {},
-  ): Promise<string[]> {
     const includeInternal = options.includeInternal ?? false;
     const list = new Set(this.tables);
     if (includeInternal) {
@@ -2409,10 +2403,8 @@ export class LocalFirstClient {
       );
       if (Array.isArray(rows)) {
         for (const r of rows) {
-          if (r.name) {
-            if (includeInternal || !isInternalTable(r.name)) {
-              list.add(r.name);
-            }
+          if (r.name && (includeInternal || !isInternalTable(r.name))) {
+            list.add(r.name);
           }
         }
       }
@@ -2442,7 +2434,7 @@ export class LocalFirstClient {
       return new Uint8Array((this.db as any).export());
     }
 
-    const tables = await this.getAllTableNames();
+    const tables = await this.getTables();
     const snapshot: Record<string, any[]> = {};
     for (const table of tables) {
       const safeTable = escapeIdentifier(table);

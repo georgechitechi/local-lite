@@ -1,5 +1,9 @@
 import { FileDriver } from './types.js';
 import { safeDynamicImport, safeDynamicRequire } from '../utils/dynamic.js';
+import {
+  base64Decode as base64ToBytes,
+  base64Encode as bytesToBase64,
+} from '../utils/crypto.js';
 
 const EXPO_FILE_SYSTEM_PKG = ['expo', 'file', 'system'].join('-');
 
@@ -36,38 +40,7 @@ export interface ExpoFileDriverOptions {
   useCache?: boolean;
 }
 
-/**
- * Universal binary <-> base64 utilities compatible with Node, Browser, and React Native (Hermes).
- */
-export function bytesToBase64(bytes: Uint8Array): string {
-  if (typeof Buffer !== 'undefined') {
-    return Buffer.from(
-      bytes.buffer,
-      bytes.byteOffset,
-      bytes.byteLength,
-    ).toString('base64');
-  }
-  const CHUNK_SIZE = 0x8000;
-  const chunks: string[] = [];
-  for (let i = 0; i < bytes.byteLength; i += CHUNK_SIZE) {
-    const slice = bytes.subarray(i, Math.min(i + CHUNK_SIZE, bytes.byteLength));
-    chunks.push(String.fromCharCode.apply(null, slice as unknown as number[]));
-  }
-  return btoa(chunks.join(''));
-}
-
-export function base64ToBytes(base64: string): Uint8Array {
-  if (typeof Buffer !== 'undefined') {
-    const buf = Buffer.from(base64, 'base64');
-    return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
-  }
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
+export { bytesToBase64, base64ToBytes };
 
 /**
  * FileDriver implementation for Expo / React Native environments.
@@ -218,10 +191,6 @@ export class ExpoFileDriver implements FileDriver {
   async resolveUri(key: string): Promise<string> {
     const file = await this.resolveFile(key);
     return file.uri;
-  }
-
-  async getUri(key: string): Promise<string> {
-    return this.resolveUri(key);
   }
 
   async write(key: string, data: Uint8Array): Promise<string> {

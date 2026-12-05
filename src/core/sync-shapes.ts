@@ -51,11 +51,9 @@ export interface SyncShape {
   table: string;
   /** Optional predicate filter (uses the same WhereFilter syntax as findMany). */
   where?: WhereFilter;
-  /** Optional human-readable rolling time window (e.g. `'90d'`, `'12h'`, `'2w'`, `'1y'`, or ms). */
+  /** Optional rolling time window (e.g. `'90d'`, `'12h'`, `'2w'`, `'1y'`, or milliseconds). */
   maxAge?: number | DurationString;
-  /** Optional rolling time window in ms (alias for `maxAge`). */
-  maxAgeMs?: number;
-  /** Timestamp column checked by `maxAge`/`maxAgeMs` and `maxRows` ordering. Default: `'updated_at'`. */
+  /** Timestamp column checked by `maxAge` and `maxRows` ordering. Default: `'updated_at'`. */
   timestampColumn?: string;
   /** Optional cap on local rows retained for this table (keeps newest by `timestampColumn`). */
   maxRows?: number;
@@ -85,7 +83,7 @@ export function matchesSyncShape(
   if (!row || typeof row !== 'object') return false;
 
   const maxAgeMs =
-    shape.maxAge !== undefined ? parseDurationMs(shape.maxAge) : shape.maxAgeMs;
+    shape.maxAge !== undefined ? parseDurationMs(shape.maxAge) : undefined;
 
   if (maxAgeMs !== undefined && maxAgeMs >= 0) {
     const tsCol = shape.timestampColumn ?? 'updated_at';
@@ -125,11 +123,12 @@ export class SyncShapeManager {
     if (!shape.table || !shape.table.trim()) {
       throw new TypeError('SyncShape.table must be a non-empty string.');
     }
-    const maxAgeMs =
-      shape.maxAge !== undefined
-        ? parseDurationMs(shape.maxAge)
-        : shape.maxAgeMs;
-    this.shapes.set(shape.table, { ...shape, maxAgeMs });
+    const normalizedMaxAge =
+      shape.maxAge !== undefined ? parseDurationMs(shape.maxAge) : undefined;
+    this.shapes.set(shape.table, {
+      ...shape,
+      ...(normalizedMaxAge !== undefined ? { maxAge: normalizedMaxAge } : {}),
+    });
   }
 
   removeShape(table: string): void {
@@ -211,9 +210,7 @@ export class SyncShapeManager {
     const safePk = escapeIdentifier(pk);
     const safeTs = escapeIdentifier(tsCol);
     const maxAgeMs =
-      shape.maxAge !== undefined
-        ? parseDurationMs(shape.maxAge)
-        : shape.maxAgeMs;
+      shape.maxAge !== undefined ? parseDurationMs(shape.maxAge) : undefined;
 
     const evictIds = new Set<string>();
 

@@ -1,4 +1,5 @@
 import { LocalDBAdapter, LocalTransaction } from './index.js';
+import { AsyncWriteQueue } from './queue.js';
 
 export interface SqliteWasmExecOptions {
   sql: string;
@@ -20,16 +21,15 @@ export interface SqliteWasmDatabase {
 export class SqliteWasmAdapter implements LocalDBAdapter {
   readonly supportsSqlPushdown = true;
   private db: SqliteWasmDatabase;
-  private txQueue: Promise<void> = Promise.resolve();
+  private txQueue = new AsyncWriteQueue();
 
   constructor(db: SqliteWasmDatabase) {
     this.db = db;
   }
 
   async execute(query: string, params: any[] = []): Promise<any[]> {
-    const trimmed = query.trim();
     const rows = this.db.exec({
-      sql: trimmed,
+      sql: query.trim(),
       bind: params.length > 0 ? params : undefined,
       rowMode: 'object',
       returnValue: 'resultRows',
@@ -40,31 +40,24 @@ export class SqliteWasmAdapter implements LocalDBAdapter {
   async transaction<T>(
     action: (tx: LocalTransaction) => Promise<T>,
   ): Promise<T> {
-    let release!: () => void;
-    const prev = this.txQueue;
-    this.txQueue = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await prev;
-
-    const tx: LocalTransaction = {
-      execute: (query: string, params: any[] = []) =>
-        this.execute(query, params),
-    };
-
-    try {
+    return this.txQueue.enqueue(async () => {
+      const tx: LocalTransaction = {
+        execute: (query, params = []) => this.execute(query, params),
+      };
       await this.execute('BEGIN IMMEDIATE');
-      const result = await action(tx);
-      await this.execute('COMMIT');
-      return result;
-    } catch (err) {
       try {
-        await this.execute('ROLLBACK');
-      } catch {}
-      throw err;
-    } finally {
-      release();
-    }
+        const result = await action(tx);
+        await this.execute('COMMIT');
+        return result;
+      } catch (err) {
+        try {
+          await this.execute('ROLLBACK');
+        } catch {
+          // ignore rollback error
+        }
+        throw err;
+      }
+    });
   }
 
   close(): void {

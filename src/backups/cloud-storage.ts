@@ -342,10 +342,6 @@ export abstract class BaseCloudBackupClient implements CloudBackupClient {
     return this.storage.delete(fileIdOrName);
   }
 
-  deleteBackup(fileIdOrName: string): Promise<void> {
-    return this.delete(fileIdOrName);
-  }
-
   list(): Promise<CloudBackupFile[]> {
     return this.storage.list();
   }

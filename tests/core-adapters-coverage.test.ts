@@ -166,7 +166,7 @@ describe('Core utilities, drivers, network & adapter resolution', () => {
     const op = new OpSQLiteAdapter({
       executeAsync: async (sql: string) => {
         opExecuted.push(sql);
-        return { rows: { _array: [{ id: '2' }] } };
+        return { rows: [{ id: '2' }] };
       },
       transactionAsync: async (
         fn: (tx: { executeAsync: (s: string) => Promise<unknown> }) => Promise<void>,

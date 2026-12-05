@@ -2,6 +2,28 @@
 
 All notable changes to `local-lite` are documented in this file.
 
+## [4.0.0] - 2026-12-05
+
+### Breaking Changes (Clean v4.0 Revamp — Zero Legacy Aliases or Compat Shims)
+- **Removed duplicate API aliases:**
+  - `SyncShape.maxAgeMs` removed → use `maxAge` (accepts human-readable `'90d'`/`'12h'`/`'2w'`/`'1y'` or ms numbers).
+  - `uuidv4` alias removed from `local-lite/uuid` → use `generateUUID` (and `uuidv5`).
+  - `LocalFirstClient.getAllTableNames()` removed → use `client.getTables()`.
+  - `CloudBackupClient.deleteBackup()` removed → use `client.delete()`.
+  - `ExpoFileDriver.getUri()` removed → use `driver.resolveUri()`.
+- **Removed legacy adapter & server fallbacks:**
+  - `ExpoSQLiteAdapter`: Requires modern Expo SQLite (`runAsync`, `withExclusiveTransactionAsync` / `withTransactionAsync`, `closeAsync`); dropped `closeSync` fallback.
+  - `LibSQLAdapter`: Requires modern `client.transaction('write')`; dropped raw-SQL `BEGIN IMMEDIATE` fallback.
+  - `OpSQLiteAdapter`: Targets modern `@op-engineering/op-sqlite` (`rows: any[]` + `executeAsync`); dropped legacy WebSQL `rows._array` / `rows.item(i)` shims.
+  - `createStorageEndpoint()`: Removed legacy `allowUntrackedFiles` option; metadata records are always required.
+  - `EventEmitter.enableCrossTab()` removed → use built-in `multiTab` on `LocalFirstClient`.
+  - `createSyncEventsHandler()` requires `?scopeId=` by default (pass `allowGlobalStream: true` to opt in).
+
+### Internal Architecture Cleanups
+- Extracted shared `AsyncWriteQueue` (`src/adapters/local/queue.ts`) used across `ExpoSQLiteAdapter`, `SyncSQLiteAdapterBase` (`NodeSQLiteAdapter` + `BetterSQLite3Adapter`), `OpSQLiteAdapter`, and `SqliteWasmAdapter`.
+- Added universal pure-`Uint8Array` `base64Encode` / `base64Decode` in `src/utils/crypto.ts`, eliminating duplicated `Buffer`/`btoa`/`atob` shims across `field-encryption.ts`, `storage/expo.ts`, and `auth/apple.ts`.
+- Fixed `useSyncStatus()` stale `pendingRecords` in `src/react/status.ts` (clears immediately when `pendingCount === 0` and refreshes on `sync_outbox` / `sync:push`).
+
 ## [3.4.0] - 2026-12-05
 
 ### Added

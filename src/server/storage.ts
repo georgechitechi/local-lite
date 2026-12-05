@@ -55,8 +55,6 @@ export interface StorageEndpointOptions {
   authorizeBucketManagement?: (
     auth: StorageAuthContext,
   ) => boolean | Promise<boolean>;
-  /** Serve/delete files without metadata for legacy deployments. Default: false. */
-  allowUntrackedFiles?: boolean;
 }
 
 const DEFAULT_MIME_TO_EXT: Record<string, string> = {
@@ -169,7 +167,6 @@ export function createStorageEndpoint(
   const maxUploadBytes = options.maxUploadBytes ?? 10 * 1024 * 1024;
   const allowedMimeToExt = options.allowedMimeToExt ?? DEFAULT_MIME_TO_EXT;
   const allowedExts = new Set(Object.values(allowedMimeToExt));
-  const allowUntrackedFiles = options.allowUntrackedFiles ?? false;
 
   async function canManageBuckets(auth: StorageAuthContext): Promise<boolean> {
     return options.authorizeBucketManagement
@@ -510,30 +507,24 @@ export function createStorageEndpoint(
         ) {
           return jsonErr('Forbidden', 403);
         }
-        if (!file && !allowUntrackedFiles) return jsonErr('Not Found', 404);
-        const disk = file
-          ? resolveDiskPath(file.bucket, file.storageKey)
-          : safeExistingPath(uploadDir, relKey);
+        if (!file) return jsonErr('Not Found', 404);
+        const disk = resolveDiskPath(file.bucket, file.storageKey);
         if (disk && fs.existsSync(disk)) fs.unlinkSync(disk);
-        await options.metadata.deleteFile(file?.storageKey || relKey);
+        await options.metadata.deleteFile(file.storageKey);
         return Response.json(
-          { deleted: true, key: file?.storageKey || relKey },
+          { deleted: true, key: file.storageKey },
           { headers: JSON_HEADERS },
         );
       }
 
       if (method === 'GET' || method === 'HEAD') {
         const file = await findFile(relKey);
-        if (!file && !allowUntrackedFiles) return jsonErr('Not Found', 404);
-        const bucketRec = file
-          ? await options.metadata.getBucket(file.bucket)
-          : null;
+        if (!file) return jsonErr('Not Found', 404);
+        const bucketRec = await options.metadata.getBucket(file.bucket);
         const isPrivate =
-          bucketRec?.visibility === 'private' || file?.bucket === 'private';
+          bucketRec?.visibility === 'private' || file.bucket === 'private';
 
-        const resolved = file
-          ? resolveDiskPath(file.bucket, file.storageKey)
-          : safeExistingPath(uploadDir, relKey);
+        const resolved = resolveDiskPath(file.bucket, file.storageKey);
         if (!resolved || !fs.existsSync(resolved)) {
           return jsonErr('Not Found', 404);
         }

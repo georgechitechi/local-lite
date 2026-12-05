@@ -26,7 +26,7 @@ export interface CloudBackupClient extends BackupStorage {
   disconnect(): Promise<void>;
   isConnected(): Promise<boolean>;
   list(): Promise<CloudBackupFile[]>;
-  deleteBackup?(fileIdOrName: string): Promise<void>;
+  delete(fileIdOrName: string): Promise<void>;
   onStatusChange?(listener: (connected: boolean) => void): () => void;
   backup?(
     database: ResolvableBackupDatabase,

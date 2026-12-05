@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generateUUID, uuidv4 } from '../src/utils/uuid.js';
+import { generateUUID, uuidv5 } from '../src/utils/uuid.js';
 
 describe('UUID Utilities (RFC4122 v4)', () => {
   const UUID_V4_REGEX =
@@ -10,9 +10,14 @@ describe('UUID Utilities (RFC4122 v4)', () => {
     expect(id).toMatch(UUID_V4_REGEX);
   });
 
-  it('provides uuidv4 alias identical to generateUUID', () => {
-    const id = uuidv4();
-    expect(id).toMatch(UUID_V4_REGEX);
+  it('generates deterministic RFC4122 v5 UUID strings', () => {
+    const ns = '6ba7b810-9dad-11d1-80b4-00c04fd430c8';
+    const a = uuidv5('local-lite.dev', ns);
+    const b = uuidv5('local-lite.dev', ns);
+    expect(a).toBe(b);
+    expect(a).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+    );
   });
 
   it('generates unique identifiers across 1,000 iterations without collisions', () => {

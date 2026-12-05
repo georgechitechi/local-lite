@@ -1,23 +1,26 @@
 import { LocalDBAdapter, LocalTransaction } from './index.js';
+import { AsyncWriteQueue } from './queue.js';
 import { isReadQuery } from '../../utils/sql.js';
 
 export interface ExpoDatabase {
   getAllAsync(query: string, params: any[]): Promise<any[]>;
-  runAsync?(query: string, params: any[]): Promise<any>;
+  runAsync(query: string, params: any[]): Promise<any>;
   execAsync?(query: string): Promise<void>;
   withTransactionAsync(action: () => Promise<void>): Promise<void>;
   withExclusiveTransactionAsync?(
     action: (tx: ExpoDatabase) => Promise<void>,
   ): Promise<void>;
   closeAsync?(): Promise<void>;
-  closeSync?(): void;
 }
 
+/**
+ * Adapter for modern Expo SQLite (SDK 54+).
+ * Reads bypass the write queue; writes and transactions serialize via AsyncWriteQueue.
+ */
 export class ExpoSQLiteAdapter implements LocalDBAdapter {
   readonly supportsSqlPushdown = true;
   private db: ExpoDatabase;
-  private writeQueue: Promise<any> = Promise.resolve();
-  private pendingWrites = 0;
+  private writeQueue = new AsyncWriteQueue();
 
   constructor(expoDbInstance: any) {
     this.db = expoDbInstance as ExpoDatabase;
@@ -28,50 +31,22 @@ export class ExpoSQLiteAdapter implements LocalDBAdapter {
     trimmed: string,
     params: any[],
   ): Promise<any[]> {
-    // Parameterless DDL statements bypass statement preparation
-    if (
-      (!params || params.length === 0) &&
-      typeof target.execAsync === 'function'
-    ) {
+    if (params.length === 0 && typeof target.execAsync === 'function') {
       await target.execAsync(trimmed);
       return [];
     }
-
-    // Expo SQLite (SDK 54+): runAsync is required for parameterized writes
-    if (typeof target.runAsync === 'function') {
-      const res = await target.runAsync(trimmed, params);
-      return [res];
-    }
-
-    throw new Error(
-      'ExpoSQLiteAdapter requires Expo SQLite SDK 54+ with runAsync() support.',
-    );
-  }
-
-  private enqueueWrite<T>(fn: () => Promise<T>): Promise<T> {
-    const run = async (): Promise<T> => {
-      try {
-        return await fn();
-      } finally {
-        this.pendingWrites -= 1;
-      }
-    };
-    const wasIdle = this.pendingWrites === 0;
-    this.pendingWrites += 1;
-    const next = wasIdle ? run() : this.writeQueue.then(run, run);
-    this.writeQueue = next.catch(() => {});
-    return next;
+    const res = await target.runAsync(trimmed, params);
+    return [res];
   }
 
   async execute(query: string, params: any[] = []): Promise<any[]> {
     const trimmed = query.trim();
-
-    // Fast-path: reads (SELECT, PRAGMA, WITH ... SELECT) bypass the write queue
     if (isReadQuery(trimmed)) {
       return this.db.getAllAsync(trimmed, params);
     }
-
-    return this.enqueueWrite(() => this.runWrite(this.db, trimmed, params));
+    return this.writeQueue.enqueue(() =>
+      this.runWrite(this.db, trimmed, params),
+    );
   }
 
   async transaction<T>(
@@ -80,15 +55,13 @@ export class ExpoSQLiteAdapter implements LocalDBAdapter {
     const makeTxWrapper = (target: ExpoDatabase): LocalTransaction => ({
       execute: async (q, p = []) => {
         const trimmed = q.trim();
-        if (isReadQuery(trimmed)) {
-          return target.getAllAsync(trimmed, p);
-        }
-        return this.runWrite(target, trimmed, p);
+        return isReadQuery(trimmed)
+          ? target.getAllAsync(trimmed, p)
+          : this.runWrite(target, trimmed, p);
       },
     });
 
-    // Serialize transactions to prevent SQLite concurrency crashes
-    return this.enqueueWrite(async () => {
+    return this.writeQueue.enqueue(async () => {
       let result!: T;
       if (typeof this.db.withExclusiveTransactionAsync === 'function') {
         await this.db.withExclusiveTransactionAsync(async (tx) => {
@@ -103,15 +76,8 @@ export class ExpoSQLiteAdapter implements LocalDBAdapter {
     });
   }
 
-  /**
-   * Waits for pending writes/transactions to finish and closes the underlying SQLite connection.
-   */
   async close(): Promise<void> {
-    await this.writeQueue;
-    if (typeof this.db.closeAsync === 'function') {
-      await this.db.closeAsync();
-    } else if (typeof this.db.closeSync === 'function') {
-      this.db.closeSync();
-    }
+    await this.writeQueue.drain();
+    await this.db.closeAsync?.();
   }
 }

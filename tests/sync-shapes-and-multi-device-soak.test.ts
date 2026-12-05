@@ -46,7 +46,7 @@ describe('SyncShapeManager & real on-disk multi-device soak test', () => {
       {
         table: 'orders',
         where: { status: { $ne: 'archived' } },
-        maxAgeMs: 30 * 86_400_000,
+        maxAge: '30d',
         maxRows: 3,
         timestampColumn: 'updated_at',
       },

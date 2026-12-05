@@ -1,6 +1,6 @@
 # Breaking Changes and AI Code-Review Guide
 
-This guide records breaking and behavioral changes introduced in `local-lite` (`3.4.0`, `3.3.0`, `3.2.0`, `3.1.0`, `3.0.0`, and `2.0.0`) and gives
+This guide records breaking and behavioral changes introduced in `local-lite` (`4.0.0`, `3.4.0`, `3.3.0`, `3.2.0`, `3.1.0`, `3.0.0`, and `2.0.0`) and gives
 an actionable checklist for reviewing an application or repository update.
 Use it when upgrading to this version or when asking an AI assistant to check
 whether dependent code needs changes.
@@ -21,6 +21,21 @@ This guide ships with the package at
 `node_modules/local-lite/skills/local-lite-upgrade/SKILL.md` (setup and custom
 adapter skills live beside it); copy the folders
 into `.github/skills/` (Copilot) or `.claude/skills/` (Claude Code).
+
+## Changes in 4.0.0
+
+### 1. Removed duplicate API aliases
+- `SyncShape.maxAgeMs` → use `maxAge` (accepts `'90d'`/`'12h'`/`'2w'`/`'1y'` or ms).
+- `uuidv4` (`local-lite/uuid`) → use `generateUUID` (or `uuidv5`).
+- `client.getAllTableNames()` → use `client.getTables()`.
+- `CloudBackupClient.deleteBackup()` → use `client.delete()`.
+- `ExpoFileDriver.getUri()` → use `driver.resolveUri()`.
+
+### 2. Modernized local SQLite adapters & storage endpoint
+- `ExpoSQLiteAdapter`: Dropped legacy `closeSync` fallback; requires modern Expo SQLite (`runAsync` / `closeAsync`).
+- `LibSQLAdapter`: Requires `client.transaction('write')` (dropped raw-SQL `BEGIN IMMEDIATE` fallback).
+- `OpSQLiteAdapter`: Targets modern `@op-engineering/op-sqlite` (`rows: any[]` + `executeAsync`); dropped legacy WebSQL `rows._array` / `rows.item(i)` shims.
+- `createStorageEndpoint()`: Removed legacy `allowUntrackedFiles` option; metadata records are always required.
 
 ## Changes in 3.4.0
 

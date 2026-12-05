@@ -1,5 +1,10 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { LocalFirstClient, TransactionalClient } from '../core/client.js';
+import type {
+  CheckpointMode,
+  PruneOutboxOptions,
+  StorageStats,
+} from '../core/maintenance.js';
 import { BatchMutation, MutateOptions, QueryOptions } from '../core/types.js';
 import { useCoalescedRunner } from './runner.js';
 import { reconcileRows } from '../reactive/live-query.js';
@@ -909,18 +914,12 @@ export function useMutations<TTable extends string = string>(
 }
 
 export interface UseDatabaseMaintenanceResult {
-  stats: import('../core/maintenance.js').StorageStats | null;
+  stats: StorageStats | null;
   loading: boolean;
-  refreshStats: () => Promise<
-    import('../core/maintenance.js').StorageStats | null
-  >;
-  pruneOutbox: (
-    options?: import('../core/maintenance.js').PruneOutboxOptions,
-  ) => Promise<number>;
+  refreshStats: () => Promise<StorageStats | null>;
+  pruneOutbox: (options?: PruneOutboxOptions) => Promise<number>;
   vacuum: () => Promise<void>;
-  checkpoint: (
-    mode?: import('../core/maintenance.js').CheckpointMode,
-  ) => Promise<void>;
+  checkpoint: (mode?: CheckpointMode) => Promise<void>;
 }
 
 /**
@@ -929,9 +928,7 @@ export interface UseDatabaseMaintenanceResult {
 export function useDatabaseMaintenance(
   client: LocalFirstClient | null | undefined,
 ): UseDatabaseMaintenanceResult {
-  const [stats, setStats] = useState<
-    import('../core/maintenance.js').StorageStats | null
-  >(null);
+  const [stats, setStats] = useState<StorageStats | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
 
   const refreshStats = useCallback(async () => {
@@ -949,7 +946,7 @@ export function useDatabaseMaintenance(
   }, [client]);
 
   const pruneOutbox = useCallback(
-    async (options?: import('../core/maintenance.js').PruneOutboxOptions) => {
+    async (options?: PruneOutboxOptions) => {
       if (!client) return 0;
       const count = await client.maintenance.pruneOutbox(options);
       await refreshStats();
@@ -965,7 +962,7 @@ export function useDatabaseMaintenance(
   }, [client, refreshStats]);
 
   const checkpoint = useCallback(
-    async (mode?: import('../core/maintenance.js').CheckpointMode) => {
+    async (mode?: CheckpointMode) => {
       if (!client) return;
       await client.maintenance.checkpoint(mode);
       await refreshStats();

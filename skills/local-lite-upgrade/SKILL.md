@@ -7,7 +7,21 @@ description: Review a codebase that uses the local-lite npm package for code tha
 
 Checklist and automated review instructions for upgrading apps to the latest version of `local-lite`.
 
-## 0. Upgrade Checklist (3.4.0 Changes)
+## 0. Upgrade Checklist (4.0.0 Clean Revamp)
+
+* **Removed Duplicate API Aliases**:
+  - `SyncShape.maxAgeMs` ➔ `maxAge` (e.g. `'90d'` or ms).
+  - `uuidv4` (`local-lite/uuid`) ➔ `generateUUID`.
+  - `client.getAllTableNames()` ➔ `client.getTables()`.
+  - `CloudBackupClient.deleteBackup()` ➔ `client.delete()`.
+  - `ExpoFileDriver.getUri()` ➔ `driver.resolveUri()`.
+* **Removed Legacy Adapter & Server Fallbacks**:
+  - `ExpoSQLiteAdapter` requires modern Expo SQLite (`runAsync` / `closeAsync`).
+  - `LibSQLAdapter` requires `client.transaction('write')`.
+  - `OpSQLiteAdapter` requires modern `@op-engineering/op-sqlite` (`rows: any[]` + `executeAsync`).
+  - `createStorageEndpoint()` removed `allowUntrackedFiles`.
+
+## 0.1 Upgrade Checklist (3.4.0 Changes)
 
 * **Removed Deprecated `EventEmitter.enableCrossTab()`**:
   - `client.events.enableCrossTab()` and the 3rd `options?: { skipBroadcast?: boolean }` arg on `EventEmitter.emit()` were removed.

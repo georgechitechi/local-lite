@@ -1,5 +1,6 @@
 import { resolveUnifiedUserId, type AuthUser } from './identity.js';
 import {
+  base64Decode,
   base64UrlEncode,
   requireSecureRandomBytes as secureRandomBytes,
 } from '../utils/crypto.js';
@@ -82,14 +83,7 @@ function parseJwtClaims(jwt: string): Record<string, any> {
   try {
     const parts = jwt.split('.');
     if (parts.length < 2) return {};
-    let base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    while (base64.length % 4) {
-      base64 += '=';
-    }
-    const json =
-      typeof atob === 'function'
-        ? atob(base64)
-        : Buffer.from(base64, 'base64').toString('utf8');
+    const json = new TextDecoder().decode(base64Decode(parts[1]));
     return JSON.parse(json);
   } catch {
     return {};

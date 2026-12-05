@@ -150,7 +150,7 @@ describe('ExpoFileDriver & Supabase Storage Integration', () => {
     });
 
     it('resolves URI without reading bytes', async () => {
-      const uri = await driver.getUri('gallery/thumb.png');
+      const uri = await driver.resolveUri('gallery/thumb.png');
       expect(uri).toBe(
         'file:///data/user/0/com.app/files/local-lite-blobs/gallery/thumb.png',
       );

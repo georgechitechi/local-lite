@@ -151,7 +151,7 @@ export class FirestoreRemoteAdapter implements RemoteDBAdapter {
       const mod = await this.getModule();
       if (!mod || typeof mod.writeBatch !== 'function') {
         throw new Error(
-          'Modular firebase/firestore SDK (writeBatch, collection, doc) is required in local-lite v3.',
+          'Modular firebase/firestore SDK (writeBatch, collection, doc) is required in local-lite v4.',
         );
       }
 
@@ -255,7 +255,7 @@ export class FirestoreRemoteAdapter implements RemoteDBAdapter {
       const mod = await this.getModule();
       if (!mod || typeof mod.getDocs !== 'function') {
         throw new Error(
-          'Modular firebase/firestore SDK (getDocs, query, collection, where) is required in local-lite v3.',
+          'Modular firebase/firestore SDK (getDocs, query, collection, where) is required in local-lite v4.',
         );
       }
 

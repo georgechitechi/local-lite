@@ -22,7 +22,7 @@ describe('Multi-Driver SQLite Adapters', () => {
   it('OpSQLiteAdapter normalizes rows from @op-engineering/op-sqlite', async () => {
     const mockOpDb = {
       async executeAsync() {
-        return { rows: { _array: [{ id: 'op-1', title: 'Op Item' }] } };
+        return { rows: [{ id: 'op-1', title: 'Op Item' }] };
       },
     };
     const adapter = new OpSQLiteAdapter(mockOpDb);

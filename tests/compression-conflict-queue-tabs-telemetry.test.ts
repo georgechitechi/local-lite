@@ -405,7 +405,7 @@ describe('Gzip Compression, ConflictQueue, TabCoordinator & Slow-Query Telemetry
 
     // Built-in shapes manager is populated from config (with human-readable maxAge)
     expect(client.shapes.getShape('notes')?.maxRows).toBe(1);
-    expect(client.shapes.getShape('notes')?.maxAgeMs).toBe(90 * 86_400_000);
+    expect(client.shapes.getShape('notes')?.maxAge).toBe(90 * 86_400_000);
 
     // Redacted diagnostics snapshot exposes health without leaking payloads
     const diag = await client.getDiagnostics();

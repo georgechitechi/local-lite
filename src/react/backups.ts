@@ -270,9 +270,7 @@ export function useCloudBackup(
       if (!client) throw new Error('Cloud backup client is not initialized.');
       setError(null);
       try {
-        if (typeof client.deleteBackup === 'function') {
-          await client.deleteBackup(fileNameOrId);
-        } else if (typeof client.delete === 'function') {
+        if (typeof client.delete === 'function') {
           await client.delete(fileNameOrId);
         } else {
           throw new Error(
