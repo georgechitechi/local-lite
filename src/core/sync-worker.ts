@@ -799,12 +799,13 @@ export class SyncWorker {
         );
 
         const pageCount = deltas?.changes?.length || 0;
-        totalChangesInCycle += pageCount;
         if (deltas) {
-          this.totalPulledDeltas += pageCount;
           const filteredDeltas = this.shapeManager
             ? this.shapeManager.filterDeltas(deltas)
             : deltas;
+          const appliedCount = filteredDeltas.changes?.length || 0;
+          totalChangesInCycle += appliedCount;
+          this.totalPulledDeltas += appliedCount;
           await this.applyDeltasLocally(filteredDeltas, { cursorKey });
         }
 

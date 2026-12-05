@@ -41,6 +41,30 @@ export class SchemaManager {
     this.knownIndexes.clear();
   }
 
+  /**
+   * Reads `sqlite_master` once to pre-populate `knownTables` and avoid redundant
+   * `CREATE TABLE IF NOT EXISTS` round-trips on warm app boots.
+   */
+  async warmKnownTables(db: DBExecutable): Promise<Set<string>> {
+    const existing = new Set<string>();
+    try {
+      const rows = await db.execute(
+        `SELECT name FROM sqlite_master WHERE type = 'table';`,
+      );
+      if (Array.isArray(rows)) {
+        for (const row of rows) {
+          if (row && typeof row.name === 'string') {
+            this.knownTables.add(row.name);
+            existing.add(row.name);
+          }
+        }
+      }
+    } catch {
+      // Ignore on non-SQLite or mock adapters
+    }
+    return existing;
+  }
+
   hasColumn(tableName: string, column: string): boolean {
     return this.knownColumns.has(`${tableName}:${column.toLowerCase()}`);
   }

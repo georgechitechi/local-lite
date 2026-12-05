@@ -1302,8 +1302,14 @@ export class LocalFirstClient {
     await this.applySchemaMigrations();
 
     if (this.autoSchema && this.tables.length > 0) {
-      for (const table of this.tables) {
-        await this.schemaManager.ensureTable(this.db, table, this.primaryKey);
+      const existingTables = await this.schemaManager.warmKnownTables(this.db);
+      const missingTables = this.tables.filter((t) => !existingTables.has(t));
+      if (missingTables.length > 0) {
+        await this.db.transaction(async (tx) => {
+          for (const table of missingTables) {
+            await this.schemaManager.ensureTable(tx, table, this.primaryKey);
+          }
+        });
       }
     }
 

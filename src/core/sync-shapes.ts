@@ -194,35 +194,108 @@ export class SyncShapeManager {
     const tsCol = shape.timestampColumn ?? 'updated_at';
     const safeTable = escapeIdentifier(table);
     const safePk = escapeIdentifier(pk);
-
-    const rows = await client.findMany<Record<string, any>>(table, {
-      includeDeleted: true,
-    });
-    if (rows.length === 0) return { table, evictedCount: 0 };
+    const safeTs = escapeIdentifier(tsCol);
+    const maxAgeMs =
+      shape.maxAge !== undefined
+        ? parseDurationMs(shape.maxAge)
+        : shape.maxAgeMs;
 
     const evictIds = new Set<string>();
-    const kept: Record<string, any>[] = [];
 
-    for (const row of rows) {
-      const id =
-        row[pk] !== undefined && row[pk] !== null ? String(row[pk]) : null;
-      if (!id) continue;
-      if (!matchesSyncShape(shape, row, now)) {
-        evictIds.add(id);
-      } else {
-        kept.push(row);
+    // Fast SQL pushdown when no JS `where` filter is defined:
+    // avoids loading full row payloads / JSON columns into JS memory.
+    let handledBySql = false;
+    if (!shape.where && client.db.supportsSqlPushdown !== false) {
+      try {
+        if (
+          maxAgeMs === undefined &&
+          shape.maxRows !== undefined &&
+          shape.maxRows >= 0
+        ) {
+          // maxRows-only: SQLite returns ONLY the IDs past the cap
+          const excess = await client.db.execute(
+            `SELECT ${safePk} FROM ${safeTable} ORDER BY ${safeTs} DESC LIMIT -1 OFFSET ?`,
+            [shape.maxRows],
+          );
+          for (const row of excess) {
+            const id = row?.[pk];
+            if (id !== undefined && id !== null) evictIds.add(String(id));
+          }
+          handledBySql = true;
+        } else if (maxAgeMs !== undefined && maxAgeMs >= 0) {
+          // Projection-only scan: fetch only (pk, tsCol) scalars without hydrating full rows
+          const projected = await client.db.execute(
+            `SELECT ${safePk}, ${safeTs} FROM ${safeTable}`,
+          );
+          const cutoff = now - maxAgeMs;
+          const kept: Array<{ id: string; ts: number }> = [];
+          for (const row of projected) {
+            const id =
+              row?.[pk] !== undefined && row?.[pk] !== null
+                ? String(row[pk])
+                : null;
+            if (!id) continue;
+            const rawTs = row[tsCol];
+            const ts =
+              typeof rawTs === 'number'
+                ? rawTs
+                : typeof rawTs === 'string'
+                  ? Date.parse(rawTs) || Number(rawTs)
+                  : NaN;
+            if (Number.isFinite(ts) && ts < cutoff) {
+              evictIds.add(id);
+            } else {
+              kept.push({ id, ts: Number.isFinite(ts) ? ts : 0 });
+            }
+          }
+          if (
+            shape.maxRows !== undefined &&
+            shape.maxRows >= 0 &&
+            kept.length > shape.maxRows
+          ) {
+            kept.sort((a, b) => b.ts - a.ts);
+            for (let i = shape.maxRows; i < kept.length; i++) {
+              evictIds.add(kept[i].id);
+            }
+          }
+          handledBySql = true;
+        }
+      } catch {
+        // Fallback to full-row scan (e.g. table/column not yet created or mock adapter)
+        evictIds.clear();
+        handledBySql = false;
       }
     }
 
-    if (
-      shape.maxRows !== undefined &&
-      shape.maxRows >= 0 &&
-      kept.length > shape.maxRows
-    ) {
-      kept.sort((a, b) => Number(b[tsCol] ?? 0) - Number(a[tsCol] ?? 0));
-      for (let i = shape.maxRows; i < kept.length; i++) {
-        const id = kept[i][pk];
-        if (id !== undefined && id !== null) evictIds.add(String(id));
+    if (!handledBySql) {
+      const rows = await client.findMany<Record<string, any>>(table, {
+        includeDeleted: true,
+      });
+      if (rows.length === 0) return { table, evictedCount: 0 };
+
+      const kept: Record<string, any>[] = [];
+
+      for (const row of rows) {
+        const id =
+          row[pk] !== undefined && row[pk] !== null ? String(row[pk]) : null;
+        if (!id) continue;
+        if (!matchesSyncShape(shape, row, now)) {
+          evictIds.add(id);
+        } else {
+          kept.push(row);
+        }
+      }
+
+      if (
+        shape.maxRows !== undefined &&
+        shape.maxRows >= 0 &&
+        kept.length > shape.maxRows
+      ) {
+        kept.sort((a, b) => Number(b[tsCol] ?? 0) - Number(a[tsCol] ?? 0));
+        for (let i = shape.maxRows; i < kept.length; i++) {
+          const id = kept[i][pk];
+          if (id !== undefined && id !== null) evictIds.add(String(id));
+        }
       }
     }
 
