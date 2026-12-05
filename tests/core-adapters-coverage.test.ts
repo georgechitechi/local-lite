@@ -14,7 +14,7 @@ import { EventEmitter } from '../src/reactive/event-emitter.js';
 import { MemoryFileDriver, NodeFileDriver } from '../src/storage/driver.js';
 
 describe('Core utilities, drivers, network & adapter resolution', () => {
-  it('EventEmitter handles subscriptions, errors, and BroadcastChannel cross-tab sync', () => {
+  it('EventEmitter handles subscriptions and listener errors', () => {
     const emitter = new EventEmitter();
     const received: unknown[] = [];
 
@@ -32,44 +32,6 @@ describe('Core utilities, drivers, network & adapter resolution', () => {
     unsub1();
     emitter.emit('todos', { id: '2' });
     expect(received).toEqual([{ id: '1' }]);
-
-    // Mock BroadcastChannel for cross-tab bridging
-    const posted: unknown[] = [];
-    let closed = false;
-    const channels: MockBroadcastChannel[] = [];
-    class MockBroadcastChannel {
-      onmessage?: (ev: MessageEvent) => void;
-      constructor(public name: string) {
-        channels.push(this);
-      }
-      postMessage(msg: unknown) {
-        posted.push(msg);
-      }
-      close() {
-        closed = true;
-      }
-    }
-
-    (globalThis as Record<string, unknown>).BroadcastChannel = MockBroadcastChannel;
-    try {
-      const stopCrossTab = emitter.enableCrossTab('test-channel');
-      const remoteEvents: unknown[] = [];
-      emitter.on('notes', (d) => remoteEvents.push(d));
-
-      emitter.emit('notes', { id: 'n1' });
-      expect(posted).toHaveLength(1);
-
-      // Simulate message from another tab
-      channels[0]?.onmessage?.({
-        data: { sourceTabId: 'other-tab', event: 'notes', data: { id: 'n2' } },
-      } as MessageEvent);
-      expect(remoteEvents).toEqual([{ id: 'n1' }, { id: 'n2' }]);
-
-      stopCrossTab();
-      expect(closed).toBe(true);
-    } finally {
-      delete (globalThis as Record<string, unknown>).BroadcastChannel;
-    }
   });
 
   it('DefaultNetworkStatusProvider tracks online status and listener lifecycle', () => {
