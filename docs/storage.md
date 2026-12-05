@@ -15,7 +15,7 @@ In local-first applications, large files like inspection photos, tenant contract
   - ⚡ **Supabase Storage**: Buckets, public URLs, and signed URLs.
   - 🌐 **Convex File Storage**: `generateUploadUrl`, POST upload, `storageId`, and reactive serving queries.
   - 🔥 **Firebase Cloud Storage**: Modular Firebase Storage SDK, custom metadata, and download URLs.
-- **Auto-Wiring**: Pass `bucket` or `uploadMutation` to `client.storage` and local-lite automatically connects to your active remote database adapter.
+- **Auto-Wiring**: Pass `bucket` to `client.storage` and local-lite can automatically connect to a compatible remote database adapter. Use an explicit uploader for provider-specific options.
 - **Mobile-Ready**: Direct URI resolution (`file://`) and zero-memory-leak local file import (`saveFromUri`) from `expo-image-picker` or `expo-document-picker`.
 
 `ExpoFileDriver` requires Expo SDK 58 or newer and the modern `File`, `Directory`,

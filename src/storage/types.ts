@@ -106,8 +106,4 @@ export interface BlobStorageManagerOptions {
   autoRemote?: boolean;
   /** Optional bucket name for Supabase or Firebase Storage */
   bucket?: string;
-  /** Optional mutation reference for Convex Storage */
-  uploadMutation?: any;
-  /** Additional provider-specific configuration */
-  [key: string]: any;
 }

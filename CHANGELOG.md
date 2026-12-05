@@ -20,6 +20,10 @@ All notable changes to `local-lite` are documented in this file.
   - `SupabaseAdapter` and `FirestoreAdapter` aliases removed; use `SupabaseRemoteAdapter` and `FirestoreRemoteAdapter`.
   - `SupabaseAdapterOptions` and `FirestoreAdapterOptions` renamed to their canonical remote-adapter option types.
   - Local authentication now supports PBKDF2-SHA256 only; PBKDF2-SHA512 and automatic legacy-hash migration were removed.
+- **Configuration cleanup:**
+  - Centralized sync defaults in `LocalFirstClient` and `SyncWorker`; `createSyncClient()` no longer duplicates them.
+  - Shared sync transport options between client and worker configuration.
+  - Removed provider-specific `uploadMutation` and the catch-all index signature from generic storage options. Configure provider-specific uploaders explicitly.
 - **Removed legacy adapter & server fallbacks:**
   - `ExpoSQLiteAdapter`: Requires modern Expo SQLite (`runAsync`, `withExclusiveTransactionAsync` / `withTransactionAsync`, `closeAsync`); dropped `closeSync` fallback.
   - `LibSQLAdapter`: Requires modern `client.transaction('write')`; dropped raw-SQL `BEGIN IMMEDIATE` fallback.

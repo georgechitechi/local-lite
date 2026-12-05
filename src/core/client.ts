@@ -31,19 +31,17 @@ import {
   ConflictResolver,
   ConflictStrategy,
   MutateOptions,
-  NetworkStatusProvider,
   OutboxRecord,
   OutboxStatus,
   QueryOptions,
-  RetryConfig,
   SchemaMigration,
   SyncMetrics,
   SyncOp,
   SyncOperation,
+  SyncTransportOptions,
   TableChangeEvent,
   WhereFilter,
 } from './types.js';
-import { SyncLogger, CustomLogger, LogLevel } from '../utils/logger.js';
 import { generateUUID } from '../utils/uuid.js';
 import { escapeIdentifier, isInternalTable } from '../utils/sql.js';
 import { isDeletedRecord, applyQueryOptions } from './query.js';
@@ -137,30 +135,18 @@ export interface AuditConfig {
   getActor?: () => string | null;
 }
 
-export interface LocalFirstClientConfig {
+export interface LocalFirstClientConfig extends SyncTransportOptions {
   local: LocalDBAdapter;
   remote: RemoteDBAdapter;
-  network?: NetworkStatusProvider;
   conflictResolver?:
     ConflictStrategy | ConflictResolver | ManualConflictResolverConfig;
   primaryKey?: string;
-  pushIntervalMs?: number;
-  pullIntervalMs?: number;
-  requestTimeoutMs?: number;
-  retry?: number | RetryConfig;
-  logger?: SyncLogger | CustomLogger | boolean;
-  logLevel?: LogLevel;
-  autoSchema?: boolean;
   tables?: string[];
   relationships?: RelationshipDefinition[];
   schemaMigrations?: SchemaMigration[];
   autoStart?: boolean;
   coalesceOutbox?: boolean;
   jsonColumns?: Record<string, string[]>;
-  syncScope?:
-    | Record<string, any>
-    | (() => Record<string, any> | Promise<Record<string, any>>);
-  autoPauseOnBackground?: boolean;
   /**
    * Stamp an "updated at" column on every local INSERT/UPDATE write so reactive
    * queries (which compare rows by `id` + `updated_at`/`updatedAt`) detect offline edits.
@@ -895,9 +881,7 @@ export class LocalFirstClient {
       if (
         typeof (this.remote as any)?.createStorageUploader === 'function' &&
         config.storage.autoRemote !== false &&
-        (config.storage.autoRemote ||
-          config.storage.bucket ||
-          config.storage.uploadMutation)
+        (config.storage.autoRemote || config.storage.bucket)
       ) {
         try {
           storageUploader = (this.remote as any).createStorageUploader(

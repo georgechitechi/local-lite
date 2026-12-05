@@ -1,3 +1,5 @@
+import type { CustomLogger, LogLevel, SyncLogger } from '../utils/logger.js';
+
 export type SyncOp = 'INSERT' | 'UPDATE' | 'DELETE';
 export type OutboxStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
 
@@ -125,6 +127,24 @@ export interface RetryConfig {
   jitter?: boolean;
   /** Custom predicate deciding whether an error is retryable. Return false for non-retryable errors like permanent RLS violations. */
   shouldRetry?: (error: any, operation: SyncOperation) => boolean;
+}
+
+/** Shared sync controls used by LocalFirstClient and SyncWorker. */
+export interface SyncTransportOptions {
+  pushIntervalMs?: number;
+  pullIntervalMs?: number;
+  retry?: number | RetryConfig;
+  logger?: SyncLogger | CustomLogger | boolean;
+  logLevel?: LogLevel;
+  network?: NetworkStatusProvider;
+  primaryKey?: string;
+  autoSchema?: boolean;
+  syncScope?:
+    | Record<string, any>
+    | (() => Record<string, any> | Promise<Record<string, any>>);
+  autoPauseOnBackground?: boolean;
+  /** Timeout in ms for remote push/pull calls (0 to disable). Default: 30000 */
+  requestTimeoutMs?: number;
 }
 
 export interface MutateOptions {

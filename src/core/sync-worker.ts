@@ -14,6 +14,7 @@ import {
   SyncMetrics,
   SyncOperation,
   SyncStatusEvent,
+  SyncTransportOptions,
 } from './types.js';
 import { getConflictResolver } from './conflict.js';
 import { DefaultNetworkStatusProvider } from '../adapters/network/index.js';
@@ -61,24 +62,10 @@ function getScopeCursorKey(scope?: Record<string, any>): string {
     : `last_synced_at:scope:${JSON.stringify(stableScopeValue(scope))}`;
 }
 
-export interface SyncWorkerOptions {
-  pushIntervalMs?: number;
-  pullIntervalMs?: number;
-  retry?: number | RetryConfig;
-  logger?: SyncLogger | CustomLogger | boolean;
-  logLevel?: LogLevel;
+export interface SyncWorkerOptions extends SyncTransportOptions {
   conflictResolver?: ConflictStrategy | ConflictResolver;
-  network?: NetworkStatusProvider;
-  primaryKey?: string;
-  autoSchema?: boolean;
   schemaManager?: SchemaManager;
   autoSync?: boolean;
-  syncScope?:
-    | Record<string, any>
-    | (() => Record<string, any> | Promise<Record<string, any>>);
-  autoPauseOnBackground?: boolean;
-  /** Timeout in ms for remote push/pull calls (0 to disable). Default: 30000 */
-  requestTimeoutMs?: number;
   /** Optional declarative partial-sync shape manager applied to incoming pull deltas. */
   shapeManager?: SyncShapeManager;
 }

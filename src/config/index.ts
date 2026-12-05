@@ -34,21 +34,12 @@ export async function createSyncClient(
   // 3. Resolve Network Provider
   const network = config.network ?? new DefaultNetworkStatusProvider(true);
 
-  const autoSchema = config.autoSchema ?? false;
-
   // 4. Instantiate Local-First Client (forwards all LocalFirstClientConfig options)
   const client = new LocalFirstClient({
     ...config,
     local: localAdapter,
     remote: remoteAdapter,
     network,
-    primaryKey: config.primaryKey ?? 'id',
-    conflictResolver: config.conflictResolver ?? 'last-write-wins',
-    pushIntervalMs: config.pushIntervalMs ?? 5000,
-    pullIntervalMs: config.pullIntervalMs ?? 10000,
-    autoSchema,
-    tables: config.tables ?? [],
-    relationships: config.relationships ?? [],
   });
 
   // 5. Execute Migrations & Auto-initialize
