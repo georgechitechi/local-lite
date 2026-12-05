@@ -1,16 +1,61 @@
-import type { LocalFirstClient } from './client.js';
+import type { LocalDBAdapter } from '../adapters/local/index.js';
+import type { EventEmitter } from '../reactive/event-emitter.js';
 import type { DeltaChange, DeltaChanges, WhereFilter } from './types.js';
 import { matchesWhere } from './query.js';
 import { escapeIdentifier } from '../utils/sql.js';
+
+export interface ShapeClientLike {
+  db: LocalDBAdapter;
+  events: EventEmitter;
+  getPrimaryKey(): string;
+  findMany<T = any>(tableName: string, options?: any): Promise<T[]>;
+}
+
+export type DurationUnit = 'ms' | 's' | 'm' | 'h' | 'd' | 'w' | 'y';
+export type DurationString = `${number}${DurationUnit}`;
+
+const DURATION_MULTIPLIERS: Record<DurationUnit, number> = {
+  ms: 1,
+  s: 1000,
+  m: 60_000,
+  h: 3_600_000,
+  d: 86_400_000,
+  w: 7 * 86_400_000,
+  y: 365 * 86_400_000,
+};
+
+/**
+ * Parses a human-readable duration string (e.g. `'90d'`, `'12h'`, `'30m'`, `'2w'`, `'1y'`)
+ * or raw millisecond number into milliseconds.
+ */
+export function parseDurationMs(value: number | DurationString): number {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value) || value < 0) {
+      throw new TypeError(`Invalid duration: ${value}`);
+    }
+    return value;
+  }
+  const match = /^\s*(\d+(?:\.\d+)?)\s*(ms|s|m|h|d|w|y)\s*$/i.exec(value);
+  if (!match) {
+    throw new TypeError(
+      `Invalid duration "${value}". Expected formats like "90d", "12h", "30m", "2w", "1y", or milliseconds.`,
+    );
+  }
+  const amount = Number(match[1]);
+  const unit = match[2].toLowerCase() as DurationUnit;
+  return Math.round(amount * DURATION_MULTIPLIERS[unit]);
+}
 
 export interface SyncShape {
   /** Target table governed by this shape. */
   table: string;
   /** Optional predicate filter (uses the same WhereFilter syntax as findMany). */
   where?: WhereFilter;
-  /** Optional rolling time window in ms (rows older than `now - maxAgeMs` are evicted locally). */
+  /** Optional human-readable rolling time window (e.g. `'90d'`, `'12h'`, `'2w'`, `'1y'`, or ms). */
+  maxAge?: number | DurationString;
+  /** Optional rolling time window in ms (alias for `maxAge`). */
   maxAgeMs?: number;
-  /** Timestamp column checked by `maxAgeMs` and `maxRows` ordering. Default: `'updated_at'`. */
+  /** Timestamp column checked by `maxAge`/`maxAgeMs` and `maxRows` ordering. Default: `'updated_at'`. */
   timestampColumn?: string;
   /** Optional cap on local rows retained for this table (keeps newest by `timestampColumn`). */
   maxRows?: number;
@@ -31,7 +76,10 @@ export function matchesSyncShape(
 ): boolean {
   if (!row || typeof row !== 'object') return false;
 
-  if (shape.maxAgeMs !== undefined && shape.maxAgeMs >= 0) {
+  const maxAgeMs =
+    shape.maxAge !== undefined ? parseDurationMs(shape.maxAge) : shape.maxAgeMs;
+
+  if (maxAgeMs !== undefined && maxAgeMs >= 0) {
     const tsCol = shape.timestampColumn ?? 'updated_at';
     const rawTs = row[tsCol];
     const ts =
@@ -40,7 +88,7 @@ export function matchesSyncShape(
         : typeof rawTs === 'string'
           ? Date.parse(rawTs) || Number(rawTs)
           : NaN;
-    if (Number.isFinite(ts) && ts < now - shape.maxAgeMs) {
+    if (Number.isFinite(ts) && ts < now - maxAgeMs) {
       return false;
     }
   }
@@ -69,7 +117,11 @@ export class SyncShapeManager {
     if (!shape.table || !shape.table.trim()) {
       throw new TypeError('SyncShape.table must be a non-empty string.');
     }
-    this.shapes.set(shape.table, { ...shape });
+    const maxAgeMs =
+      shape.maxAge !== undefined
+        ? parseDurationMs(shape.maxAge)
+        : shape.maxAgeMs;
+    this.shapes.set(shape.table, { ...shape, maxAgeMs });
   }
 
   removeShape(table: string): void {
@@ -131,7 +183,7 @@ export class SyncShapeManager {
    * (`maxAgeMs`, `where`, and/or `maxRows`). Never writes to `sync_outbox`.
    */
   async pruneTable(
-    client: LocalFirstClient,
+    client: ShapeClientLike,
     table: string,
     now = Date.now(),
   ): Promise<ShapePruneResult> {
@@ -205,7 +257,7 @@ export class SyncShapeManager {
    * Prunes all tables that have a registered `SyncShape`.
    */
   async pruneAll(
-    client: LocalFirstClient,
+    client: ShapeClientLike,
     now = Date.now(),
   ): Promise<ShapePruneResult[]> {
     const results: ShapePruneResult[] = [];

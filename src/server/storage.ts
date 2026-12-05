@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import { jsonError as jsonErr } from '../utils/http.js';
 import type {
   StorageBucketRecord,
   StorageBucketVisibility,
@@ -78,10 +79,6 @@ const EXT_TO_MIME: Record<string, string> = {
 
 const BUCKET_RE = /^[a-z0-9][a-z0-9_-]{0,62}$/;
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
-
-function jsonErr(message: string, status: number): Response {
-  return Response.json({ error: message }, { status, headers: JSON_HEADERS });
-}
 
 function normalizeBucket(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;

@@ -4,8 +4,11 @@ import {
   requireSecureRandomBytes as secureRandomBytes,
 } from '../utils/crypto.js';
 import {
+  BaseOAuthClient,
   createInMemoryOAuthTokenStore,
   createOAuthTokenStore,
+  type OAuthKeyValueStorage,
+  type OAuthTokenStore,
 } from '../utils/oauth.js';
 export const APPLE_AUTHORIZATION_ENDPOINT =
   'https://appleid.apple.com/auth/authorize';
@@ -28,19 +31,8 @@ export interface AppleAuthTokens {
   tokenType?: string;
 }
 
-export interface AppleAuthTokenStore {
-  getTokens(): Promise<AppleAuthTokens | null>;
-  setTokens(tokens: AppleAuthTokens): Promise<void>;
-  removeTokens(): Promise<void>;
-  getUser(): Promise<AppleUser | null>;
-  setUser(user: AppleUser | null): Promise<void>;
-}
-
-export interface AppleAuthKeyValueStorage {
-  getItem(key: string): Promise<unknown>;
-  setItem(key: string, value: unknown): Promise<void>;
-  removeItem(key: string): Promise<void>;
-}
+export type AppleAuthTokenStore = OAuthTokenStore<AppleAuthTokens, AppleUser>;
+export type AppleAuthKeyValueStorage = OAuthKeyValueStorage;
 
 export interface AppleAuthorizationRequest {
   authorizationUrl: string;
@@ -127,11 +119,10 @@ export function createAppleAuthTokenStore(
   return createOAuthTokenStore(storage, prefix, validateTokens, validateUser);
 }
 
-export class AppleAuthClient {
-  private readonly tokenStore: AppleAuthTokenStore;
-  private readonly listeners = new Set<(user: AppleUser | null) => void>();
-  private currentUser: AppleUser | null = null;
-
+export class AppleAuthClient extends BaseOAuthClient<
+  AppleAuthTokens,
+  AppleUser
+> {
   constructor(private readonly options: AppleAuthClientOptions) {
     if (!options.clientId?.trim()) {
       throw new Error(
@@ -139,31 +130,15 @@ export class AppleAuthClient {
       );
     }
 
-    if (options.tokenStore) {
-      this.tokenStore = options.tokenStore;
-    } else if (options.storage) {
-      this.tokenStore = createAppleAuthTokenStore(options.storage);
-    } else {
-      this.tokenStore = createInMemoryAppleTokenStore();
-    }
-  }
-
-  onAuthStateChange(listener: (user: AppleUser | null) => void): () => void {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  }
-
-  private notify(user: AppleUser | null): void {
-    this.currentUser = user;
-    for (const listener of this.listeners) {
-      try {
-        listener(user);
-      } catch (err) {
-        console.error('Error in AppleAuthClient listener:', err);
-      }
-    }
+    super({
+      providerLabel: 'Apple',
+      tokenStore: options.tokenStore,
+      storage: options.storage,
+      storagePrefix: 'local-lite-apple-auth',
+      validateTokens,
+      validateUser,
+      fetch: options.fetch,
+    });
   }
 
   /**
@@ -325,17 +300,6 @@ export class AppleAuthClient {
     await this.tokenStore.setUser(user);
     this.notify(user);
     return user;
-  }
-
-  async signOut(): Promise<void> {
-    await this.tokenStore.removeTokens();
-    await this.tokenStore.setUser(null);
-    this.notify(null);
-  }
-
-  async isSignedIn(): Promise<boolean> {
-    const tokens = await this.tokenStore.getTokens();
-    return validateTokens(tokens);
   }
 
   async getUser(): Promise<AppleUser | null> {

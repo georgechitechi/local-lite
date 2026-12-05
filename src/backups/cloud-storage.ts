@@ -300,14 +300,80 @@ export class GoogleDriveBackupStorage implements BackupStorage {
   }
 }
 
-export class GoogleDriveBackupClient implements CloudBackupClient {
-  private readonly storage: GoogleDriveBackupStorage;
+export abstract class BaseCloudBackupClient implements CloudBackupClient {
+  protected abstract readonly storage: BackupStorage & {
+    delete(fileIdOrName: string): Promise<void>;
+    list(): Promise<CloudBackupFile[]>;
+  };
+  private readonly listeners = new Set<(connected: boolean) => void>();
+
+  constructor(private readonly clientName: string) {}
+
+  onStatusChange(listener: (connected: boolean) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  protected notify(connected: boolean): void {
+    for (const listener of this.listeners) {
+      try {
+        listener(connected);
+      } catch (err) {
+        console.error(`Error in ${this.clientName} status listener:`, err);
+      }
+    }
+  }
+
+  abstract connect(): Promise<boolean>;
+  abstract disconnect(): Promise<void>;
+  abstract isConnected(): Promise<boolean>;
+
+  save(fileName: string, data: Uint8Array): Promise<void> {
+    return this.storage.save(fileName, data);
+  }
+
+  read(fileId: string): Promise<Uint8Array> {
+    return this.storage.read(fileId);
+  }
+
+  delete(fileIdOrName: string): Promise<void> {
+    return this.storage.delete(fileIdOrName);
+  }
+
+  deleteBackup(fileIdOrName: string): Promise<void> {
+    return this.delete(fileIdOrName);
+  }
+
+  list(): Promise<CloudBackupFile[]> {
+    return this.storage.list();
+  }
+
+  backup(
+    database: ResolvableBackupDatabase,
+    options?: CreateDatabaseBackupOptions & Partial<EncryptedBackupOptions>,
+  ): Promise<string> {
+    return performBackup(database, this, options);
+  }
+
+  restore(
+    database: ResolvableBackupDatabase,
+    fileNameOrId: string,
+    options?: Partial<RestoreEncryptedBackupOptions>,
+  ): Promise<void> {
+    return performRestore(database, this, fileNameOrId, options);
+  }
+}
+
+export class GoogleDriveBackupClient extends BaseCloudBackupClient {
+  protected readonly storage: GoogleDriveBackupStorage;
   private readonly fetcher: typeof fetch;
   private readonly authClient?: GoogleAuthClient;
   private readonly tokenStore?: GoogleDriveTokenStore;
-  private readonly listeners = new Set<(connected: boolean) => void>();
 
   constructor(private readonly options: GoogleDriveBackupClientOptions) {
+    super('GoogleDriveBackupClient');
     this.fetcher = options.fetch ?? fetch;
 
     if (options.authClient) {
@@ -346,23 +412,6 @@ export class GoogleDriveBackupClient implements CloudBackupClient {
         () => this.getValidAccessToken(),
         this.fetcher,
       );
-    }
-  }
-
-  onStatusChange(listener: (connected: boolean) => void): () => void {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  }
-
-  private notify(connected: boolean): void {
-    for (const listener of this.listeners) {
-      try {
-        listener(connected);
-      } catch (err) {
-        console.error('Error in GoogleDriveBackupClient status listener:', err);
-      }
     }
   }
 
@@ -472,40 +521,5 @@ export class GoogleDriveBackupClient implements CloudBackupClient {
     const updatedTokens = createStoredTokens(payload, tokens);
     await this.tokenStore!.set(updatedTokens);
     return updatedTokens.accessToken;
-  }
-
-  save(fileName: string, data: Uint8Array): Promise<void> {
-    return this.storage.save(fileName, data);
-  }
-
-  read(fileId: string): Promise<Uint8Array> {
-    return this.storage.read(fileId);
-  }
-
-  delete(fileId: string): Promise<void> {
-    return this.storage.delete(fileId);
-  }
-
-  deleteBackup(fileId: string): Promise<void> {
-    return this.delete(fileId);
-  }
-
-  list(): Promise<CloudBackupFile[]> {
-    return this.storage.list();
-  }
-
-  backup(
-    database: ResolvableBackupDatabase,
-    options?: CreateDatabaseBackupOptions & Partial<EncryptedBackupOptions>,
-  ): Promise<string> {
-    return performBackup(database, this, options);
-  }
-
-  restore(
-    database: ResolvableBackupDatabase,
-    fileNameOrId: string,
-    options?: Partial<RestoreEncryptedBackupOptions>,
-  ): Promise<void> {
-    return performRestore(database, this, fileNameOrId, options);
   }
 }

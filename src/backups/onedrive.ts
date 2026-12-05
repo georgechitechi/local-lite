@@ -1,16 +1,8 @@
-import type {
-  BackupAccessTokenProvider,
-  BackupStorage,
-  CloudBackupClient,
-  CreateDatabaseBackupOptions,
-  ResolvableBackupDatabase,
-} from './operations.js';
-import { performBackup, performRestore } from './operations.js';
-import type { CloudBackupFile } from './cloud-storage.js';
-import type {
-  EncryptedBackupOptions,
-  RestoreEncryptedBackupOptions,
-} from './encryption.js';
+import type { BackupAccessTokenProvider, BackupStorage } from './operations.js';
+import {
+  BaseCloudBackupClient,
+  type CloudBackupFile,
+} from './cloud-storage.js';
 import type {
   MicrosoftAuthClient,
   MicrosoftAuthClientOptions,
@@ -139,15 +131,15 @@ export type OneDriveBackupClientOptions =
       fetch?: typeof fetch;
     };
 
-export class OneDriveBackupClient implements CloudBackupClient {
+export class OneDriveBackupClient extends BaseCloudBackupClient {
   static AuthClientClass:
     (new (options: MicrosoftAuthClientOptions) => MicrosoftAuthClient) | null =
     null;
-  private readonly storage: OneDriveBackupStorage;
+  protected readonly storage: OneDriveBackupStorage;
   private readonly authClient: MicrosoftAuthClient;
-  private readonly listeners = new Set<(connected: boolean) => void>();
 
   constructor(options: OneDriveBackupClientOptions) {
+    super('OneDriveBackupClient');
     if ('authClient' in options && options.authClient) {
       this.authClient = options.authClient;
       this.storage = new OneDriveBackupStorage(
@@ -184,23 +176,6 @@ export class OneDriveBackupClient implements CloudBackupClient {
     });
   }
 
-  onStatusChange(listener: (connected: boolean) => void): () => void {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  }
-
-  private notify(connected: boolean): void {
-    for (const listener of this.listeners) {
-      try {
-        listener(connected);
-      } catch (err) {
-        console.error('Error in OneDriveBackupClient status listener:', err);
-      }
-    }
-  }
-
   async connect(): Promise<boolean> {
     const user = await this.authClient.signIn();
     const connected = user !== null;
@@ -215,40 +190,5 @@ export class OneDriveBackupClient implements CloudBackupClient {
 
   async isConnected(): Promise<boolean> {
     return this.authClient.isSignedIn();
-  }
-
-  save(fileName: string, data: Uint8Array): Promise<void> {
-    return this.storage.save(fileName, data);
-  }
-
-  read(fileId: string): Promise<Uint8Array> {
-    return this.storage.read(fileId);
-  }
-
-  delete(fileIdOrName: string): Promise<void> {
-    return this.storage.delete(fileIdOrName);
-  }
-
-  deleteBackup(fileIdOrName: string): Promise<void> {
-    return this.delete(fileIdOrName);
-  }
-
-  list(): Promise<CloudBackupFile[]> {
-    return this.storage.list();
-  }
-
-  backup(
-    database: ResolvableBackupDatabase,
-    options?: CreateDatabaseBackupOptions & Partial<EncryptedBackupOptions>,
-  ): Promise<string> {
-    return performBackup(database, this, options);
-  }
-
-  restore(
-    database: ResolvableBackupDatabase,
-    fileNameOrId: string,
-    options?: Partial<RestoreEncryptedBackupOptions>,
-  ): Promise<void> {
-    return performRestore(database, this, fileNameOrId, options);
   }
 }

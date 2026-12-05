@@ -1,10 +1,15 @@
 import { resolveUnifiedUserId, type AuthUser } from './identity.js';
 import {
+  PkceOAuthClient,
   createInMemoryOAuthTokenStore,
   createOAuthTokenStore,
-  createPkceChallengePair,
-  parseOAuthTokenResponse,
-  throwOAuthError as throwProviderOAuthError,
+  isValidPkceOAuthTokens,
+  type OAuthAuthorizationRequest,
+  type OAuthAuthorizationResponse,
+  type OAuthKeyValueStorage,
+  type OAuthTokenStore,
+  type PkceOAuthClientOptions,
+  type PkceOAuthTokens,
 } from '../utils/oauth.js';
 import {
   GoogleDriveBackupStorage,
@@ -26,65 +31,18 @@ export interface GoogleUser extends AuthUser {
   locale?: string;
 }
 
-export interface GoogleAuthTokens {
-  accessToken: string;
-  refreshToken?: string;
-  idToken?: string;
-  expiresAt: number;
-  tokenType?: string;
-  scope?: string;
-}
+export type GoogleAuthTokens = PkceOAuthTokens;
+export type GoogleAuthTokenStore = OAuthTokenStore<
+  GoogleAuthTokens,
+  GoogleUser
+>;
+export type GoogleAuthKeyValueStorage = OAuthKeyValueStorage;
+export type GoogleAuthorizationRequest = OAuthAuthorizationRequest;
+export type GoogleAuthorizationResponse = OAuthAuthorizationResponse;
 
-export interface GoogleAuthTokenStore {
-  getTokens(): Promise<GoogleAuthTokens | null>;
-  setTokens(tokens: GoogleAuthTokens): Promise<void>;
-  removeTokens(): Promise<void>;
-  getUser(): Promise<GoogleUser | null>;
-  setUser(user: GoogleUser | null): Promise<void>;
-}
-
-export interface GoogleAuthKeyValueStorage {
-  getItem(key: string): Promise<unknown>;
-  setItem(key: string, value: unknown): Promise<void>;
-  removeItem(key: string): Promise<void>;
-}
-
-export interface GoogleAuthorizationRequest {
-  authorizationUrl: string;
-  redirectUri: string;
-  state: string;
-}
-
-export interface GoogleAuthorizationResponse {
-  code: string;
-  state: string;
-}
-
-export interface GoogleAuthClientOptions {
-  clientId: string;
-  redirectUri: string;
-  scopes?: string[];
-  authorize: (
-    request: GoogleAuthorizationRequest,
-  ) => Promise<GoogleAuthorizationResponse | null>;
-  tokenStore?: GoogleAuthTokenStore;
-  storage?: GoogleAuthKeyValueStorage;
-  randomBytes?: (length: number) => Uint8Array;
-  fetch?: typeof fetch;
+export interface GoogleAuthClientOptions extends PkceOAuthClientOptions<GoogleUser> {
   prompt?: 'consent' | 'select_account' | 'none';
   accessType?: 'offline' | 'online';
-}
-
-function validateTokens(value: unknown): value is GoogleAuthTokens {
-  if (!value || typeof value !== 'object') return false;
-  const tokens = value as Partial<GoogleAuthTokens>;
-  return (
-    typeof tokens.accessToken === 'string' &&
-    typeof tokens.expiresAt === 'number' &&
-    (tokens.refreshToken === undefined ||
-      typeof tokens.refreshToken === 'string') &&
-    (tokens.idToken === undefined || typeof tokens.idToken === 'string')
-  );
 }
 
 function validateUser(value: unknown): value is GoogleUser {
@@ -105,82 +63,37 @@ export function createGoogleAuthTokenStore(
   storage: GoogleAuthKeyValueStorage,
   prefix = 'local-lite-google-auth',
 ): GoogleAuthTokenStore {
-  return createOAuthTokenStore(storage, prefix, validateTokens, validateUser);
+  return createOAuthTokenStore(
+    storage,
+    prefix,
+    isValidPkceOAuthTokens,
+    validateUser,
+  );
 }
 
-async function parseTokenResponse(response: Response): Promise<{
-  access_token?: string;
-  refresh_token?: string;
-  id_token?: string;
-  expires_in?: number;
-  token_type?: string;
-  scope?: string;
-  error?: string;
-  error_description?: string;
-}> {
-  return parseOAuthTokenResponse(response, 'Google');
-}
-
-function throwOAuthError(
-  payload: { error?: string; error_description?: string },
-  status: number,
-): never {
-  return throwProviderOAuthError(payload, status, 'Google');
-}
-
-export class GoogleAuthClient {
-  private readonly tokenStore: GoogleAuthTokenStore;
-  private readonly fetcher: typeof fetch;
-  private readonly listeners = new Set<(user: GoogleUser | null) => void>();
-  private currentUser: GoogleUser | null = null;
+export class GoogleAuthClient extends PkceOAuthClient<GoogleUser> {
+  protected readonly defaultScopes = DEFAULT_GOOGLE_AUTH_SCOPES;
+  protected get authorizationEndpoint(): string {
+    return GOOGLE_AUTHORIZATION_ENDPOINT;
+  }
+  protected get tokenEndpoint(): string {
+    return GOOGLE_TOKEN_ENDPOINT;
+  }
 
   constructor(private readonly options: GoogleAuthClientOptions) {
-    if (!options.clientId?.trim()) {
-      throw new Error('Google OAuth client ID is required.');
-    }
-    if (!options.redirectUri?.trim()) {
-      throw new Error('Google OAuth redirect URI is required.');
-    }
-
-    this.fetcher = options.fetch ?? fetch;
-    if (options.tokenStore) {
-      this.tokenStore = options.tokenStore;
-    } else if (options.storage) {
-      this.tokenStore = createGoogleAuthTokenStore(options.storage);
-    } else {
-      this.tokenStore = createInMemoryGoogleTokenStore();
-    }
+    super(options, {
+      providerLabel: 'Google',
+      storagePrefix: 'local-lite-google-auth',
+      validateUser,
+    });
   }
 
-  onAuthStateChange(listener: (user: GoogleUser | null) => void): () => void {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  }
-
-  private notify(user: GoogleUser | null): void {
-    this.currentUser = user;
-    for (const listener of this.listeners) {
-      try {
-        listener(user);
-      } catch (err) {
-        console.error('Error in GoogleAuthClient auth listener:', err);
-      }
-    }
-  }
-
-  async signIn(): Promise<GoogleUser | null> {
-    const { codeVerifier, codeChallenge, state } = createPkceChallengePair(
-      this.options.randomBytes,
-    );
-
-    const scopes =
-      this.options.scopes && this.options.scopes.length > 0
-        ? this.options.scopes
-        : DEFAULT_GOOGLE_AUTH_SCOPES;
-
-    const authorizationParams = new URLSearchParams({
+  protected buildAuthorizationParams(
+    scopes: string[],
+    codeChallenge: string,
+    state: string,
+  ): Record<string, string> {
+    return {
       client_id: this.options.clientId,
       redirect_uri: this.options.redirectUri,
       response_type: 'code',
@@ -190,165 +103,10 @@ export class GoogleAuthClient {
       code_challenge: codeChallenge,
       code_challenge_method: 'S256',
       state,
-    });
-
-    const authorization = await this.options.authorize({
-      authorizationUrl: `${GOOGLE_AUTHORIZATION_ENDPOINT}?${authorizationParams.toString()}`,
-      redirectUri: this.options.redirectUri,
-      state,
-    });
-
-    if (!authorization) {
-      return null;
-    }
-
-    if (authorization.state !== state) {
-      throw new Error(
-        'Google OAuth state validation failed. Please try connecting again.',
-      );
-    }
-
-    if (!authorization.code) {
-      throw new Error('Google OAuth did not return an authorization code.');
-    }
-
-    const response = await this.fetcher(GOOGLE_TOKEN_ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id: this.options.clientId,
-        code: authorization.code,
-        code_verifier: codeVerifier,
-        grant_type: 'authorization_code',
-        redirect_uri: this.options.redirectUri,
-      }).toString(),
-    });
-
-    const payload = await parseTokenResponse(response);
-    if (!response.ok) {
-      throwOAuthError(payload, response.status);
-    }
-
-    if (!payload.access_token) {
-      throw new Error('Google OAuth did not return an access token.');
-    }
-
-    const priorTokens = await this.tokenStore.getTokens();
-    const storedTokens: GoogleAuthTokens = {
-      accessToken: payload.access_token,
-      refreshToken: payload.refresh_token ?? priorTokens?.refreshToken,
-      idToken: payload.id_token ?? priorTokens?.idToken,
-      expiresAt: Date.now() + (payload.expires_in ?? 3600) * 1000,
-      tokenType: payload.token_type,
-      scope: payload.scope,
     };
-
-    await this.tokenStore.setTokens(storedTokens);
-
-    const user = await this.fetchUserProfile(storedTokens.accessToken);
-    if (this.tokenStore.setUser) {
-      await this.tokenStore.setUser(user);
-    }
-
-    this.notify(user);
-    return user;
   }
 
-  async signOut(): Promise<void> {
-    await this.tokenStore.removeTokens();
-    if (this.tokenStore.setUser) {
-      await this.tokenStore.setUser(null);
-    }
-    this.notify(null);
-  }
-
-  async isSignedIn(): Promise<boolean> {
-    const tokens = await this.tokenStore.getTokens();
-    return validateTokens(tokens);
-  }
-
-  async getUser(): Promise<GoogleUser | null> {
-    if (this.currentUser) {
-      return this.currentUser;
-    }
-
-    if (this.tokenStore.getUser) {
-      const cached = await this.tokenStore.getUser();
-      if (cached) {
-        this.currentUser = cached;
-        return cached;
-      }
-    }
-
-    const tokens = await this.tokenStore.getTokens();
-    if (!validateTokens(tokens)) {
-      return null;
-    }
-
-    try {
-      const accessToken = await this.getValidAccessToken();
-      const user = await this.fetchUserProfile(accessToken);
-      if (this.tokenStore.setUser) {
-        await this.tokenStore.setUser(user);
-      }
-      this.currentUser = user;
-      return user;
-    } catch {
-      return null;
-    }
-  }
-
-  async getValidAccessToken(): Promise<string> {
-    const tokens = await this.tokenStore.getTokens();
-    if (!validateTokens(tokens)) {
-      throw new Error('No Google account signed in. Please sign in first.');
-    }
-
-    if (tokens.expiresAt > Date.now() + 60_000) {
-      return tokens.accessToken;
-    }
-
-    if (!tokens.refreshToken) {
-      throw new Error(
-        'Your Google sign-in session expired. Please sign in again.',
-      );
-    }
-
-    const response = await this.fetcher(GOOGLE_TOKEN_ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id: this.options.clientId,
-        grant_type: 'refresh_token',
-        refresh_token: tokens.refreshToken,
-      }).toString(),
-    });
-
-    const payload = await parseTokenResponse(response);
-    if (!response.ok) {
-      throwOAuthError(payload, response.status);
-    }
-
-    if (!payload.access_token) {
-      throw new Error(
-        'Google OAuth token refresh did not return an access token.',
-      );
-    }
-
-    const updatedTokens: GoogleAuthTokens = {
-      accessToken: payload.access_token,
-      refreshToken: payload.refresh_token ?? tokens.refreshToken,
-      idToken: payload.id_token ?? tokens.idToken,
-      expiresAt: Date.now() + (payload.expires_in ?? 3600) * 1000,
-      tokenType: payload.token_type ?? tokens.tokenType,
-      scope: payload.scope ?? tokens.scope,
-    };
-
-    await this.tokenStore.setTokens(updatedTokens);
-    return updatedTokens.accessToken;
-  }
-
-  private async fetchUserProfile(accessToken: string): Promise<GoogleUser> {
+  protected async fetchUserProfile(accessToken: string): Promise<GoogleUser> {
     const res = await this.fetcher(GOOGLE_USERINFO_ENDPOINT, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });

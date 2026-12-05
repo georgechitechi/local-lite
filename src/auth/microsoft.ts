@@ -1,8 +1,15 @@
 import { resolveUnifiedUserId, type AuthUser } from './identity.js';
 import {
+  PkceOAuthClient,
   createInMemoryOAuthTokenStore,
   createOAuthTokenStore,
-  createPkceChallengePair,
+  isValidPkceOAuthTokens,
+  type OAuthAuthorizationRequest,
+  type OAuthAuthorizationResponse,
+  type OAuthKeyValueStorage,
+  type OAuthTokenStore,
+  type PkceOAuthClientOptions,
+  type PkceOAuthTokens,
 } from '../utils/oauth.js';
 import {
   OneDriveBackupStorage,
@@ -25,65 +32,18 @@ export interface MicrosoftUser extends AuthUser {
   userPrincipalName?: string;
 }
 
-export interface MicrosoftAuthTokens {
-  accessToken: string;
-  refreshToken?: string;
-  idToken?: string;
-  expiresAt: number;
-  tokenType?: string;
-  scope?: string;
-}
+export type MicrosoftAuthTokens = PkceOAuthTokens;
+export type MicrosoftAuthTokenStore = OAuthTokenStore<
+  MicrosoftAuthTokens,
+  MicrosoftUser
+>;
+export type MicrosoftAuthKeyValueStorage = OAuthKeyValueStorage;
+export type MicrosoftAuthorizationRequest = OAuthAuthorizationRequest;
+export type MicrosoftAuthorizationResponse = OAuthAuthorizationResponse;
 
-export interface MicrosoftAuthTokenStore {
-  getTokens(): Promise<MicrosoftAuthTokens | null>;
-  setTokens(tokens: MicrosoftAuthTokens): Promise<void>;
-  removeTokens(): Promise<void>;
-  getUser(): Promise<MicrosoftUser | null>;
-  setUser(user: MicrosoftUser | null): Promise<void>;
-}
-
-export interface MicrosoftAuthKeyValueStorage {
-  getItem(key: string): Promise<unknown>;
-  setItem(key: string, value: unknown): Promise<void>;
-  removeItem(key: string): Promise<void>;
-}
-
-export interface MicrosoftAuthorizationRequest {
-  authorizationUrl: string;
-  redirectUri: string;
-  state: string;
-}
-
-export interface MicrosoftAuthorizationResponse {
-  code: string;
-  state: string;
-}
-
-export interface MicrosoftAuthClientOptions {
-  clientId: string;
-  redirectUri: string;
+export interface MicrosoftAuthClientOptions extends PkceOAuthClientOptions<MicrosoftUser> {
   tenantId?: 'common' | 'consumers' | 'organizations' | string;
-  scopes?: string[];
-  authorize: (
-    request: MicrosoftAuthorizationRequest,
-  ) => Promise<MicrosoftAuthorizationResponse | null>;
-  tokenStore?: MicrosoftAuthTokenStore;
-  storage?: MicrosoftAuthKeyValueStorage;
-  randomBytes?: (length: number) => Uint8Array;
-  fetch?: typeof fetch;
   prompt?: 'select_account' | 'consent' | 'login' | 'none';
-}
-
-function validateTokens(value: unknown): value is MicrosoftAuthTokens {
-  if (!value || typeof value !== 'object') return false;
-  const tokens = value as Partial<MicrosoftAuthTokens>;
-  return (
-    typeof tokens.accessToken === 'string' &&
-    typeof tokens.expiresAt === 'number' &&
-    (tokens.refreshToken === undefined ||
-      typeof tokens.refreshToken === 'string') &&
-    (tokens.idToken === undefined || typeof tokens.idToken === 'string')
-  );
 }
 
 function validateUser(value: unknown): value is MicrosoftUser {
@@ -104,34 +64,25 @@ export function createMicrosoftAuthTokenStore(
   storage: MicrosoftAuthKeyValueStorage,
   prefix = 'local-lite-microsoft-auth',
 ): MicrosoftAuthTokenStore {
-  return createOAuthTokenStore(storage, prefix, validateTokens, validateUser);
+  return createOAuthTokenStore(
+    storage,
+    prefix,
+    isValidPkceOAuthTokens,
+    validateUser,
+  );
 }
 
-export class MicrosoftAuthClient {
-  private readonly tokenStore: MicrosoftAuthTokenStore;
-  private readonly fetcher: typeof fetch;
-  private readonly listeners = new Set<(user: MicrosoftUser | null) => void>();
+export class MicrosoftAuthClient extends PkceOAuthClient<MicrosoftUser> {
+  protected readonly defaultScopes = DEFAULT_MICROSOFT_AUTH_SCOPES;
   private readonly tenant: string;
-  private currentUser: MicrosoftUser | null = null;
 
   constructor(private readonly options: MicrosoftAuthClientOptions) {
-    if (!options.clientId?.trim()) {
-      throw new Error('Microsoft OAuth client ID is required.');
-    }
-    if (!options.redirectUri?.trim()) {
-      throw new Error('Microsoft OAuth redirect URI is required.');
-    }
-
+    super(options, {
+      providerLabel: 'Microsoft',
+      storagePrefix: 'local-lite-microsoft-auth',
+      validateUser,
+    });
     this.tenant = options.tenantId?.trim() || 'common';
-    this.fetcher = options.fetch ?? fetch;
-
-    if (options.tokenStore) {
-      this.tokenStore = options.tokenStore;
-    } else if (options.storage) {
-      this.tokenStore = createMicrosoftAuthTokenStore(options.storage);
-    } else {
-      this.tokenStore = createInMemoryMicrosoftTokenStore();
-    }
   }
 
   get authorizationEndpoint(): string {
@@ -142,37 +93,12 @@ export class MicrosoftAuthClient {
     return `https://login.microsoftonline.com/${this.tenant}/oauth2/v2.0/token`;
   }
 
-  onAuthStateChange(
-    listener: (user: MicrosoftUser | null) => void,
-  ): () => void {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  }
-
-  private notify(user: MicrosoftUser | null): void {
-    this.currentUser = user;
-    for (const listener of this.listeners) {
-      try {
-        listener(user);
-      } catch (err) {
-        console.error('Error in MicrosoftAuthClient listener:', err);
-      }
-    }
-  }
-
-  async signIn(): Promise<MicrosoftUser | null> {
-    const { codeVerifier, codeChallenge, state } = createPkceChallengePair(
-      this.options.randomBytes,
-    );
-
-    const scopes =
-      this.options.scopes && this.options.scopes.length > 0
-        ? this.options.scopes
-        : DEFAULT_MICROSOFT_AUTH_SCOPES;
-
-    const authorizationParams = new URLSearchParams({
+  protected buildAuthorizationParams(
+    scopes: string[],
+    codeChallenge: string,
+    state: string,
+  ): Record<string, string> {
+    return {
       client_id: this.options.clientId,
       response_type: 'code',
       redirect_uri: this.options.redirectUri,
@@ -182,171 +108,33 @@ export class MicrosoftAuthClient {
       code_challenge: codeChallenge,
       code_challenge_method: 'S256',
       state,
-    });
-
-    const authorization = await this.options.authorize({
-      authorizationUrl: `${this.authorizationEndpoint}?${authorizationParams.toString()}`,
-      redirectUri: this.options.redirectUri,
-      state,
-    });
-
-    if (!authorization) {
-      return null;
-    }
-
-    if (authorization.state !== state) {
-      throw new Error(
-        'Microsoft OAuth state validation failed. Please try connecting again.',
-      );
-    }
-
-    if (!authorization.code) {
-      throw new Error('Microsoft OAuth did not return an authorization code.');
-    }
-
-    const response = await this.fetcher(this.tokenEndpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id: this.options.clientId,
-        code: authorization.code,
-        code_verifier: codeVerifier,
-        grant_type: 'authorization_code',
-        redirect_uri: this.options.redirectUri,
-        scope: scopes.join(' '),
-      }).toString(),
-    });
-
-    const payload = (await response.json()) as any;
-    if (!response.ok) {
-      throw new Error(
-        payload.error_description ||
-          payload.error ||
-          `Microsoft OAuth token request failed (${response.status}).`,
-      );
-    }
-
-    if (!payload.access_token) {
-      throw new Error('Microsoft OAuth did not return an access token.');
-    }
-
-    const priorTokens = await this.tokenStore.getTokens();
-    const storedTokens: MicrosoftAuthTokens = {
-      accessToken: payload.access_token,
-      refreshToken: payload.refresh_token ?? priorTokens?.refreshToken,
-      idToken: payload.id_token ?? priorTokens?.idToken,
-      expiresAt: Date.now() + (payload.expires_in ?? 3600) * 1000,
-      tokenType: payload.token_type,
-      scope: payload.scope,
     };
-
-    await this.tokenStore.setTokens(storedTokens);
-
-    const user = await this.fetchUserProfile(storedTokens.accessToken);
-    await this.tokenStore.setUser(user);
-    this.notify(user);
-    return user;
   }
 
-  async signOut(): Promise<void> {
-    await this.tokenStore.removeTokens();
-    await this.tokenStore.setUser(null);
-    this.notify(null);
-  }
-
-  async isSignedIn(): Promise<boolean> {
-    const tokens = await this.tokenStore.getTokens();
-    return validateTokens(tokens);
-  }
-
-  async getUser(): Promise<MicrosoftUser | null> {
-    if (this.currentUser) {
-      return this.currentUser;
-    }
-
-    const cached = await this.tokenStore.getUser();
-    if (cached) {
-      this.currentUser = cached;
-      return cached;
-    }
-
-    const tokens = await this.tokenStore.getTokens();
-    if (!validateTokens(tokens)) {
-      return null;
-    }
-
-    try {
-      const accessToken = await this.getValidAccessToken();
-      const user = await this.fetchUserProfile(accessToken);
-      await this.tokenStore.setUser(user);
-      this.currentUser = user;
-      return user;
-    } catch {
-      return null;
-    }
-  }
-
-  async getValidAccessToken(): Promise<string> {
-    const tokens = await this.tokenStore.getTokens();
-    if (!validateTokens(tokens)) {
-      throw new Error('No Microsoft account signed in. Please sign in first.');
-    }
-
-    if (tokens.expiresAt > Date.now() + 60_000) {
-      return tokens.accessToken;
-    }
-
-    if (!tokens.refreshToken) {
-      throw new Error(
-        'Your Microsoft sign-in session expired. Please sign in again.',
-      );
-    }
-
-    const scopes =
-      this.options.scopes && this.options.scopes.length > 0
-        ? this.options.scopes
-        : DEFAULT_MICROSOFT_AUTH_SCOPES;
-
-    const response = await this.fetcher(this.tokenEndpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id: this.options.clientId,
-        grant_type: 'refresh_token',
-        refresh_token: tokens.refreshToken,
-        scope: scopes.join(' '),
-      }).toString(),
-    });
-
-    const payload = (await response.json()) as any;
-    if (!response.ok) {
-      throw new Error(
-        payload.error_description ||
-          payload.error ||
-          `Microsoft OAuth token refresh failed (${response.status}).`,
-      );
-    }
-
-    if (!payload.access_token) {
-      throw new Error(
-        'Microsoft OAuth token refresh did not return an access token.',
-      );
-    }
-
-    const updatedTokens: MicrosoftAuthTokens = {
-      accessToken: payload.access_token,
-      refreshToken: payload.refresh_token ?? tokens.refreshToken,
-      idToken: payload.id_token ?? tokens.idToken,
-      expiresAt: Date.now() + (payload.expires_in ?? 3600) * 1000,
-      tokenType: payload.token_type ?? tokens.tokenType,
-      scope: payload.scope ?? tokens.scope,
+  protected override buildTokenExchangeParams(
+    code: string,
+    codeVerifier: string,
+    scopes: string[],
+  ): Record<string, string> {
+    return {
+      ...super.buildTokenExchangeParams(code, codeVerifier, scopes),
+      scope: scopes.join(' '),
     };
-
-    await this.tokenStore.setTokens(updatedTokens);
-    return updatedTokens.accessToken;
   }
 
-  private async fetchUserProfile(accessToken: string): Promise<MicrosoftUser> {
+  protected override buildRefreshParams(
+    refreshToken: string,
+    scopes: string[],
+  ): Record<string, string> {
+    return {
+      ...super.buildRefreshParams(refreshToken, scopes),
+      scope: scopes.join(' '),
+    };
+  }
+
+  protected async fetchUserProfile(
+    accessToken: string,
+  ): Promise<MicrosoftUser> {
     const res = await this.fetcher(`${MICROSOFT_GRAPH_ENDPOINT}/me`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });

@@ -21,6 +21,7 @@ import { OutboxStore } from './outbox-store.js';
 import { MetaStore } from './meta-store.js';
 import { TableManager } from './table-manager.js';
 import { SchemaManager } from './schema-manager.js';
+import type { SyncShapeManager } from './sync-shapes.js';
 import {
   SyncLogger,
   CustomLogger,
@@ -78,6 +79,8 @@ export interface SyncWorkerOptions {
   autoPauseOnBackground?: boolean;
   /** Timeout in ms for remote push/pull calls (0 to disable). Default: 30000 */
   requestTimeoutMs?: number;
+  /** Optional declarative partial-sync shape manager applied to incoming pull deltas. */
+  shapeManager?: SyncShapeManager;
 }
 
 export class SyncWorker {
@@ -88,6 +91,7 @@ export class SyncWorker {
   private conflictResolver: ConflictResolver;
   private primaryKey: string;
   private autoSchema: boolean;
+  private shapeManager?: SyncShapeManager;
   private schemaManager?: SchemaManager;
   private syncScope?:
     | Record<string, any>
@@ -151,6 +155,7 @@ export class SyncWorker {
     this.primaryKey = options.primaryKey ?? 'id';
     this.autoSchema = options.autoSchema ?? false;
     this.schemaManager = options.schemaManager;
+    this.shapeManager = options.shapeManager;
     this.pushIntervalMs = options.pushIntervalMs ?? 5000;
     this.pullIntervalMs = options.pullIntervalMs ?? 10000;
     this.requestTimeoutMs =
@@ -797,7 +802,10 @@ export class SyncWorker {
         totalChangesInCycle += pageCount;
         if (deltas) {
           this.totalPulledDeltas += pageCount;
-          await this.applyDeltasLocally(deltas, { cursorKey });
+          const filteredDeltas = this.shapeManager
+            ? this.shapeManager.filterDeltas(deltas)
+            : deltas;
+          await this.applyDeltasLocally(filteredDeltas, { cursorKey });
         }
 
         const hasMore = Boolean(deltas?.hasMore);

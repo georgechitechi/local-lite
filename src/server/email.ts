@@ -1,5 +1,9 @@
 import type { ApiEndpoint, ApiRequestContext } from './index.js';
-import { timingSafeEqual } from '../utils/crypto.js';
+import {
+  createCorsHeaders,
+  readBoundedJsonBody,
+  verifySecretHeader,
+} from '../utils/http.js';
 import type {
   ActionHandlerContext,
   ActionRecord,
@@ -157,60 +161,34 @@ export function createEmailEndpoint(
     1024,
     Math.floor(options.maxRequestBytes ?? 256 * 1024),
   );
-  const corsHeaders: Record<string, string> = {
-    'Access-Control-Allow-Origin': options.corsOrigin || '*',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers':
-      'Content-Type, Authorization, X-App-Secret, X-Message-ID',
-  };
+  const corsHeaders = createCorsHeaders(
+    options.corsOrigin,
+    'POST, OPTIONS',
+    'Content-Type, Authorization, X-App-Secret, X-Message-ID',
+  );
 
   const handlePost = async ({
     request,
   }: ApiRequestContext<unknown>): Promise<Response> => {
     // 1. Check secret token unless explicitly configured for local development
-    if (options.secret) {
-      const authHeader = request.headers.get('authorization') || '';
-      const appSecret = request.headers.get('x-app-secret') || '';
-      const bearerValid =
-        authHeader.startsWith('Bearer ') &&
-        timingSafeEqual(authHeader.slice('Bearer '.length), options.secret);
-      const headerValid =
-        (authHeader.length > 0 &&
-          timingSafeEqual(authHeader, options.secret)) ||
-        (appSecret.length > 0 && timingSafeEqual(appSecret, options.secret));
-      if (!bearerValid && !headerValid) {
-        return Response.json(
-          { error: 'Unauthorized: Invalid email endpoint secret' },
-          { status: 401, headers: corsHeaders },
-        );
-      }
-    }
-
-    const contentLength = Number(request.headers.get('content-length') || 0);
-    if (contentLength > maxRequestBytes) {
+    if (
+      options.secret &&
+      !verifySecretHeader(request, options.secret, 'x-app-secret', true)
+    ) {
       return Response.json(
-        { error: 'Payload Too Large' },
-        { status: 413, headers: corsHeaders },
+        { error: 'Unauthorized: Invalid email endpoint secret' },
+        { status: 401, headers: corsHeaders },
       );
     }
 
-    // 2. Parse payload
-    let payload: any;
-    try {
-      const raw = await request.text();
-      if (new TextEncoder().encode(raw).byteLength > maxRequestBytes) {
-        return Response.json(
-          { error: 'Payload Too Large' },
-          { status: 413, headers: corsHeaders },
-        );
-      }
-      payload = JSON.parse(raw);
-    } catch {
-      return Response.json(
-        { error: 'Bad Request: Invalid JSON payload' },
-        { status: 400, headers: corsHeaders },
-      );
-    }
+    // 2. Parse bounded JSON payload
+    const parsed = await readBoundedJsonBody<any>(
+      request,
+      maxRequestBytes,
+      corsHeaders,
+    );
+    if (!parsed.ok) return parsed.response;
+    let payload = parsed.data;
 
     if (!payload || !payload.to || !payload.subject) {
       return Response.json(

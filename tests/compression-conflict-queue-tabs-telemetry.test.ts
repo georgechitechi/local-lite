@@ -360,4 +360,59 @@ describe('Gzip Compression, ConflictQueue, TabCoordinator & Slow-Query Telemetry
 
     await client.close();
   });
+
+  it('Feature: LocalFirstClient built-in shapes, manual conflicts, audit, and presence require zero wiring', async () => {
+    const db = new NodeSQLiteAdapter(new DatabaseSync(':memory:'));
+    const client = new LocalFirstClient({
+      local: db,
+      remote: new MemoryDemoRemoteAdapter(0),
+      network: new DefaultNetworkStatusProvider(false),
+      tables: ['notes'],
+      autoSchema: true,
+      autoStart: false,
+      logger: false,
+      conflictResolver: 'manual',
+      shapes: [{ table: 'notes', maxAge: '90d', maxRows: 1 }],
+      audit: { tables: ['notes'], getActor: () => 'user-1' },
+    });
+    await client.initialize();
+
+    await client.insert('notes', { id: 'n-1', title: 'v1' });
+    await client.update('notes', 'n-1', { title: 'v2' });
+
+    const history = await client.audit.getHistory({
+      tableName: 'notes',
+      rowId: 'n-1',
+    });
+    expect(history.length).toBe(2);
+    expect(history[0].operation).toBe('UPDATE');
+    expect(history[0].actor).toBe('user-1');
+
+    // Manual conflict resolution works without instantiating ConflictQueueManager
+    await client.syncWorker.applyDeltasLocally({
+      timestamp: 5000,
+      changes: [
+        {
+          tableName: 'notes',
+          rowId: 'n-1',
+          operation: 'UPDATE',
+          payload: { id: 'n-1', title: 'remote-v3' },
+          timestamp: 5000,
+        },
+      ],
+    });
+    expect(await client.conflicts.getPendingCount()).toBe(1);
+
+    // Built-in shapes manager is populated from config (with human-readable maxAge)
+    expect(client.shapes.getShape('notes')?.maxRows).toBe(1);
+    expect(client.shapes.getShape('notes')?.maxAgeMs).toBe(90 * 86_400_000);
+
+    // Presence channel defaults peerId and auto-disposes on close()
+    const channel = client.presence('doc:1');
+    const disposeSpy = vi.spyOn(channel, 'dispose');
+    expect(channel.peerId.length).toBeGreaterThan(0);
+
+    await client.close();
+    expect(disposeSpy).toHaveBeenCalledTimes(1);
+  });
 });

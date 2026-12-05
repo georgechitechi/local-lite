@@ -4,8 +4,13 @@ import {
   requireSecureRandomBytes as secureRandomBytes,
 } from '../utils/crypto.js';
 import {
+  BaseOAuthClient,
   createInMemoryOAuthTokenStore,
   createOAuthTokenStore,
+  type OAuthAuthorizationRequest,
+  type OAuthAuthorizationResponse,
+  type OAuthKeyValueStorage,
+  type OAuthTokenStore,
 } from '../utils/oauth.js';
 export const GITHUB_AUTHORIZATION_ENDPOINT =
   'https://github.com/login/oauth/authorize';
@@ -29,30 +34,13 @@ export interface GitHubAuthTokens {
   expiresAt?: number;
 }
 
-export interface GitHubAuthTokenStore {
-  getTokens(): Promise<GitHubAuthTokens | null>;
-  setTokens(tokens: GitHubAuthTokens): Promise<void>;
-  removeTokens(): Promise<void>;
-  getUser(): Promise<GitHubUser | null>;
-  setUser(user: GitHubUser | null): Promise<void>;
-}
-
-export interface GitHubAuthKeyValueStorage {
-  getItem(key: string): Promise<unknown>;
-  setItem(key: string, value: unknown): Promise<void>;
-  removeItem(key: string): Promise<void>;
-}
-
-export interface GitHubAuthorizationRequest {
-  authorizationUrl: string;
-  redirectUri: string;
-  state: string;
-}
-
-export interface GitHubAuthorizationResponse {
-  code: string;
-  state: string;
-}
+export type GitHubAuthTokenStore = OAuthTokenStore<
+  GitHubAuthTokens,
+  GitHubUser
+>;
+export type GitHubAuthKeyValueStorage = OAuthKeyValueStorage;
+export type GitHubAuthorizationRequest = OAuthAuthorizationRequest;
+export type GitHubAuthorizationResponse = OAuthAuthorizationResponse;
 
 export interface GitHubAuthClientOptions {
   clientId: string;
@@ -97,12 +85,10 @@ export function createGitHubAuthTokenStore(
   return createOAuthTokenStore(storage, prefix, validateTokens, validateUser);
 }
 
-export class GitHubAuthClient {
-  private readonly tokenStore: GitHubAuthTokenStore;
-  private readonly fetcher: typeof fetch;
-  private readonly listeners = new Set<(user: GitHubUser | null) => void>();
-  private currentUser: GitHubUser | null = null;
-
+export class GitHubAuthClient extends BaseOAuthClient<
+  GitHubAuthTokens,
+  GitHubUser
+> {
   constructor(private readonly options: GitHubAuthClientOptions) {
     if (!options.clientId?.trim()) {
       throw new Error('GitHub OAuth client ID is required.');
@@ -111,33 +97,15 @@ export class GitHubAuthClient {
       throw new Error('GitHub OAuth redirect URI is required.');
     }
 
-    this.fetcher = options.fetch ?? fetch;
-
-    if (options.tokenStore) {
-      this.tokenStore = options.tokenStore;
-    } else if (options.storage) {
-      this.tokenStore = createGitHubAuthTokenStore(options.storage);
-    } else {
-      this.tokenStore = createInMemoryGitHubTokenStore();
-    }
-  }
-
-  onAuthStateChange(listener: (user: GitHubUser | null) => void): () => void {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  }
-
-  private notify(user: GitHubUser | null): void {
-    this.currentUser = user;
-    for (const listener of this.listeners) {
-      try {
-        listener(user);
-      } catch (err) {
-        console.error('Error in GitHubAuthClient listener:', err);
-      }
-    }
+    super({
+      providerLabel: 'GitHub',
+      tokenStore: options.tokenStore,
+      storage: options.storage,
+      storagePrefix: 'local-lite-github-auth',
+      validateTokens,
+      validateUser,
+      fetch: options.fetch,
+    });
   }
 
   async signIn(): Promise<GitHubUser | null> {
@@ -233,17 +201,6 @@ export class GitHubAuthClient {
     await this.tokenStore.setUser(user);
     this.notify(user);
     return user;
-  }
-
-  async signOut(): Promise<void> {
-    await this.tokenStore.removeTokens();
-    await this.tokenStore.setUser(null);
-    this.notify(null);
-  }
-
-  async isSignedIn(): Promise<boolean> {
-    const tokens = await this.tokenStore.getTokens();
-    return validateTokens(tokens);
   }
 
   async getUser(): Promise<GitHubUser | null> {

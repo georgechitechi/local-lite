@@ -36,8 +36,9 @@ export async function createSyncClient(
 
   const autoSchema = config.autoSchema ?? false;
 
-  // 4. Instantiate Local-First Client
+  // 4. Instantiate Local-First Client (forwards all LocalFirstClientConfig options)
   const client = new LocalFirstClient({
+    ...config,
     local: localAdapter,
     remote: remoteAdapter,
     network,
@@ -45,20 +46,9 @@ export async function createSyncClient(
     conflictResolver: config.conflictResolver ?? 'last-write-wins',
     pushIntervalMs: config.pushIntervalMs ?? 5000,
     pullIntervalMs: config.pullIntervalMs ?? 10000,
-    requestTimeoutMs: config.requestTimeoutMs,
-    retry: config.retry,
-    logger: config.logger,
-    logLevel: config.logLevel,
     autoSchema,
     tables: config.tables ?? [],
     relationships: config.relationships ?? [],
-    schemaMigrations: config.schemaMigrations,
-    autoStart: config.autoStart,
-    jsonColumns: config.jsonColumns,
-    syncScope: config.syncScope,
-    autoPauseOnBackground: config.autoPauseOnBackground,
-    touchUpdatedAt: config.touchUpdatedAt,
-    auth: config.auth,
   });
 
   // 5. Execute Migrations & Auto-initialize

@@ -15,6 +15,17 @@ import { OutboxStore, type OutboxDeleteClause } from './outbox-store.js';
 import { MetaStore } from './meta-store.js';
 import { DatabaseMaintenance } from './maintenance.js';
 import { SchemaManager, DBExecutable } from './schema-manager.js';
+import { SyncShapeManager, type SyncShape } from './sync-shapes.js';
+import {
+  ConflictQueueManager,
+  createManualConflictResolver,
+} from './conflict-queue.js';
+import { AuditManager } from './audit.js';
+import { applySqlCipherKey } from './field-encryption.js';
+import {
+  PresenceChannel,
+  type PresenceChannelOptions,
+} from '../presence/index.js';
 import {
   BatchMutation,
   ConflictResolver,
@@ -95,11 +106,26 @@ export interface SlowQueryEvent {
 
 export type MultiTabConfig = Omit<TabCoordinatorOptions, 'tables'>;
 
+export type ManualConflictResolverConfig =
+  | 'manual'
+  | {
+      strategy: 'manual';
+      provisionalResolution?: 'keep-local' | 'apply-remote';
+    };
+
+export interface AuditConfig {
+  /** Optional allowlist of tables to auto-audit. Omit to audit all mutated tables. */
+  tables?: string[];
+  /** Optional callback returning the current actor identifier for audit entries. */
+  getActor?: () => string | null;
+}
+
 export interface LocalFirstClientConfig {
   local: LocalDBAdapter;
   remote: RemoteDBAdapter;
   network?: NetworkStatusProvider;
-  conflictResolver?: ConflictStrategy | ConflictResolver;
+  conflictResolver?:
+    ConflictStrategy | ConflictResolver | ManualConflictResolverConfig;
   primaryKey?: string;
   pushIntervalMs?: number;
   pullIntervalMs?: number;
@@ -147,6 +173,21 @@ export interface LocalFirstClientConfig {
    * Defaults to `true` in browser environments (`window` + `BroadcastChannel`), `false` in Node/React Native.
    */
   multiTab?: boolean | MultiTabConfig;
+  /**
+   * Declarative partial-sync shapes. Automatically filters incoming pull deltas and
+   * prunes aged/excess local rows on pull without queuing remote deletes.
+   */
+  shapes?: SyncShape[];
+  /** Minimum interval (ms) between automatic post-pull shape prune runs. Default: 600000 (10 min). */
+  shapePruneIntervalMs?: number;
+  /**
+   * Enables automatic row-level audit logging (`_audit_log`) on local `insert`/`update`/`delete` mutations.
+   */
+  audit?: boolean | AuditConfig;
+  /**
+   * Optional SQLCipher database encryption key applied via `PRAGMA key` before initialization.
+   */
+  sqlCipherKey?: string;
 }
 
 function normalizeSchemaMigrations(
@@ -733,12 +774,22 @@ export class LocalFirstClient {
   public readonly scheduler: JobScheduler;
   public readonly session: SessionManager;
   public readonly auth: LocalAuthEngine;
+  public readonly shapes: SyncShapeManager;
+  public readonly conflicts: ConflictQueueManager;
+  public readonly audit: AuditManager;
   public readonly tabCoordinator: TabCoordinator | null;
   private primaryKey: string;
   private schemaMigrations: Array<{ version: number; up: string[] }>;
   private autoStart: boolean;
   private slowQueryThresholdMs?: number;
   private onSlowQuery?: (event: SlowQueryEvent) => void;
+  private sqlCipherKey?: string;
+  private auditConfig?: {
+    tables?: Set<string>;
+    getActor?: () => string | null;
+  };
+  private activePresenceChannels = new Set<PresenceChannel<any>>();
+  private clientPeerId = generateUUID();
   private initialization?: Promise<void>;
 
   constructor(config: LocalFirstClientConfig) {
@@ -797,6 +848,18 @@ export class LocalFirstClient {
     this.jsonColumns = config.jsonColumns ?? {};
     this.slowQueryThresholdMs = config.slowQueryThresholdMs;
     this.onSlowQuery = config.onSlowQuery;
+    this.sqlCipherKey = config.sqlCipherKey;
+    if (config.audit) {
+      this.auditConfig =
+        config.audit === true
+          ? {}
+          : {
+              tables: config.audit.tables
+                ? new Set(config.audit.tables)
+                : undefined,
+              getActor: config.audit.getActor,
+            };
+    }
     const touch = config.touchUpdatedAt ?? true;
     this.touchColumn =
       touch === false
@@ -817,6 +880,8 @@ export class LocalFirstClient {
       '_local_sessions',
       '_local_users',
       '_local_user_tokens',
+      '_sync_conflicts',
+      '_audit_log',
     ]);
 
     const actionNetwork = config.actions?.network ?? config.network;
@@ -869,9 +934,28 @@ export class LocalFirstClient {
       },
     );
 
+    this.shapes = new SyncShapeManager(config.shapes);
+    this.conflicts = new ConflictQueueManager(this.db);
+    this.audit = new AuditManager(this.db);
+
+    const resolvedConflictResolver:
+      ConflictStrategy | ConflictResolver | undefined =
+      config.conflictResolver === 'manual'
+        ? createManualConflictResolver(this.conflicts)
+        : typeof config.conflictResolver === 'object' &&
+            config.conflictResolver !== null &&
+            'strategy' in config.conflictResolver &&
+            config.conflictResolver.strategy === 'manual'
+          ? createManualConflictResolver(
+              this.conflicts,
+              config.conflictResolver.provisionalResolution,
+            )
+          : (config.conflictResolver as
+              ConflictStrategy | ConflictResolver | undefined);
+
     const workerOptions: SyncWorkerOptions = {
       network: config.network,
-      conflictResolver: config.conflictResolver,
+      conflictResolver: resolvedConflictResolver,
       primaryKey: this.primaryKey,
       pushIntervalMs: config.pushIntervalMs,
       pullIntervalMs: config.pullIntervalMs,
@@ -884,6 +968,7 @@ export class LocalFirstClient {
       autoSync: this.autoStart,
       syncScope: config.syncScope,
       autoPauseOnBackground: config.autoPauseOnBackground,
+      shapeManager: this.shapes,
     };
 
     this.syncWorker = new SyncWorker(
@@ -892,6 +977,17 @@ export class LocalFirstClient {
       this.events,
       workerOptions,
     );
+
+    if (config.shapes && config.shapes.length > 0) {
+      let lastShapePruneAt = 0;
+      const pruneIntervalMs = config.shapePruneIntervalMs ?? 10 * 60 * 1000;
+      this.events.on('sync:pull', () => {
+        const now = Date.now();
+        if (now - lastShapePruneAt < pruneIntervalMs) return;
+        lastShapePruneAt = now;
+        void this.shapes.pruneAll(this, now).catch(() => {});
+      });
+    }
 
     const isBrowserWithBC =
       typeof (globalThis as any).window !== 'undefined' &&
@@ -937,6 +1033,25 @@ export class LocalFirstClient {
     } else {
       this.syncWorker.stop();
     }
+  }
+
+  /**
+   * Creates an ephemeral PresenceChannel scoped to `room` that is automatically
+   * disposed when `client.close()` is called.
+   */
+  presence<TState = Record<string, any>>(
+    room: string,
+    options?: Omit<PresenceChannelOptions, 'room' | 'peerId'> & {
+      peerId?: string;
+    },
+  ): PresenceChannel<TState> {
+    const channel = new PresenceChannel<TState>({
+      ...options,
+      room,
+      peerId: options?.peerId ?? this.clientPeerId,
+    });
+    this.activePresenceChannels.add(channel);
+    return channel;
   }
 
   getPrimaryKey(): string {
@@ -1160,6 +1275,10 @@ export class LocalFirstClient {
   }
 
   private async initializeStorage(): Promise<void> {
+    if (this.sqlCipherKey) {
+      await applySqlCipherKey(this.db, this.sqlCipherKey);
+    }
+
     try {
       await this.db.execute('PRAGMA journal_mode = WAL;');
       await this.db.execute('PRAGMA synchronous = NORMAL;');
@@ -1237,6 +1356,12 @@ export class LocalFirstClient {
     });
   }
 
+  private shouldAudit(tableName: string): boolean {
+    if (!this.auditConfig) return false;
+    if (isInternalTable(tableName)) return false;
+    return !this.auditConfig.tables || this.auditConfig.tables.has(tableName);
+  }
+
   /**
    * Performs an atomic dual-write: mutates the local data table AND writes
    * to sync_outbox within the same database transaction.
@@ -1248,6 +1373,14 @@ export class LocalFirstClient {
     payload: Record<string, any> | null,
     options: MutateOptions = {},
   ): Promise<void> {
+    const auditEnabled = !options.tx && this.shouldAudit(tableName);
+    const beforeRow =
+      auditEnabled && operation !== 'INSERT'
+        ? await this.findById<Record<string, unknown>>(tableName, rowId).catch(
+            () => null,
+          )
+        : null;
+
     if (operation === 'DELETE') {
       if (options.tx) {
         const queuedEvents: Array<{
@@ -1274,6 +1407,18 @@ export class LocalFirstClient {
         }
       } else {
         await this.transaction((tx) => tx.delete(tableName, rowId, options));
+        if (auditEnabled) {
+          await this.audit
+            .record({
+              tableName,
+              rowId,
+              operation: 'DELETE',
+              before: beforeRow,
+              after: null,
+              actor: this.auditConfig?.getActor?.() ?? null,
+            })
+            .catch(() => {});
+        }
       }
       return;
     }
@@ -1321,6 +1466,26 @@ export class LocalFirstClient {
       payload,
       source: 'local',
     });
+
+    if (auditEnabled) {
+      const afterRow =
+        operation === 'INSERT'
+          ? (payload as Record<string, unknown> | null)
+          : ({ ...(beforeRow || {}), ...(payload || {}) } as Record<
+              string,
+              unknown
+            >);
+      await this.audit
+        .record({
+          tableName,
+          rowId,
+          operation,
+          before: beforeRow,
+          after: afterRow,
+          actor: this.auditConfig?.getActor?.() ?? null,
+        })
+        .catch(() => {});
+    }
 
     if (!options.skipOutbox) {
       this.events.emit('sync_outbox', {
@@ -2099,6 +2264,12 @@ export class LocalFirstClient {
    */
   async close(): Promise<void> {
     this.stop();
+    for (const channel of this.activePresenceChannels) {
+      try {
+        channel.dispose();
+      } catch {}
+    }
+    this.activePresenceChannels.clear();
     await this.syncWorker.flush().catch(() => {});
     if (typeof (this.remote as any).destroy === 'function') {
       (this.remote as any).destroy();

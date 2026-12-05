@@ -3,10 +3,7 @@ import type {
   LocalTransaction,
 } from '../adapters/local/index.js';
 import { generateUUID } from '../utils/uuid.js';
-
-function quoteIdent(name: string): string {
-  return `"${name.replace(/"/g, '""')}"`;
-}
+import { escapeIdentifier as quoteIdent } from '../utils/sql.js';
 
 export type OptimisticPatch =
   | { op: 'insert'; table: string; row: Record<string, any> }

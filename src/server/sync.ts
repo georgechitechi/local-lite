@@ -6,7 +6,7 @@ import type {
 } from '../core/types.js';
 import type { LocalDBAdapter } from '../adapters/local/index.js';
 import type { ApiEndpoint, ApiRequestContext } from './index.js';
-import { timingSafeEqual } from '../utils/crypto.js';
+import { createCorsHeaders, verifySecretHeader } from '../utils/http.js';
 import {
   gzipDecode,
   PayloadTooLargeError,
@@ -580,12 +580,11 @@ export function createSyncEndpoint(
   );
   const maxOperations = Math.max(1, Math.floor(options.maxOperations ?? 1000));
   const maxPullLimit = Math.max(1, Math.floor(options.maxPullLimit ?? 500));
-  const corsHeaders: Record<string, string> = {
-    'Access-Control-Allow-Origin': options.corsOrigin || '*',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers':
-      'Content-Type, Content-Encoding, Authorization, x-sync-secret',
-  };
+  const corsHeaders = createCorsHeaders(
+    options.corsOrigin,
+    'GET, POST, OPTIONS',
+    'Content-Type, Content-Encoding, Authorization, x-sync-secret',
+  );
 
   const parseBoundedInteger = (
     value: unknown,
@@ -608,14 +607,7 @@ export function createSyncEndpoint(
       return authUser;
     }
     if (!options.secret) return options.allowUnauthenticated === true;
-    const authHeader = request.headers.get('authorization') || '';
-    const syncSecret = request.headers.get('x-sync-secret') || '';
-    const bearerMatch =
-      authHeader.startsWith('Bearer ') &&
-      timingSafeEqual(authHeader.slice('Bearer '.length), options.secret);
-    const headerMatch =
-      syncSecret.length > 0 && timingSafeEqual(syncSecret, options.secret);
-    return bearerMatch || headerMatch
+    return verifySecretHeader(request, options.secret, 'x-sync-secret')
       ? { type: 'admin', isAdmin: true }
       : false;
   };

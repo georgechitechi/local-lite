@@ -1,15 +1,6 @@
 import { LocalDBAdapter } from '../adapters/local/index.js';
 import { RemoteDBAdapter } from '../adapters/remote/index.js';
-import {
-  ConflictResolver,
-  ConflictStrategy,
-  NetworkStatusProvider,
-  RetryConfig,
-  SchemaMigration,
-} from '../core/types.js';
-import type { RelationshipDefinition } from '../core/client.js';
-import { SyncLogger, CustomLogger, LogLevel } from '../utils/logger.js';
-import type { LocalAuthEngineOptions } from '../auth/local.js';
+import type { LocalFirstClientConfig } from '../core/client.js';
 export type { OnDeleteAction, RelationshipDefinition } from '../core/client.js';
 export type { LocalAuthEngineOptions } from '../auth/local.js';
 
@@ -171,7 +162,10 @@ export interface SelfHostedServerConfigOptions {
   pollIntervalMs?: number;
 }
 
-export interface LocalLiteConfig {
+export interface LocalLiteConfig extends Omit<
+  LocalFirstClientConfig,
+  'local' | 'remote'
+> {
   /**
    * Local SQLite Database instance, name, factory function, or LocalDBAdapter.
    * - Pass an Expo database instance (e.g. from SQLite.openDatabaseAsync('app.db'))
@@ -185,36 +179,6 @@ export interface LocalLiteConfig {
    * Explicit database filename for the Expo convenience opener when database is not provided.
    */
   databaseName?: string;
-
-  /**
-   * List of tables to sync.
-   * e.g. ['todos', 'notes']
-   */
-  tables?: string[];
-
-  /**
-   * Parent-child relationships. `onDelete` defaults to `noAction`, which rejects deletion when children exist.
-   * Deletes through client.delete(), client.mutate(..., 'DELETE'), or batch are handled atomically.
-   */
-  relationships?: RelationshipDefinition[];
-
-  /**
-   * Versioned application schema migrations. Versions must be consecutive integers
-   * starting at 1; each migration is applied once and recorded in schema_migrations.
-   */
-  schemaMigrations?: SchemaMigration[];
-
-  /**
-   * Automatically create tables and columns dynamically on the fly without manual SQL migrations.
-   * Opt-in (default: false). When true, tables in `tables` are created automatically,
-   * and any missing columns are added dynamically on insert/update/pull.
-   */
-  autoSchema?: boolean;
-
-  /**
-   * Primary key column. Default: 'id'
-   */
-  primaryKey?: string;
 
   /**
    * Supabase backend connection options.
@@ -258,90 +222,11 @@ export interface LocalLiteConfig {
   localOnly?: boolean;
 
   /**
-   * Conflict resolution strategy. Default: 'last-write-wins'
-   */
-  conflictResolver?: ConflictStrategy | ConflictResolver;
-
-  /**
-   * Periodic outbox push interval in ms. Default: 5000
-   */
-  pushIntervalMs?: number;
-
-  /**
-   * Periodic remote pull interval in ms. Default: 10000
-   */
-  pullIntervalMs?: number;
-
-  /**
-   * Timeout in milliseconds for remote push/pull requests (0 to disable). Default: 30000
-   */
-  requestTimeoutMs?: number;
-
-  /**
-   * Automatically pause recurring sync timers and listeners when the app is backgrounded
-   * (React Native AppState or Web Page Visibility API), and resume when foregrounded.
-   * Default: true
-   */
-  autoPauseOnBackground?: boolean;
-
-  /**
-   * Retry configuration (number of retries or detailed RetryConfig).
-   */
-  retry?: number | RetryConfig;
-
-  /**
-   * Custom logger or false to silence logs in production.
-   */
-  logger?: SyncLogger | CustomLogger | boolean;
-
-  /**
-   * Minimum log level. Default: 'info'
-   */
-  logLevel?: LogLevel;
-
-  /**
-   * Network status provider. Default: DefaultNetworkStatusProvider
-   */
-  network?: NetworkStatusProvider;
-
-  /**
    * Automatically call client.initialize() and create tables.
    * Default: true
    */
   autoInitialize?: boolean;
 
-  /**
-   * Start automatic sync after initialization. Default: true.
-   * Set false to initialize storage and queue writes without timers or subscriptions.
-   * Call client.syncWorker.start() to enable automatic sync, or push/pull manually.
-   */
-  autoStart?: boolean;
-
-  /**
-   * Explicitly configured JSON column map per table name.
-   */
-  jsonColumns?: Record<string, string[]>;
-
-  /**
-   * Scoped synchronization filter (e.g. { org_id: '...' } or dynamic resolver callback).
-   */
-  syncScope?:
-    | Record<string, any>
-    | (() => Record<string, any> | Promise<Record<string, any>>);
-
-  /**
-   * Stamp an "updated at" column on every local INSERT/UPDATE so reactive queries
-   * (which compare rows by `id` + `updated_at`/`updatedAt`) re-render after offline edits.
-   * Only the local SQLite row is stamped; payloads pushed to the remote are unchanged.
-   * - `true` (default): column inferred from the remote adapter's `updatedAtColumn`, else 'updated_at'
-   * - `string`: explicit column name
-   * - `false`: disabled
-   */
-  touchUpdatedAt?: boolean | string;
-  /**
-   * Options for the fully local, zero-backend authentication engine (`client.auth`).
-   */
-  auth?: LocalAuthEngineOptions;
   /**
    * Direct email delivery configuration (Nodemailer SMTP, Resend, SendGrid, Postmark, or custom HTTP).
    * When set, `local-lite` handles all offline-queued emails directly without needing Convex,
