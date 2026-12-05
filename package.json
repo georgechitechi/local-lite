@@ -218,6 +218,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:isolate": "vitest run --isolate",
+    "test:security": "vitest run tests/local-auth.test.ts tests/security-audit-presence-typed-schema.test.ts tests/server-auth-and-otp.test.ts tests/encryption-backups.test.ts tests/api-keys.test.ts tests/payments.test.ts tests/compression-conflict-queue-tabs-telemetry.test.ts",
     "test:watch": "vitest",
     "test:package": "node scripts/package-smoke.mjs",
     "prepublishOnly": "npm run lint && npm run test && npm run build && npm run lint:package && npm run test:package"

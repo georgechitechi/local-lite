@@ -26,7 +26,11 @@ Built around the **Transactional Outbox Pattern**, `local-lite` ensures instant,
 * **[Maintenance & Data Portability](https://georgechitechi.github.io/local-lite/#/maintenance-portability)** - VACUUM, WAL checkpoints, outbox pruning, and JSON/CSV export/import
 * **[Action Outbox & Email Queue](https://georgechitechi.github.io/local-lite/#/actions-email)** - 0ms offline email queue, Nodemailer/HTTP dispatchers, React Email, and type-safe actions
 * **[Server Endpoints & Self-Hosted Sync](https://georgechitechi.github.io/local-lite/#/server)** - Turnkey sync backend and email relay endpoints for Express & Next.js
-* **[React & Expo Hooks](https://georgechitechi.github.io/local-lite/#/react-hooks)** - `useLiveQuery()`, `useLiveQueries()`, `useLiveRow()`, `useLiveInfiniteQuery()`, `useMutations()`, `useSyncStatus()`, developer inspector tools, and backup/auth hooks
+* **[React & Expo Hooks](https://georgechitechi.github.io/local-lite/#/react-hooks)** - `useLiveQuery()`, `useLiveQueries()`, `useLiveRow()`, `useLiveField()`, `useLiveInfiniteQuery()`, `useMutations()`, `useSyncStatus()`, developer inspector tools, and backup/auth hooks
+* **[Sync Guarantees & Invariants](./docs/sync-guarantees.md)** - Exact delivery semantics, crash boundaries, LWW healing, and adapter contract
+* **[Security Boundaries & Threat Model](./docs/security-boundaries.md)** - Trust boundaries, AES-256-GCM scope, and [SECURITY.md](./SECURITY.md)
+* **[Support Matrix & Versioning](./docs/support-matrix.md)** - Supported runtimes, SQLite drivers, framework bindings, and SemVer policy
+* **[Production Recipes & Limitations](./docs/production-recipes.md)** - Diagnostics, conflict repair, dry-run pruning, and explicit limits
 
 
 ---

@@ -71,6 +71,13 @@ describe('SyncShapeManager & real on-disk multi-device soak test', () => {
       if (ev.operation === 'DELETE') deletedEvents.push(ev.rowId);
     });
 
+    const dryRes = await shapes.pruneTable(client, 'orders', {
+      now,
+      dryRun: true,
+    });
+    expect(dryRes).toEqual({ table: 'orders', evictedCount: 3, dryRun: true });
+    expect(deletedEvents).toEqual([]);
+
     const res = await shapes.pruneTable(client, 'orders', now);
     expect(res.evictedCount).toBe(3); // o-arch, o-old, o-1
     expect(deletedEvents.sort()).toEqual(['o-1', 'o-arch', 'o-old']);

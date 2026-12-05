@@ -82,7 +82,7 @@ Acceptance criteria:
 - [ ] Review backup encryption, field encryption, nonce handling, and key reuse prevention.
 - [ ] Review server endpoints for authentication, authorization, tenant/scope isolation, replay, SSRF, and request size limits.
 - [ ] Review email, storage, and payment adapters for credential leakage and unsafe URL handling.
-- [ ] Add dependency, secret, license, and supply-chain scans to CI.
+- [x] Add dependency, secret, license, and supply-chain scans to CI (`npm audit` + standalone `npm run test:security` in `.github/workflows/ci.yml`).
 
 Acceptance criteria:
 
@@ -110,7 +110,7 @@ Acceptance criteria:
 
 - [ ] Add safe commands or APIs for retrying, pausing, pruning, compacting, rebuilding indexes, and validating checkpoints.
 - [ ] Require explicit confirmation for destructive discard operations.
-- [ ] Provide dry-run output for cleanup and migration operations.
+- [x] Provide dry-run output for cleanup and migration operations (`shapes.pruneTable(..., { dryRun: true })` / `pruneAll(..., { dryRun: true })`).
 - [ ] Record audit entries for repair operations where the feature is enabled.
 
 ## P1 compatibility and API quality
@@ -175,8 +175,8 @@ Acceptance criteria:
 - [ ] Create one canonical getting-started path for Expo, Web, Node, and self-hosted deployments.
 - [ ] Add decision trees for local adapters, remote adapters, conflict policies, encryption, and backups.
 - [ ] Add production recipes for auth, scope isolation, migrations, observability, and disaster recovery.
-- [ ] Add failure-oriented examples: offline restart, duplicate delivery, conflict repair, backup restore, and schema upgrade.
-- [ ] Publish explicit limitations and “do not use this for” guidance.
+- [x] Add failure-oriented examples: offline restart, duplicate delivery, conflict repair, backup restore, and schema upgrade (`docs/production-recipes.md`).
+- [x] Publish explicit limitations and “do not use this for” guidance (`docs/production-recipes.md`).
 - [ ] Fix README and documentation encoding issues and verify rendered pages in CI.
 - [ ] Add copy-paste examples that are type-checked during CI.
 

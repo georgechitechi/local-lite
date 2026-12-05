@@ -31,3 +31,9 @@
   * [🧹 Maintenance & Universal Data Portability](maintenance-portability.md)
   * [📊 Real-World Benchmarks](benchmarks.md)
   * [⚖️ Market Comparison](comparison.md)
+
+* **Production & Trust**
+  * [✅ Sync Guarantees & Invariants](sync-guarantees.md)
+  * [🔒 Security Boundaries & Threat Model](security-boundaries.md)
+  * [🧭 Support Matrix & Versioning](support-matrix.md)
+  * [🛠️ Production Recipes & Limitations](production-recipes.md)

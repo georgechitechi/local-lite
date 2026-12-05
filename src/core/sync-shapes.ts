@@ -64,6 +64,14 @@ export interface SyncShape {
 export interface ShapePruneResult {
   table: string;
   evictedCount: number;
+  dryRun?: boolean;
+}
+
+export interface ShapePruneOptions {
+  /** Override current timestamp (ms). Default: `Date.now()`. */
+  now?: number;
+  /** When true, computes `evictedCount` without deleting any rows or emitting events. */
+  dryRun?: boolean;
 }
 
 /**
@@ -185,10 +193,17 @@ export class SyncShapeManager {
   async pruneTable(
     client: ShapeClientLike,
     table: string,
-    now = Date.now(),
+    nowOrOptions: number | ShapePruneOptions = Date.now(),
   ): Promise<ShapePruneResult> {
+    const now =
+      typeof nowOrOptions === 'number'
+        ? nowOrOptions
+        : (nowOrOptions.now ?? Date.now());
+    const dryRun =
+      typeof nowOrOptions === 'object' && Boolean(nowOrOptions.dryRun);
     const shape = this.shapes.get(table);
-    if (!shape) return { table, evictedCount: 0 };
+    if (!shape)
+      return { table, evictedCount: 0, ...(dryRun ? { dryRun: true } : {}) };
 
     const pk = client.getPrimaryKey();
     const tsCol = shape.timestampColumn ?? 'updated_at';
@@ -299,7 +314,13 @@ export class SyncShapeManager {
       }
     }
 
-    if (evictIds.size === 0) return { table, evictedCount: 0 };
+    if (evictIds.size === 0) {
+      return { table, evictedCount: 0, ...(dryRun ? { dryRun: true } : {}) };
+    }
+
+    if (dryRun) {
+      return { table, evictedCount: evictIds.size, dryRun: true };
+    }
 
     const ids = Array.from(evictIds);
     const CHUNK = 500;
@@ -331,11 +352,11 @@ export class SyncShapeManager {
    */
   async pruneAll(
     client: ShapeClientLike,
-    now = Date.now(),
+    nowOrOptions: number | ShapePruneOptions = Date.now(),
   ): Promise<ShapePruneResult[]> {
     const results: ShapePruneResult[] = [];
     for (const table of this.shapes.keys()) {
-      results.push(await this.pruneTable(client, table, now));
+      results.push(await this.pruneTable(client, table, nowOrOptions));
     }
     return results;
   }
