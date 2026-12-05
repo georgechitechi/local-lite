@@ -49,7 +49,7 @@ export interface FileDriver {
   read(key: string): Promise<Uint8Array | null>;
   delete(key: string): Promise<void>;
   exists(key: string): Promise<boolean>;
-  getUri?(key: string): Promise<string> | string;
+  resolveUri?(key: string): Promise<string> | string;
   copyFrom?(sourceUri: string, key: string): Promise<string>;
   downloadFrom?(remoteUrl: string, key: string): Promise<string>;
   getSize?(key: string): Promise<number>;

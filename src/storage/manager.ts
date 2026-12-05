@@ -266,8 +266,8 @@ export class BlobStorageManager {
   async getLocalUri(key: string): Promise<string | null> {
     const record = await BlobStore.getByKey(this.db, this.tableName, key);
     if (!record) return null;
-    if (typeof this.driver.getUri === 'function') {
-      return await this.driver.getUri(key);
+    if (typeof this.driver.resolveUri === 'function') {
+      return await this.driver.resolveUri(key);
     }
     return record.localPath;
   }

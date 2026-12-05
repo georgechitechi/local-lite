@@ -35,7 +35,7 @@ Checklist and automated review instructions for upgrading apps to the latest ver
   - Enable `compress: true` on `SelfHostedRemoteAdapter` for automatic gzip push compression (~84% smaller payloads).
   - Use `useLiveField(client, table, rowId, field)` from `'local-lite/react'` for 0-SQL single-field subscriptions.
   - Use `client.getDiagnostics()` for redacted support-bundle snapshots (no payloads/secrets).
-  - Drop external `uuid` package in favor of `import { uuidv4, uuidv5 } from 'local-lite/uuid'`.
+  - Drop external `uuid` package in favor of `import { generateUUID, uuidv5 } from 'local-lite/uuid'`.
 
 ## 0.1 Upgrade Checklist (3.3.0 Changes)
 
