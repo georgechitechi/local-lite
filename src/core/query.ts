@@ -155,7 +155,7 @@ export function hasExplicitDeletedFilter(where?: WhereFilter): boolean {
 /**
  * Applies in-memory filtering, sorting, offset, and limit to an array of rows.
  */
-export function applyQueryOptions<T = any>(
+export function applyQueryOptions<T = unknown>(
   rows: T[],
   options?: QueryOptions,
 ): T[] {

@@ -17,7 +17,7 @@ export interface KVStoreSetSecretOptions extends KVStoreSetOptions {
   passphrase: string;
 }
 
-export interface KVStoreRecord<T = any> {
+export interface KVStoreRecord<T = unknown> {
   key: string;
   value: T;
   type: 'string' | 'number' | 'boolean' | 'json' | 'encrypted';

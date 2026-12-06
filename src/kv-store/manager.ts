@@ -85,7 +85,7 @@ export class KVStoreManager {
   /**
    * Retrieves the value for a key, returning defaultValue if not found or expired.
    */
-  async get<T = any>(key: string, defaultValue?: T): Promise<T | undefined> {
+  async get<T = unknown>(key: string, defaultValue?: T): Promise<T | undefined> {
     const record = await KVStore.get(this.db, this.tableName, key);
     if (!record) return defaultValue;
 
@@ -191,7 +191,7 @@ export class KVStoreManager {
   /**
    * Decrypts and retrieves a stored secret.
    */
-  async getSecret<T = any>(
+  async getSecret<T = unknown>(
     key: string,
     passphrase: string,
     defaultValue?: T,
@@ -205,10 +205,10 @@ export class KVStoreManager {
     }
 
     if (record.type !== 'encrypted') {
-      return record.value;
+      return record.value as T;
     }
 
-    const encryptedBytes = base64UrlDecode(record.value);
+    const encryptedBytes = base64UrlDecode(String(record.value));
     const decryptedBytes = await decryptBackupData(encryptedBytes, passphrase);
     const text = new TextDecoder().decode(decryptedBytes);
     try {

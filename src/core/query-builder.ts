@@ -63,7 +63,7 @@ export interface WithRelationSpec {
   where?: WhereFilter;
 }
 
-export interface PreparedQuery<T = any> {
+export interface PreparedQuery<T = unknown> {
   sql: string;
   params: any[];
   execute(overrideParams?: any[]): Promise<T[]>;
@@ -364,7 +364,7 @@ async function preloadRelations(
       const children = await qb.execute();
       const grouped = new Map<any, any[]>();
       for (const child of children) {
-        const fkVal = child?.[foreignKey];
+        const fkVal = (child as Record<string, unknown>)?.[foreignKey];
         let bucket = grouped.get(fkVal);
         if (!bucket) {
           bucket = [];
@@ -395,7 +395,7 @@ async function preloadRelations(
       const parents = await qb.execute();
       const byKey = new Map<any, any>();
       for (const p of parents) {
-        byKey.set(p?.[localKey], p);
+        byKey.set((p as Record<string, unknown>)?.[localKey], p);
       }
       for (const r of rows) {
         r[propName] = byKey.get(r?.[foreignKey]) ?? null;
@@ -437,7 +437,7 @@ async function hydrateAndPreload<T>(
  * Fluent, type-safe SQL Query Builder for local-first SQLite operations.
  * Allows writing expressive JavaScript code that compiles and executes high-performance SQL under the hood.
  */
-export class QueryBuilder<T = any> {
+export class QueryBuilder<T = unknown> {
   private client: ClientLike;
   private tableName: string;
   private selectCols: string[] = ['*'];

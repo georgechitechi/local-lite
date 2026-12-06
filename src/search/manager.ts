@@ -108,7 +108,7 @@ export class SearchManager {
   /**
    * Executes a full-text search query, returning ranked matches with optional snippets and hydrated rows.
    */
-  async query<T = any>(
+  async query<T = unknown>(
     table: string,
     queryText: string,
     options: SearchQueryOptions = {},

@@ -78,7 +78,7 @@ export class ActionManager {
   /**
    * Enqueues an asynchronous action with offline durability and idempotency checks.
    */
-  async enqueue<TPayload = any, TResult = any>(
+  async enqueue<TPayload = unknown, TResult = unknown>(
     opts: EnqueueActionOptions<TPayload>,
   ): Promise<ActionRecord<TPayload, TResult>> {
     if (!opts.action || typeof opts.action !== 'string') {
@@ -191,7 +191,7 @@ export class ActionManager {
   /**
    * Registers a type-safe action definition with optional runtime schema validation.
    */
-  defineAction<TPayload = any, TResult = any>(
+  defineAction<TPayload = unknown, TResult = unknown>(
     definition: ActionDefinition<TPayload, TResult>,
   ): () => void {
     if (!definition.name) {
@@ -212,7 +212,7 @@ export class ActionManager {
    * Registers a local executor for a specific action name.
    * Returns an unregister function.
    */
-  registerHandler<TPayload = any, TResult = any>(
+  registerHandler<TPayload = unknown, TResult = unknown>(
     action: string,
     handler: ActionHandler<TPayload, TResult>,
   ): () => void {

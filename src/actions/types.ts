@@ -2,7 +2,7 @@ import { LocalDBAdapter } from '../adapters/local/index.js';
 import { CustomLogger } from '../utils/logger.js';
 import { NetworkStatusProvider } from '../core/types.js';
 
-export type ActionSchemaValidator<T = any> =
+export type ActionSchemaValidator<T = unknown> =
   | ((payload: unknown) => T | boolean | Promise<T | boolean>)
   | {
       parse: (val: unknown) => T;
@@ -11,7 +11,7 @@ export type ActionSchemaValidator<T = any> =
       safeParse: (val: unknown) => { success: boolean; data?: T; error?: any };
     };
 
-export interface ActionDefinition<TPayload = any, TResult = any> {
+export interface ActionDefinition<TPayload = unknown, TResult = unknown> {
   name: string;
   schema?: ActionSchemaValidator<TPayload>;
   handler?: ActionHandler<TPayload, TResult>;
@@ -22,7 +22,7 @@ export interface ActionDefinition<TPayload = any, TResult = any> {
 export type ActionStatus =
   'PENDING' | 'EXECUTING' | 'COMPLETED' | 'FAILED' | 'EXPIRED' | 'CANCELLED';
 
-export interface ActionRecord<TPayload = any, TResult = any> {
+export interface ActionRecord<TPayload = unknown, TResult = unknown> {
   id: string;
   action: string;
   payload: TPayload;
@@ -37,7 +37,7 @@ export interface ActionRecord<TPayload = any, TResult = any> {
   result?: TResult | null;
 }
 
-export interface EnqueueActionOptions<TPayload = any> {
+export interface EnqueueActionOptions<TPayload = unknown> {
   action: string;
   payload: TPayload;
   idempotencyKey?: string | null;
@@ -51,7 +51,7 @@ export interface ActionHandlerContext {
   isOnline: () => Promise<boolean>;
 }
 
-export type ActionHandler<TPayload = any, TResult = any> = (
+export type ActionHandler<TPayload = unknown, TResult = unknown> = (
   action: ActionRecord<TPayload, TResult>,
   context: ActionHandlerContext,
 ) => Promise<TResult | void> | TResult | void;
