@@ -887,9 +887,12 @@ export async function runSQLiteBenchmark(
           table: '_sync_bench_temp',
           columns: ['title'],
         });
-        const ftsRows = await client.findMany('_sync_bench_temp', {
+        const ftsRows = await client.findMany<{ id: string } & Record<string, unknown>>(
+          '_sync_bench_temp',
+          {
           limit: 100,
-        });
+          },
+        );
         await client.search.rebuildIndex('_sync_bench_temp', ftsRows);
         for (let i = 0; i < 20; i++) {
           await client.search.query('_sync_bench_temp', 'Batch', { limit: 20 });

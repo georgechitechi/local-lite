@@ -1,4 +1,4 @@
-export interface PresencePeer<TState = Record<string, any>> {
+export interface PresencePeer<TState = Record<string, unknown>> {
   peerId: string;
   state: TState;
   lastSeen: number;
@@ -52,7 +52,7 @@ export function createBroadcastPresenceTransport(
 /**
  * Ephemeral, non-persisted presence channel for live cursors, typing indicators, and active record locks.
  */
-export class PresenceChannel<TState = Record<string, any>> {
+export class PresenceChannel<TState = Record<string, unknown>> {
   readonly room: string;
   readonly peerId: string;
   private ttlMs: number;

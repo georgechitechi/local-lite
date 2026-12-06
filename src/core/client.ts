@@ -678,7 +678,7 @@ export class TransactionalClient {
     await this.mutate(tableName, rowId, 'DELETE', null, options);
   }
 
-  async findById<T = any>(
+  async findById<T = Record<string, unknown>>(
     tableName: string,
     id: string,
     options?: { includeDeleted?: boolean },
@@ -693,7 +693,7 @@ export class TransactionalClient {
     );
   }
 
-  async findByIds<T = any>(
+  async findByIds<T = Record<string, unknown>>(
     tableName: string,
     ids: string[],
     options?: { includeDeleted?: boolean },
@@ -708,7 +708,7 @@ export class TransactionalClient {
     );
   }
 
-  async findMany<T = any>(
+  async findMany<T = Record<string, unknown>>(
     tableName: string,
     options?: QueryOptions,
   ): Promise<T[]> {
@@ -725,11 +725,11 @@ export class TransactionalClient {
     return this.from<T>(tableName).applyOptions(options).execute();
   }
 
-  async query<T = any>(sql: string, params: any[] = []): Promise<T[]> {
+  async query<T = Record<string, unknown>>(sql: string, params: any[] = []): Promise<T[]> {
     return (await this.tx.execute(sql, params)) as T[];
   }
 
-  from<T = any>(tableName: string): QueryBuilder<T> {
+  from<T = Record<string, unknown>>(tableName: string): QueryBuilder<T> {
     return new QueryBuilder<T>(this, tableName);
   }
 
@@ -1023,7 +1023,7 @@ export class LocalFirstClient {
    * Creates an ephemeral PresenceChannel scoped to `room` that is automatically
    * disposed when `client.close()` is called.
    */
-  presence<TState = Record<string, any>>(
+  presence<TState = Record<string, unknown>>(
     room: string,
     options?: Omit<PresenceChannelOptions, 'room' | 'peerId'> & {
       peerId?: string;
@@ -1046,7 +1046,7 @@ export class LocalFirstClient {
    * Invokes a remote function, action, or RPC through the configured remote backend adapter.
    * Works seamlessly across Convex actions/mutations, Supabase Edge Functions/RPC, etc.
    */
-  async call<T = any>(functionName: string, args: any = {}): Promise<T> {
+  async call<T = unknown>(functionName: string, args: any = {}): Promise<T> {
     if (!this.remote || typeof this.remote.call !== 'function') {
       throw new Error(
         `The current remote adapter does not support remote function calls (call).`,
@@ -1058,7 +1058,7 @@ export class LocalFirstClient {
   /**
    * Executes a remote query through the configured remote backend adapter.
    */
-  async queryRemote<T = any>(queryName: string, args: any = {}): Promise<T> {
+  async queryRemote<T = unknown>(queryName: string, args: any = {}): Promise<T> {
     if (!this.remote || typeof this.remote.queryRemote !== 'function') {
       throw new Error(
         `The current remote adapter does not support remote queries (queryRemote).`,
@@ -1127,7 +1127,7 @@ export class LocalFirstClient {
   /**
    * Automatically deserializes JSON string columns into JavaScript objects/arrays.
    */
-  hydrateRow<T = any>(tableName: string, row: any): T {
+  hydrateRow<T = Record<string, unknown>>(tableName: string, row: any): T {
     if (!row || typeof row !== 'object') return row;
     const cols = this.jsonColumns[tableName];
     if (cols && cols.length > 0) {
@@ -1829,7 +1829,7 @@ export class LocalFirstClient {
    * Executes a raw relational SQL query with parameters directly against SQLite.
    * Enables complex multi-table JOINs, GROUP BY aggregations (COUNT, SUM, AVG), CTEs, and window functions.
    */
-  async query<T = any>(sql: string, params: any[] = []): Promise<T[]> {
+  async query<T = Record<string, unknown>>(sql: string, params: any[] = []): Promise<T[]> {
     if (this.slowQueryThresholdMs === undefined && !this.onSlowQuery) {
       return (await this.db.execute(sql, params)) as T[];
     }
@@ -1873,7 +1873,7 @@ export class LocalFirstClient {
    *   .select('contracts.id', 'contracts.rent_amount', 'houses.house_number', 'tenants.name')
    *   .execute();
    */
-  from<T = any>(tableName: string): QueryBuilder<T> {
+  from<T = Record<string, unknown>>(tableName: string): QueryBuilder<T> {
     return new QueryBuilder<T>(this, tableName);
   }
 
@@ -2005,7 +2005,7 @@ export class LocalFirstClient {
     return result;
   }
 
-  async findMany<T = any>(
+  async findMany<T = Record<string, unknown>>(
     tableName: string,
     options?: QueryOptions,
   ): Promise<T[]> {
@@ -2076,7 +2076,7 @@ export class LocalFirstClient {
    * Example:
    * const tenant = await client.findById('tenants', 'ten-1');
    */
-  async findById<T = any>(
+  async findById<T = Record<string, unknown>>(
     tableName: string,
     id: string,
     options?: { includeDeleted?: boolean },
@@ -2091,7 +2091,7 @@ export class LocalFirstClient {
     );
   }
 
-  async findByIds<T = any>(
+  async findByIds<T = Record<string, unknown>>(
     tableName: string,
     ids: string[],
     options?: { includeDeleted?: boolean },

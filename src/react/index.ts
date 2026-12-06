@@ -226,7 +226,7 @@ function shouldInvalidateLiveQuery(
  * 3. Custom query callback (advanced raw SQL / joins):
  *    const { data } = useLiveQuery(client, 'todos', (c) => c.db.execute('SELECT ...'));
  */
-export function useLiveQuery<T = any>(
+export function useLiveQuery<T = Record<string, unknown>>(
   client: LocalFirstClient | null | undefined,
   tableName: string,
   queryOrOptions?: LiveQueryFn<T> | QueryOptions,
@@ -313,7 +313,7 @@ export function useLiveQuery<T = any>(
   return { data, refetch, loading };
 }
 
-export type MultiQuerySpec<T = any> =
+export type MultiQuerySpec<T = Record<string, unknown>> =
   string | (QueryOptions & { table?: string }) | LiveQueryFn<T>;
 
 export type MultiQueryInput =
@@ -539,7 +539,7 @@ export function useLiveQueries<
  * Reactive hook to query a single record by primary key with 0ms cache read-through.
  * Automatically re-renders only when this specific row or table changes.
  */
-export function useLiveRow<T = any>(
+export function useLiveRow<T = Record<string, unknown>>(
   client: LocalFirstClient | null | undefined,
   tableName: string,
   rowId: string | null | undefined,
@@ -740,7 +740,7 @@ export interface UseLiveInfiniteQueryResult<T> {
  * Reactive infinite query hook that progressively loads pages of records
  * with live updates when underlying table rows are inserted, updated, or synced.
  */
-export function useLiveInfiniteQuery<T = any>(
+export function useLiveInfiniteQuery<T = Record<string, unknown>>(
   client: LocalFirstClient | null | undefined,
   tableName: string,
   options: InfiniteQueryOptions = {},

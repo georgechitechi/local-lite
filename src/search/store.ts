@@ -51,7 +51,7 @@ export class SearchStore {
     table: string,
     rowId: string,
     columns: string[],
-    values: Record<string, any>,
+    values: Record<string, unknown>,
   ): Promise<void> {
     const ftsTable = getFtsTableName(table);
 
@@ -68,7 +68,7 @@ export class SearchStore {
     table: string,
     rowId: string,
     columns: string[],
-    values: Record<string, any>,
+    values: Record<string, unknown>,
   ): Promise<void> {
     const ftsTable = getFtsTableName(table);
     const cols = ['row_id', ...columns];

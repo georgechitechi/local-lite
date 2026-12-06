@@ -52,7 +52,7 @@ export class SearchManager {
   async indexRecord(
     table: string,
     rowId: string,
-    values: Record<string, any>,
+    values: Record<string, unknown>,
   ): Promise<void> {
     const config = this.indices.get(table);
     const columns = config
@@ -73,7 +73,7 @@ export class SearchManager {
    */
   async rebuildIndex(
     table: string,
-    records: Array<{ id: string } & Record<string, any>>,
+    records: Array<{ id: string } & Record<string, unknown>>,
   ): Promise<void> {
     const config = this.indices.get(table);
     if (!config) {
