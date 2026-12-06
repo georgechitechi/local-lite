@@ -35,6 +35,7 @@ export function createOutboxWorker(opts: OutboxWorkerOptions): OutboxWorker {
   const maxAttempts = Math.max(1, opts.maxAttempts ?? 5);
   const pollIntervalMs = Math.max(100, opts.pollIntervalMs ?? 2000);
   const batchSize = Math.max(1, Math.min(200, opts.batchSize ?? 50));
+  const claimLeaseMs = 5 * 60_000;
   const handlerMap =
     opts.handlers instanceof Map
       ? opts.handlers
@@ -60,11 +61,25 @@ export function createOutboxWorker(opts: OutboxWorkerOptions): OutboxWorker {
         attempts: number;
       }>(
         `SELECT id, topic, payload_json, attempts FROM ${q('_server_outbox')} ` +
-          `WHERE status = ? AND next_attempt_at <= ? ORDER BY created_at ASC LIMIT ${batchSize}`,
-        ['pending', now],
+          `WHERE status IN (?, ?) AND next_attempt_at <= ? ORDER BY created_at ASC LIMIT ${batchSize}`,
+        ['pending', 'processing', now],
       );
 
       for (const r of rows) {
+        const claimed = await db.execute(
+          `UPDATE ${q('_server_outbox')} SET status = ?, next_attempt_at = ? ` +
+            `WHERE id = ? AND status IN (?, ?) AND next_attempt_at <= ?`,
+          [
+            'processing',
+            now + claimLeaseMs,
+            String(r.id),
+            'pending',
+            'processing',
+            now,
+          ],
+        );
+        if ((claimed.affectedRows ?? 0) !== 1) continue;
+
         processed += 1;
         let payload: unknown = null;
         try {
@@ -80,29 +95,37 @@ export function createOutboxWorker(opts: OutboxWorkerOptions): OutboxWorker {
         };
         const handler = handlerMap.get(record.topic) ?? handlerMap.get('*');
         try {
-          if (handler) {
-            await handler(record);
+          if (!handler) {
+            throw new Error(`No outbox handler registered for topic "${record.topic}".`);
           }
+          await handler(record);
           await db.execute(
-            `UPDATE ${q('_server_outbox')} SET status = ?, delivered_at = ? WHERE id = ?`,
-            ['delivered', Date.now(), record.id],
+            `UPDATE ${q('_server_outbox')} SET status = ?, delivered_at = ? ` +
+              `WHERE id = ? AND status = ?`,
+            ['delivered', Date.now(), record.id, 'processing'],
           );
           delivered += 1;
         } catch (err) {
           failed += 1;
-          opts.onError?.(err, record);
+          try {
+            opts.onError?.(err, record);
+          } catch {
+            // Error reporting must not prevent durable retry bookkeeping.
+          }
           const nextAttempts = record.attempts + 1;
           const dead = nextAttempts >= maxAttempts;
           const backoffMs = Math.min(5_000 * 2 ** record.attempts, 3_600_000);
           const errMsg = err instanceof Error ? err.message : String(err);
           await db.execute(
-            `UPDATE ${q('_server_outbox')} SET status = ?, attempts = ?, next_attempt_at = ?, last_error = ? WHERE id = ?`,
+            `UPDATE ${q('_server_outbox')} SET status = ?, attempts = ?, next_attempt_at = ?, last_error = ? ` +
+              `WHERE id = ? AND status = ?`,
             [
               dead ? 'dead_letter' : 'pending',
               nextAttempts,
               Date.now() + backoffMs,
               errMsg.slice(0, 1000),
               record.id,
+              'processing',
             ],
           );
         }

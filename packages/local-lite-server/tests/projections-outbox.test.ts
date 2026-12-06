@@ -47,15 +47,16 @@ function createProjectionDb() {
         return r ? [r] : [];
       }
       if (sql.includes('FROM `_server_outbox`')) {
-        const status = params[0];
-        const now = Number(params[1]);
+        const statuses = new Set([params[0], params[1]]);
+        const now = Number(params[2]);
         return [...outbox.values()].filter(
-          (r) => r.status === status && r.next_attempt_at <= now,
+          (r) => statuses.has(r.status) && r.next_attempt_at <= now,
         );
       }
       return [];
     },
     execute: async (sql: string, params: any[] = []) => {
+      let affectedRows = 1;
       if (sql.startsWith('UPDATE `_server_sync_clock`')) {
         checkpoint = Number(params[0]);
       } else if (sql.startsWith('INSERT INTO `payments`')) {
@@ -94,22 +95,29 @@ function createProjectionDb() {
           last_error: null,
           delivered_at: null,
         });
+      } else if (sql.startsWith('UPDATE `_server_outbox` SET status = ?, next_attempt_at = ?')) {
+        const r = outbox.get(params[2]);
+        affectedRows = r && (r.status === params[3] || r.status === params[4]) && r.next_attempt_at <= params[5] ? 1 : 0;
+        if (affectedRows === 1) {
+          r.status = params[0];
+          r.next_attempt_at = params[1];
+        }
       } else if (sql.startsWith('UPDATE `_server_outbox` SET status = ?, delivered_at = ?')) {
         const r = outbox.get(params[2]);
-        if (r) {
+        if (r && r.status === params[3]) {
           r.status = params[0];
           r.delivered_at = params[1];
         }
       } else if (sql.startsWith('UPDATE `_server_outbox` SET status = ?, attempts = ?')) {
         const r = outbox.get(params[4]);
-        if (r) {
+        if (r && r.status === params[5]) {
           r.status = params[0];
           r.attempts = params[1];
           r.next_attempt_at = params[2];
           r.last_error = params[3];
         }
       }
-      return { affectedRows: 1 };
+      return { affectedRows };
     },
     withTransaction: async (fn: any) => fn(ex),
   };
@@ -248,5 +256,62 @@ describe('Incremental SQL Projections & Transactional Outbox', () => {
     expect(r2).toEqual({ processed: 1, delivered: 0, failed: 1 });
     expect(db.outbox.get('ev2').status).toBe('dead_letter');
     expect(db.outbox.get('ev2').last_error).toContain('downstream 500');
+  });
+
+  it('dead-letters events with no matching handler instead of silently delivering them', async () => {
+    const db = createProjectionDb();
+    await db.execute(
+      'INSERT INTO `_server_outbox` (id, topic, payload_json, status, attempts, next_attempt_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      ['ev-missing', 'missing.topic', '{}', 'pending', 0, 100, 100],
+    );
+
+    const worker = createOutboxWorker({ db, handlers: {}, maxAttempts: 1 });
+    const result = await worker.processBatch(200);
+
+    expect(result).toEqual({ processed: 1, delivered: 0, failed: 1 });
+    expect(db.outbox.get('ev-missing').status).toBe('dead_letter');
+    expect(db.outbox.get('ev-missing').last_error).toContain('No outbox handler');
+  });
+
+  it('preserves retry bookkeeping when the error callback throws', async () => {
+    const db = createProjectionDb();
+    await db.execute(
+      'INSERT INTO `_server_outbox` (id, topic, payload_json, status, attempts, next_attempt_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      ['ev-callback', 'callback.fail', '{}', 'pending', 0, 100, 100],
+    );
+
+    const worker = createOutboxWorker({
+      db,
+      maxAttempts: 1,
+      handlers: { 'callback.fail': () => { throw new Error('handler failed'); } },
+      onError: () => { throw new Error('reporting failed'); },
+    });
+    const result = await worker.processBatch(200);
+
+    expect(result).toEqual({ processed: 1, delivered: 0, failed: 1 });
+    expect(db.outbox.get('ev-callback').status).toBe('dead_letter');
+  });
+
+  it('claims an event so separate workers do not deliver it twice', async () => {
+    const db = createProjectionDb();
+    await db.execute(
+      'INSERT INTO `_server_outbox` (id, topic, payload_json, status, attempts, next_attempt_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      ['ev-claim', 'claim.once', '{}', 'pending', 0, 100, 100],
+    );
+    let deliveries = 0;
+    const handler = async () => {
+      deliveries += 1;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    };
+
+    const first = createOutboxWorker({ db, handlers: { 'claim.once': handler } });
+    const second = createOutboxWorker({ db, handlers: { 'claim.once': handler } });
+    const results = await Promise.all([
+      first.processBatch(200),
+      second.processBatch(200),
+    ]);
+
+    expect(deliveries).toBe(1);
+    expect(results.reduce((sum, result) => sum + result.delivered, 0)).toBe(1);
   });
 });
