@@ -85,7 +85,10 @@ export class KVStoreManager {
   /**
    * Retrieves the value for a key, returning defaultValue if not found or expired.
    */
-  async get<T = unknown>(key: string, defaultValue?: T): Promise<T | undefined> {
+  async get<T = unknown>(
+    key: string,
+    defaultValue?: T,
+  ): Promise<T | undefined> {
     const record = await KVStore.get(this.db, this.tableName, key);
     if (!record) return defaultValue;
 

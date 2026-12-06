@@ -725,7 +725,10 @@ export class TransactionalClient {
     return this.from<T>(tableName).applyOptions(options).execute();
   }
 
-  async query<T = Record<string, unknown>>(sql: string, params: any[] = []): Promise<T[]> {
+  async query<T = Record<string, unknown>>(
+    sql: string,
+    params: any[] = [],
+  ): Promise<T[]> {
     return (await this.tx.execute(sql, params)) as T[];
   }
 
@@ -1058,7 +1061,10 @@ export class LocalFirstClient {
   /**
    * Executes a remote query through the configured remote backend adapter.
    */
-  async queryRemote<T = unknown>(queryName: string, args: any = {}): Promise<T> {
+  async queryRemote<T = unknown>(
+    queryName: string,
+    args: any = {},
+  ): Promise<T> {
     if (!this.remote || typeof this.remote.queryRemote !== 'function') {
       throw new Error(
         `The current remote adapter does not support remote queries (queryRemote).`,
@@ -1829,7 +1835,10 @@ export class LocalFirstClient {
    * Executes a raw relational SQL query with parameters directly against SQLite.
    * Enables complex multi-table JOINs, GROUP BY aggregations (COUNT, SUM, AVG), CTEs, and window functions.
    */
-  async query<T = Record<string, unknown>>(sql: string, params: any[] = []): Promise<T[]> {
+  async query<T = Record<string, unknown>>(
+    sql: string,
+    params: any[] = [],
+  ): Promise<T[]> {
     if (this.slowQueryThresholdMs === undefined && !this.onSlowQuery) {
       return (await this.db.execute(sql, params)) as T[];
     }

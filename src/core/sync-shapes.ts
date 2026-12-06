@@ -8,7 +8,10 @@ export interface ShapeClientLike {
   db: LocalDBAdapter;
   events: EventEmitter;
   getPrimaryKey(): string;
-  findMany<T = Record<string, unknown>>(tableName: string, options?: any): Promise<T[]>;
+  findMany<T = Record<string, unknown>>(
+    tableName: string,
+    options?: any,
+  ): Promise<T[]>;
 }
 
 export type DurationUnit = 'ms' | 's' | 'm' | 'h' | 'd' | 'w' | 'y';
