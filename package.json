@@ -30,6 +30,9 @@
   },
   "type": "module",
   "sideEffects": false,
+  "workspaces": [
+    "packages/*"
+  ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
@@ -210,12 +213,15 @@
     "bench:heavy": "npm run build && node --expose-gc benchmarks/run.ts --scale heavy",
     "bench:memory": "npm run build && node --expose-gc benchmarks/run.ts --mode memory",
     "build": "node scripts/build.mjs",
+    "build:all": "npm run build && npm run build --workspace local-lite-server",
+    "release": "node scripts/release.mjs",
     "docs": "node scripts/serve-docs.mjs",
     "example": "npm run --prefix example dev",
     "lint": "npx node-code-cleaner check:all src",
     "lint:fix": "npx node-code-cleaner audit src",
     "lint:package": "publint",
     "test": "vitest run",
+    "test:all": "npm run test && npm run test --workspace local-lite-server",
     "test:coverage": "vitest run --coverage",
     "test:isolate": "vitest run --isolate",
     "test:security": "vitest run tests/local-auth.test.ts tests/security-audit-presence-typed-schema.test.ts tests/server-auth-and-otp.test.ts tests/encryption-backups.test.ts tests/api-keys.test.ts tests/payments.test.ts tests/compression-conflict-queue-tabs-telemetry.test.ts",

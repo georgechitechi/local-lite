@@ -150,6 +150,21 @@ This recovers sync state; it does not repair corrupt SQLite files or cancel hung
 npm install local-lite
 ```
 
+### Monorepo development
+
+This repository also contains the `local-lite-server` workspace package in
+`packages/local-lite-server`. Install dependencies once from the repository
+root, then build or test both packages with:
+
+```bash
+npm install
+npm run build:all
+npm run test:all
+```
+
+To work on one package, use its workspace name, for example
+`npm run build --workspace local-lite-server`.
+
 Peer dependencies (install what you use):
 
 ```bash
