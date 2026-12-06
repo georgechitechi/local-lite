@@ -165,6 +165,16 @@ npm run test:all
 To work on one package, use its workspace name, for example
 `npm run build --workspace local-lite-server`.
 
+Release packages independently:
+
+```bash
+npm run release -- root patch
+npm run release -- workspace local-lite-server patch --dry-run
+```
+
+Use `minor` or `major` instead of `patch` when needed. Package versions are
+not synchronized by these commands.
+
 Peer dependencies (install what you use):
 
 ```bash

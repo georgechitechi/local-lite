@@ -13,12 +13,10 @@ const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT_PACKAGE_PATH = join(ROOT_DIR, 'package.json');
 const LOCKFILE_PATH = join(ROOT_DIR, 'package-lock.json');
 const VERSION_BUMPS = new Set(['patch', 'minor', 'major']);
-const INTERNAL_DEPENDENCY_FIELDS = [
-  'dependencies',
-  'devDependencies',
-  'optionalDependencies',
-  'peerDependencies',
-];
+const TARGET_ALIASES = new Map([
+  ['root', 'local-lite'],
+  ['local-lite', 'local-lite'],
+]);
 
 // ---------------------------------------------------------------------------
 // Entry point
@@ -34,6 +32,7 @@ try {
 function release(options) {
   const rootPackage = readJson(ROOT_PACKAGE_PATH);
   const packages = loadPackages(rootPackage.workspaces);
+  const target = selectTarget(packages, options.target);
   const snapshots = createSnapshots(packages);
   const lockSnapshot = snapshotFile(LOCKFILE_PATH);
 
@@ -47,28 +46,27 @@ function release(options) {
   };
 
   try {
-    bumpRootVersion(options.bump);
+    bumpPackageVersion(target, options.bump);
 
-    const version = readJson(ROOT_PACKAGE_PATH).version;
-    synchronizePackageVersions(packages, version);
-    validateRelease(packages, version);
+    target.data = readJson(target.path);
+    const version = target.data.version;
 
-    runNpm(['run', 'build:all'], 'Build all packages');
-    runNpm(['run', 'test:all'], 'Test all packages');
-    packPackages(packages, version);
+    runNpm(buildArgs(target), `Build ${target.data.name}`);
+    runNpm(testArgs(target), `Test ${target.data.name}`);
+    packPackage(target, version);
 
     if (options.dryRun) {
-      console.log(`Dry run succeeded for ${formatPackages(packages, version)}.`);
+      console.log(`Dry run succeeded for ${target.data.name}@${version}.`);
       return;
     }
 
-    publishPackages(packages, version);
+    publishPackage(target, version);
 
     // The new root version is not available from npm until publishing finishes.
     // Regenerate the lockfile afterward so npm can resolve the newly published version.
     runNpm(['install', '--package-lock-only', '--ignore-scripts'], 'Update package-lock.json');
 
-    console.log(`Published ${formatPackages(packages, version)}.`);
+    console.log(`Published ${target.data.name}@${version}.`);
     console.log(`Create the release commit and tag v${version} when ready.`);
   } catch (error) {
     restore();
@@ -85,11 +83,17 @@ function release(options) {
 function parseArguments(args) {
   const dryRun = args.includes('--dry-run');
   const unknownFlags = args.filter((arg) => arg.startsWith('--') && arg !== '--dry-run');
-  const bump = args.find((arg) => !arg.startsWith('--'));
+  const positional = args.filter((arg) => !arg.startsWith('--'));
+  const isWorkspace = positional[0] === 'workspace';
+  const target = isWorkspace ? positional[1] : positional[0];
+  const bump = isWorkspace ? positional[2] : positional[1];
+  const targetName = TARGET_ALIASES.get(target) ?? target;
 
-  if (unknownFlags.length > 0 || !VERSION_BUMPS.has(bump)) {
+  if (unknownFlags.length > 0 || !targetName || !VERSION_BUMPS.has(bump) || (isWorkspace && !positional[1])) {
     throw new Error(
-      'Usage: npm run release -- <patch|minor|major> [--dry-run]\nExample: npm run release -- minor',
+      'Usage: npm run release -- root <patch|minor|major> [--dry-run]\n' +
+        '   or: npm run release -- workspace <name> <patch|minor|major> [--dry-run]\n' +
+        'Example: npm run release -- workspace local-lite-server patch',
     );
   }
 
@@ -97,7 +101,7 @@ function parseArguments(args) {
     throw new Error('Do not use --dry-run in NODE_ENV=production.');
   }
 
-  return { bump, dryRun };
+  return { target: targetName, bump, dryRun };
 }
 
 function loadPackages(workspaces) {
@@ -107,7 +111,14 @@ function loadPackages(workspaces) {
   return [rootPath, ...workspacePaths].map((path) => ({
     path,
     isRoot: path === rootPath,
+    data: readJson(path),
   }));
+}
+
+function selectTarget(packages, targetName) {
+  const target = packages.find(({ data }) => data.name === targetName);
+  if (!target) throw new Error(`Release target is not configured: ${targetName}`);
+  return target;
 }
 
 function findWorkspacePackagePaths(workspaces) {
@@ -137,39 +148,11 @@ function findWorkspacePackagePaths(workspaces) {
 // Versioning and validation
 // ---------------------------------------------------------------------------
 
-function bumpRootVersion(bump) {
-  runNpm(['version', bump, '--no-git-tag-version', '--ignore-scripts'], `Bump root version (${bump})`);
-}
-
-function synchronizePackageVersions(packages, version) {
-  for (const pkg of packages) {
-    pkg.data = readJson(pkg.path);
-    pkg.data.version = version;
-  }
-
-  const packageNames = new Set(packages.map(({ data }) => data.name));
-  for (const pkg of packages) {
-    syncInternalDependencies(pkg.data, packageNames, version);
-    writeJson(pkg.path, pkg.data);
-  }
-}
-
-function syncInternalDependencies(pkg, packageNames, version) {
-  for (const field of INTERNAL_DEPENDENCY_FIELDS) {
-    for (const packageName of packageNames) {
-      if (pkg[field]?.[packageName]) pkg[field][packageName] = version;
-    }
-  }
-}
-
-function validateRelease(packages, version) {
-  const mismatches = packages
-    .filter(({ data }) => data.version !== version)
-    .map(({ data }) => `${data.name}@${data.version}`);
-
-  if (mismatches.length > 0) {
-    throw new Error(`Package versions are not synchronized: ${mismatches.join(', ')}`);
-  }
+function bumpPackageVersion(pkg, bump) {
+  const args = pkg.isRoot
+    ? ['version', bump, '--no-git-tag-version', '--ignore-scripts']
+    : ['version', bump, '--workspace', pkg.data.name, '--no-git-tag-version', '--ignore-scripts'];
+  runNpm(args, `Bump ${pkg.data.name} version (${bump})`);
 }
 
 function assertGitWorkingTree(dryRun) {
@@ -194,24 +177,22 @@ function assertGitWorkingTree(dryRun) {
 // Build, test, pack, and publish
 // ---------------------------------------------------------------------------
 
-function packPackages(packages, version) {
-  for (const pkg of packages) {
-    const args = pkg.isRoot
-      ? ['pack', '--dry-run']
-      : ['pack', '--dry-run', '--workspace', pkg.data.name];
-    runNpm(args, `Pack ${pkg.data.name}@${version}`);
-  }
+function buildArgs(pkg) {
+  return pkg.isRoot ? ['run', 'build'] : ['run', 'build', '--workspace', pkg.data.name];
 }
 
-function publishPackages(packages, version) {
-  for (const pkg of packages) {
-    const args = pkg.isRoot ? ['publish'] : ['publish', '--workspace', pkg.data.name];
-    runNpm(args, `Publish ${pkg.data.name}@${version}`);
-  }
+function testArgs(pkg) {
+  return pkg.isRoot ? ['run', 'test'] : ['run', 'test', '--workspace', pkg.data.name];
 }
 
-function formatPackages(packages, version) {
-  return packages.map(({ data }) => `${data.name}@${version}`).join(', ');
+function packPackage(pkg, version) {
+  const args = pkg.isRoot ? ['pack', '--dry-run'] : ['pack', '--dry-run', '--workspace', pkg.data.name];
+  runNpm(args, `Pack ${pkg.data.name}@${version}`);
+}
+
+function publishPackage(pkg, version) {
+  const args = pkg.isRoot ? ['publish'] : ['publish', '--workspace', pkg.data.name];
+  runNpm(args, `Publish ${pkg.data.name}@${version}`);
 }
 
 // ---------------------------------------------------------------------------
