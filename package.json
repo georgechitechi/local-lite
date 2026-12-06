@@ -214,6 +214,8 @@
     "bench:memory": "npm run build && node --expose-gc benchmarks/run.ts --mode memory",
     "build": "node scripts/build.mjs",
     "build:all": "npm run build && npm run build --workspace local-lite-server",
+    "typecheck": "tsc --noEmit",
+    "typecheck:all": "npm run typecheck && npm run typecheck --workspace local-lite-server",
     "release": "node scripts/release.mjs",
     "docs": "node scripts/serve-docs.mjs",
     "example": "npm run --prefix example dev",
