@@ -50,7 +50,7 @@ export interface SearchQueryOptions {
   hydrateRow?: boolean;
 }
 
-export interface SearchResult<T = unknown> {
+export interface SearchResult<T = Record<string, unknown>> {
   rowId: string;
   rank: number;
   snippet?: string;

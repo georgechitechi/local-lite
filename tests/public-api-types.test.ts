@@ -6,11 +6,11 @@ import type { SearchResult } from '../src/search/types.js';
 
 describe('public API type defaults', () => {
   it('uses unknown for untyped data returned by generic APIs', () => {
-    expectTypeOf<SearchResult['data']>().toEqualTypeOf<unknown | null | undefined>();
+    expectTypeOf<SearchResult['data']>().toEqualTypeOf<Record<string, unknown> | null | undefined>();
     expectTypeOf<KVStoreRecord['value']>().toEqualTypeOf<unknown>();
     expectTypeOf<ActionRecord['payload']>().toEqualTypeOf<unknown>();
     expectTypeOf<ActionRecord['result']>().toEqualTypeOf<unknown | null | undefined>();
-    expectTypeOf<PreparedQuery['execute']>().returns.toEqualTypeOf<Promise<unknown[]>>();
-    expectTypeOf<QueryBuilder['execute']>().returns.toEqualTypeOf<Promise<unknown[]>>();
+    expectTypeOf<PreparedQuery['execute']>().returns.toEqualTypeOf<Promise<Record<string, unknown>[]>>();
+    expectTypeOf<QueryBuilder['execute']>().returns.toEqualTypeOf<Promise<Record<string, unknown>[]>>();
   });
 });

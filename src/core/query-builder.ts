@@ -63,7 +63,7 @@ export interface WithRelationSpec {
   where?: WhereFilter;
 }
 
-export interface PreparedQuery<T = unknown> {
+export interface PreparedQuery<T = Record<string, unknown>> {
   sql: string;
   params: any[];
   execute(overrideParams?: any[]): Promise<T[]>;
@@ -437,7 +437,7 @@ async function hydrateAndPreload<T>(
  * Fluent, type-safe SQL Query Builder for local-first SQLite operations.
  * Allows writing expressive JavaScript code that compiles and executes high-performance SQL under the hood.
  */
-export class QueryBuilder<T = unknown> {
+export class QueryBuilder<T = Record<string, unknown>> {
   private client: ClientLike;
   private tableName: string;
   private selectCols: string[] = ['*'];
