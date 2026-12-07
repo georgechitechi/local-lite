@@ -8,135 +8,135 @@
 // You should NOT make any changes in this file as it will be overwritten.
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
-import { Route as rootRouteImport } from './routes/__root';
-import { Route as IndexRouteImport } from './routes/index';
-import { Route as BackupsRouteImport } from './routes/backups';
-import { Route as ChangelogRouteImport } from './routes/changelog';
-import { Route as CommandsRouteImport } from './routes/commands';
-import { Route as CronsRouteImport } from './routes/crons';
-import { Route as DataRouteImport } from './routes/data';
-import { Route as EnvRouteImport } from './routes/env';
-import { Route as KeysRouteImport } from './routes/keys';
-import { Route as LensesRouteImport } from './routes/lenses';
-import { Route as OutboxRouteImport } from './routes/outbox';
-import { Route as ProfileRouteImport } from './routes/profile';
-import { Route as SettingsRouteImport } from './routes/settings';
-import { Route as StorageRouteImport } from './routes/storage';
+import { Route as rootRouteImport } from './routes/__root'
+import { Route as IndexRouteImport } from './routes/index'
+import { Route as BackupsRouteImport } from './routes/backups'
+import { Route as ChangelogRouteImport } from './routes/changelog'
+import { Route as CommandsRouteImport } from './routes/commands'
+import { Route as CronsRouteImport } from './routes/crons'
+import { Route as DataRouteImport } from './routes/data'
+import { Route as EnvRouteImport } from './routes/env'
+import { Route as KeysRouteImport } from './routes/keys'
+import { Route as LensesRouteImport } from './routes/lenses'
+import { Route as OutboxRouteImport } from './routes/outbox'
+import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as StorageRouteImport } from './routes/storage'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const BackupsRoute = BackupsRouteImport.update({
   id: '/backups',
   path: '/backups',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const ChangelogRoute = ChangelogRouteImport.update({
   id: '/changelog',
   path: '/changelog',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const CommandsRoute = CommandsRouteImport.update({
   id: '/commands',
   path: '/commands',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const CronsRoute = CronsRouteImport.update({
   id: '/crons',
   path: '/crons',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const DataRoute = DataRouteImport.update({
   id: '/data',
   path: '/data',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const EnvRoute = EnvRouteImport.update({
   id: '/env',
   path: '/env',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const KeysRoute = KeysRouteImport.update({
   id: '/keys',
   path: '/keys',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const LensesRoute = LensesRouteImport.update({
   id: '/lenses',
   path: '/lenses',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const OutboxRoute = OutboxRouteImport.update({
   id: '/outbox',
   path: '/outbox',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const StorageRoute = StorageRouteImport.update({
   id: '/storage',
   path: '/storage',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute;
-  '/backups': typeof BackupsRoute;
-  '/changelog': typeof ChangelogRoute;
-  '/commands': typeof CommandsRoute;
-  '/crons': typeof CronsRoute;
-  '/data': typeof DataRoute;
-  '/env': typeof EnvRoute;
-  '/keys': typeof KeysRoute;
-  '/lenses': typeof LensesRoute;
-  '/outbox': typeof OutboxRoute;
-  '/profile': typeof ProfileRoute;
-  '/settings': typeof SettingsRoute;
-  '/storage': typeof StorageRoute;
+  '/': typeof IndexRoute
+  '/backups': typeof BackupsRoute
+  '/changelog': typeof ChangelogRoute
+  '/commands': typeof CommandsRoute
+  '/crons': typeof CronsRoute
+  '/data': typeof DataRoute
+  '/env': typeof EnvRoute
+  '/keys': typeof KeysRoute
+  '/lenses': typeof LensesRoute
+  '/outbox': typeof OutboxRoute
+  '/profile': typeof ProfileRoute
+  '/settings': typeof SettingsRoute
+  '/storage': typeof StorageRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute;
-  '/backups': typeof BackupsRoute;
-  '/changelog': typeof ChangelogRoute;
-  '/commands': typeof CommandsRoute;
-  '/crons': typeof CronsRoute;
-  '/data': typeof DataRoute;
-  '/env': typeof EnvRoute;
-  '/keys': typeof KeysRoute;
-  '/lenses': typeof LensesRoute;
-  '/outbox': typeof OutboxRoute;
-  '/profile': typeof ProfileRoute;
-  '/settings': typeof SettingsRoute;
-  '/storage': typeof StorageRoute;
+  '/': typeof IndexRoute
+  '/backups': typeof BackupsRoute
+  '/changelog': typeof ChangelogRoute
+  '/commands': typeof CommandsRoute
+  '/crons': typeof CronsRoute
+  '/data': typeof DataRoute
+  '/env': typeof EnvRoute
+  '/keys': typeof KeysRoute
+  '/lenses': typeof LensesRoute
+  '/outbox': typeof OutboxRoute
+  '/profile': typeof ProfileRoute
+  '/settings': typeof SettingsRoute
+  '/storage': typeof StorageRoute
 }
 export interface FileRoutesById {
-  __root__: typeof rootRouteImport;
-  '/': typeof IndexRoute;
-  '/backups': typeof BackupsRoute;
-  '/changelog': typeof ChangelogRoute;
-  '/commands': typeof CommandsRoute;
-  '/crons': typeof CronsRoute;
-  '/data': typeof DataRoute;
-  '/env': typeof EnvRoute;
-  '/keys': typeof KeysRoute;
-  '/lenses': typeof LensesRoute;
-  '/outbox': typeof OutboxRoute;
-  '/profile': typeof ProfileRoute;
-  '/settings': typeof SettingsRoute;
-  '/storage': typeof StorageRoute;
+  __root__: typeof rootRouteImport
+  '/': typeof IndexRoute
+  '/backups': typeof BackupsRoute
+  '/changelog': typeof ChangelogRoute
+  '/commands': typeof CommandsRoute
+  '/crons': typeof CronsRoute
+  '/data': typeof DataRoute
+  '/env': typeof EnvRoute
+  '/keys': typeof KeysRoute
+  '/lenses': typeof LensesRoute
+  '/outbox': typeof OutboxRoute
+  '/profile': typeof ProfileRoute
+  '/settings': typeof SettingsRoute
+  '/storage': typeof StorageRoute
 }
 export interface FileRouteTypes {
-  fileRoutesByFullPath: FileRoutesByFullPath;
+  fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/backups'
@@ -150,8 +150,8 @@ export interface FileRouteTypes {
     | '/outbox'
     | '/profile'
     | '/settings'
-    | '/storage';
-  fileRoutesByTo: FileRoutesByTo;
+    | '/storage'
+  fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/backups'
@@ -165,7 +165,7 @@ export interface FileRouteTypes {
     | '/outbox'
     | '/profile'
     | '/settings'
-    | '/storage';
+    | '/storage'
   id:
     | '__root__'
     | '/'
@@ -180,118 +180,118 @@ export interface FileRouteTypes {
     | '/outbox'
     | '/profile'
     | '/settings'
-    | '/storage';
-  fileRoutesById: FileRoutesById;
+    | '/storage'
+  fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute;
-  BackupsRoute: typeof BackupsRoute;
-  ChangelogRoute: typeof ChangelogRoute;
-  CommandsRoute: typeof CommandsRoute;
-  CronsRoute: typeof CronsRoute;
-  DataRoute: typeof DataRoute;
-  EnvRoute: typeof EnvRoute;
-  KeysRoute: typeof KeysRoute;
-  LensesRoute: typeof LensesRoute;
-  OutboxRoute: typeof OutboxRoute;
-  ProfileRoute: typeof ProfileRoute;
-  SettingsRoute: typeof SettingsRoute;
-  StorageRoute: typeof StorageRoute;
+  IndexRoute: typeof IndexRoute
+  BackupsRoute: typeof BackupsRoute
+  ChangelogRoute: typeof ChangelogRoute
+  CommandsRoute: typeof CommandsRoute
+  CronsRoute: typeof CronsRoute
+  DataRoute: typeof DataRoute
+  EnvRoute: typeof EnvRoute
+  KeysRoute: typeof KeysRoute
+  LensesRoute: typeof LensesRoute
+  OutboxRoute: typeof OutboxRoute
+  ProfileRoute: typeof ProfileRoute
+  SettingsRoute: typeof SettingsRoute
+  StorageRoute: typeof StorageRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
     '/': {
-      id: '/';
-      path: '/';
-      fullPath: '/';
-      preLoaderRoute: typeof IndexRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/backups': {
-      id: '/backups';
-      path: '/backups';
-      fullPath: '/backups';
-      preLoaderRoute: typeof BackupsRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/backups'
+      path: '/backups'
+      fullPath: '/backups'
+      preLoaderRoute: typeof BackupsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/changelog': {
-      id: '/changelog';
-      path: '/changelog';
-      fullPath: '/changelog';
-      preLoaderRoute: typeof ChangelogRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/changelog'
+      path: '/changelog'
+      fullPath: '/changelog'
+      preLoaderRoute: typeof ChangelogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/commands': {
-      id: '/commands';
-      path: '/commands';
-      fullPath: '/commands';
-      preLoaderRoute: typeof CommandsRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/commands'
+      path: '/commands'
+      fullPath: '/commands'
+      preLoaderRoute: typeof CommandsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/crons': {
-      id: '/crons';
-      path: '/crons';
-      fullPath: '/crons';
-      preLoaderRoute: typeof CronsRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/crons'
+      path: '/crons'
+      fullPath: '/crons'
+      preLoaderRoute: typeof CronsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/data': {
-      id: '/data';
-      path: '/data';
-      fullPath: '/data';
-      preLoaderRoute: typeof DataRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/data'
+      path: '/data'
+      fullPath: '/data'
+      preLoaderRoute: typeof DataRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/env': {
-      id: '/env';
-      path: '/env';
-      fullPath: '/env';
-      preLoaderRoute: typeof EnvRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/env'
+      path: '/env'
+      fullPath: '/env'
+      preLoaderRoute: typeof EnvRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/keys': {
-      id: '/keys';
-      path: '/keys';
-      fullPath: '/keys';
-      preLoaderRoute: typeof KeysRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/keys'
+      path: '/keys'
+      fullPath: '/keys'
+      preLoaderRoute: typeof KeysRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lenses': {
-      id: '/lenses';
-      path: '/lenses';
-      fullPath: '/lenses';
-      preLoaderRoute: typeof LensesRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/lenses'
+      path: '/lenses'
+      fullPath: '/lenses'
+      preLoaderRoute: typeof LensesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/outbox': {
-      id: '/outbox';
-      path: '/outbox';
-      fullPath: '/outbox';
-      preLoaderRoute: typeof OutboxRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/outbox'
+      path: '/outbox'
+      fullPath: '/outbox'
+      preLoaderRoute: typeof OutboxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile': {
-      id: '/profile';
-      path: '/profile';
-      fullPath: '/profile';
-      preLoaderRoute: typeof ProfileRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings': {
-      id: '/settings';
-      path: '/settings';
-      fullPath: '/settings';
-      preLoaderRoute: typeof SettingsRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/storage': {
-      id: '/storage';
-      path: '/storage';
-      fullPath: '/storage';
-      preLoaderRoute: typeof StorageRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/storage'
+      path: '/storage'
+      fullPath: '/storage'
+      preLoaderRoute: typeof StorageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -309,7 +309,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileRoute: ProfileRoute,
   SettingsRoute: SettingsRoute,
   StorageRoute: StorageRoute,
-};
+}
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
-  ._addFileTypes<FileRouteTypes>();
+  ._addFileTypes<FileRouteTypes>()
