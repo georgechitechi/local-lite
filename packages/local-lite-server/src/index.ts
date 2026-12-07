@@ -69,3 +69,6 @@ export type {
 } from './services/routes.js';
 export { loadSettings } from './config.js';
 export type { ServerSettings } from './config.js';
+export { createDatabase, ensureDatabaseExists } from './db/client.js';
+export type { Database } from './db/client.js';
+export type { AppDialect } from './config.js';

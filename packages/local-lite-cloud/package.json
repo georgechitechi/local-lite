@@ -15,14 +15,20 @@
       "default": "./dist/index.js"
     }
   },
-  "files": ["dist", "README.md", "LICENSE"],
+  "bin": {
+    "local-lite-cloud": "dist/cli.js"
+  },
+  "files": ["dist", "bin", "README.md", "LICENSE"],
   "dependencies": {
-    "local-lite": "^4.0.0"
+    "local-lite": "^4.0.0",
+    "local-lite-server": "^0.2.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prestart": "npm run build",
+    "start": "node dist/cli.js start"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
