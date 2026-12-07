@@ -336,7 +336,7 @@ export function dashboardRoutes(deps: {
           const searchCols = ['id', ...Object.keys(fields).filter((k) => String(fields[k]).includes('string'))];
           const like = `%${search}%`;
           clauses.push(`(${searchCols.map((c) => `LOWER(${q(c)}) LIKE ?`).join(' OR ')})`);
-          for (const _ of searchCols) params.push(like);
+          for ( of searchCols) params.push(like);
         }
         const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
         const countRows = await db.query<{ n?: number }>(

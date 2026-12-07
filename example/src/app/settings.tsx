@@ -205,18 +205,78 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  content: { padding: 16, gap: 12 },
-  banner: { backgroundColor: '#0f172a', padding: 14, borderRadius: 12, gap: 4 },
-  bannerTitle: { color: '#ffffff', fontSize: 17, fontWeight: '700' },
-  bannerSub: { color: '#94a3b8', fontSize: 12 },
-  statusText: { color: '#38bdf8', fontSize: 12, marginTop: 4 },
-  card: { backgroundColor: '#ffffff', padding: 14, borderRadius: 12, borderWidth: 1, borderColor: '#e2e8f0', gap: 10 },
-  cardTitle: { fontSize: 14, fontWeight: '700', color: '#0f172a' },
-  primaryBtn: { backgroundColor: '#0284c7', paddingVertical: 11, borderRadius: 8, alignItems: 'center' },
-  primaryBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 13 },
-  secondaryBtn: { backgroundColor: '#e2e8f0', paddingVertical: 11, borderRadius: 8, alignItems: 'center' },
-  secondaryBtnText: { color: '#0f172a', fontWeight: '600', fontSize: 13 },
-  dangerBtn: { backgroundColor: '#fee2e2', paddingVertical: 11, borderRadius: 8, alignItems: 'center' },
-  dangerBtnText: { color: '#dc2626', fontWeight: '700', fontSize: 13 },
+  container: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+  },
+  content: {
+    padding: 16,
+    gap: 12,
+  },
+  banner: {
+    backgroundColor: '#0f172a',
+    padding: 14,
+    borderRadius: 12,
+    gap: 4,
+  },
+  bannerTitle: {
+    color: '#ffffff',
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  bannerSub: {
+    color: '#94a3b8',
+    fontSize: 12,
+  },
+  statusText: {
+    color: '#38bdf8',
+    fontSize: 12,
+    marginTop: 4,
+  },
+  card: {
+    backgroundColor: '#ffffff',
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    gap: 10,
+  },
+  cardTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  primaryBtn: {
+    backgroundColor: '#0284c7',
+    paddingVertical: 11,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  primaryBtnText: {
+    color: '#ffffff',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  secondaryBtn: {
+    backgroundColor: '#e2e8f0',
+    paddingVertical: 11,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  secondaryBtnText: {
+    color: '#0f172a',
+    fontWeight: '600',
+    fontSize: 13,
+  },
+  dangerBtn: {
+    backgroundColor: '#fee2e2',
+    paddingVertical: 11,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  dangerBtnText: {
+    color: '#dc2626',
+    fontWeight: '700',
+    fontSize: 13,
+  },
 });

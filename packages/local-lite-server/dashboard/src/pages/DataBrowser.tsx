@@ -311,7 +311,7 @@ export function DataBrowser({
   };
 
   const openEdit = (row: Record<string, any>) => {
-    const { id: _id, updated_at: _u, deleted: _d, ...rest } = row;
+    const { ...rest } = row;
     setEditingId(String(row.id));
     setFormData(rest);
     setJsonText(JSON.stringify(rest, null, 2));

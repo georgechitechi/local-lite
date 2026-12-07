@@ -131,20 +131,87 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  content: { padding: 16, gap: 12 },
-  statsCard: { backgroundColor: '#0f172a', padding: 14, borderRadius: 14, gap: 10 },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  statsHeader: { color: '#ffffff', fontSize: 16, fontWeight: '700' },
-  syncBadge: { color: '#94a3b8', fontSize: 12, fontWeight: '600' },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  statBox: { flexBasis: '48%', flexGrow: 1, backgroundColor: '#1e293b', padding: 10, borderRadius: 10 },
-  statValue: { color: '#ffffff', fontSize: 16, fontWeight: '800' },
-  statLabel: { color: '#94a3b8', fontSize: 11, marginTop: 2 },
-  card: { backgroundColor: '#ffffff', padding: 14, borderRadius: 12, borderWidth: 1, borderColor: '#e2e8f0', gap: 8 },
-  cardTitle: { fontSize: 14, fontWeight: '700', color: '#0f172a' },
-  emptyText: { fontSize: 12, color: '#64748b' },
-  listRow: { paddingTop: 8, borderTopWidth: 1, borderTopColor: '#f1f5f9', gap: 2 },
-  itemTitle: { fontSize: 14, fontWeight: '600', color: '#1e293b' },
-  itemMeta: { fontSize: 12, color: '#64748b' },
+  container: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+  },
+  content: {
+    padding: 16,
+    gap: 12,
+  },
+  statsCard: {
+    backgroundColor: '#0f172a',
+    padding: 14,
+    borderRadius: 14,
+    gap: 10,
+  },
+  rowBetween: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  statsHeader: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  syncBadge: {
+    color: '#94a3b8',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  statsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  statBox: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    backgroundColor: '#1e293b',
+    padding: 10,
+    borderRadius: 10,
+  },
+  statValue: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  statLabel: {
+    color: '#94a3b8',
+    fontSize: 11,
+    marginTop: 2,
+  },
+  card: {
+    backgroundColor: '#ffffff',
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    gap: 8,
+  },
+  cardTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  emptyText: {
+    fontSize: 12,
+    color: '#64748b',
+  },
+  listRow: {
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+    gap: 2,
+  },
+  itemTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1e293b',
+  },
+  itemMeta: {
+    fontSize: 12,
+    color: '#64748b',
+  },
 });
