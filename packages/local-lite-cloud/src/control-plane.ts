@@ -6,7 +6,9 @@ import type { CloudProject, CloudProjectStatus, CloudScope } from './index.js';
 export interface CloudControlPlaneOptions {
   db: SqlExecutor;
   /** Administrative bearer token for the self-hosted control plane. */
-  adminToken: string;
+  adminToken?: string;
+  /** Disable authentication only for local development. Defaults to true. */
+  requireAuth?: boolean;
   /** Prefix for control-plane routes. Defaults to `/v1`. */
   basePath?: string;
 }
@@ -133,7 +135,8 @@ export function createCloudControlPlane(
   options: CloudControlPlaneOptions,
 ): CloudControlPlane {
   if (!options.db) throw new TypeError('A SQL executor is required.');
-  if (options.adminToken.trim().length < 16) {
+  const requireAuth = options.requireAuth !== false;
+  if (requireAuth && (!options.adminToken || options.adminToken.trim().length < 16)) {
     throw new TypeError('adminToken must contain at least 16 characters.');
   }
   const basePath = options.basePath?.replace(/\/$/, '') || '/v1';
@@ -141,6 +144,7 @@ export function createCloudControlPlane(
   const q = (name: string) => quoteIdent(name, db.dialect);
 
   const authenticate = (request: Request): void => {
+    if (!requireAuth) return;
     const value = request.headers.get('authorization');
     if (value !== `Bearer ${options.adminToken}`) {
       throw new HttpError(401, 'Unauthorized.');

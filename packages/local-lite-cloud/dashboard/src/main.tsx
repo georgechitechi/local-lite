@@ -13,13 +13,14 @@ class ApiRequestError extends Error {
 }
 
 const API = import.meta.env.VITE_CLOUD_API_URL || '/v1';
+const AUTH_REQUIRED = import.meta.env.VITE_CLOUD_AUTH !== 'false';
 
 function useCloudApi(token: string) {
   return useMemo(() => async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
     const response = await fetch(`${API}${path}`, {
       ...init,
       headers: {
-        Authorization: `Bearer ${token}`,
+        ...(AUTH_REQUIRED && token ? { Authorization: `Bearer ${token}` } : {}),
         'Content-Type': 'application/json',
         ...init.headers,
       },
@@ -31,7 +32,7 @@ function useCloudApi(token: string) {
 }
 
 function App() {
-  const [token, setToken] = useState(() => localStorage.getItem('ll-cloud-token') || '');
+  const [token, setToken] = useState(() => AUTH_REQUIRED ? localStorage.getItem('ll-cloud-token') || '' : 'local-no-auth');
   const [draftToken, setDraftToken] = useState(token);
   const [projects, setProjects] = useState<Project[]>([]);
   const [selected, setSelected] = useState<Project | null>(null);
