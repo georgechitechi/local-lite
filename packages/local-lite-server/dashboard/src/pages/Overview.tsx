@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Copy, Cpu, Database, History, Layers, MailCheck, Radio, ShieldCheck } from 'lucide-react';
+import {
+  Copy,
+  Cpu,
+  Database,
+  History,
+  Layers,
+  MailCheck,
+  Radio,
+  ShieldCheck,
+} from 'lucide-react';
 import { type StatsPayload } from '../api';
 import { PageCard } from '../components/PageCard';
 
@@ -90,7 +99,8 @@ export function Overview({
           </button>
           <div className="flex w-full flex-wrap items-center gap-1.5 text-xs text-[#8a9bb5] md:w-auto">
             <span className="rounded-lg border border-[#1f2b40] bg-[#0c121e] px-2.5 py-1">
-              Dialect: <strong className="text-[#e6edf7]">{stats.server.dialect}</strong>
+              Dialect:{' '}
+              <strong className="text-[#e6edf7]">{stats.server.dialect}</strong>
             </span>
             <span className="rounded-lg border border-[#1f2b40] bg-[#0c121e] px-2.5 py-1">
               Mode:{' '}
@@ -99,11 +109,17 @@ export function Overview({
               </strong>
             </span>
             <span className="rounded-lg border border-[#1f2b40] bg-[#0c121e] px-2.5 py-1">
-              RAM: <strong className="text-[#e6edf7]">{stats.server.memoryMb} MB</strong>
+              RAM:{' '}
+              <strong className="text-[#e6edf7]">
+                {stats.server.memoryMb} MB
+              </strong>
             </span>
           </div>
         </div>
-        <button className="btn btn-sm hidden shrink-0 md:inline-flex" onClick={copyBaseUrl}>
+        <button
+          className="btn btn-sm hidden shrink-0 md:inline-flex"
+          onClick={copyBaseUrl}
+        >
           <Copy size={13} /> Copy Base URL
         </button>
       </div>
@@ -117,7 +133,9 @@ export function Overview({
           <div className="mt-2 text-2xl font-bold tabular-nums text-[#e6edf7]">
             {stats.sync.changeLogCount}
           </div>
-          <div className="mt-1 text-xs text-[#8a9bb5]">Synced change records</div>
+          <div className="mt-1 text-xs text-[#8a9bb5]">
+            Synced change records
+          </div>
           <Sparkline values={history.changes} color="#38bdf8" />
         </div>
 
@@ -160,7 +178,8 @@ export function Overview({
             {fmtUptime(stats.server.uptimeMs)}
           </div>
           <div className="mt-1 text-xs text-[#8a9bb5]">
-            {stats.server.dialect} · {stats.server.memoryMb} MB · {stats.server.nodeVersion}
+            {stats.server.dialect} · {stats.server.memoryMb} MB ·{' '}
+            {stats.server.nodeVersion}
           </div>
           <Sparkline values={history.memory} color="#a78bfa" />
         </div>
@@ -182,7 +201,10 @@ export function Overview({
                   onClick={() => onOpenTable?.(t.name)}
                   className="flex items-center justify-between gap-2 rounded-lg border border-[#1f2b40] bg-[#0c121e] px-3 py-2 text-left transition-colors hover:border-[#38bdf8]/40 hover:bg-[#131d31] disabled:cursor-default disabled:hover:border-[#1f2b40] disabled:hover:bg-[#0c121e]"
                 >
-                  <span className="truncate font-mono text-xs text-[#38bdf8]" title={t.name}>
+                  <span
+                    className="truncate font-mono text-xs text-[#38bdf8]"
+                    title={t.name}
+                  >
                     {t.name}
                   </span>
                   <span className="shrink-0 rounded-md bg-[#11192a] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-[#8a9bb5]">
@@ -193,8 +215,12 @@ export function Overview({
             </div>
           ) : (
             <div className="rounded-lg border border-[#1f2b40] bg-[#0c121e] px-4 py-6 text-center">
-              <div className="text-sm font-medium text-[#e2e8f0]">No schema tables defined</div>
-              <div className="mt-1 text-xs text-[#8a9bb5]">Define tables in src/schema.ts to start syncing.</div>
+              <div className="text-sm font-medium text-[#e2e8f0]">
+                No schema tables defined
+              </div>
+              <div className="mt-1 text-xs text-[#8a9bb5]">
+                Define tables in src/schema.ts to start syncing.
+              </div>
             </div>
           )}
         </PageCard>
@@ -220,7 +246,9 @@ export function Overview({
                     </span>
                   ))
                 ) : (
-                  <span className="text-xs text-[#8a9bb5]">None registered</span>
+                  <span className="text-xs text-[#8a9bb5]">
+                    None registered
+                  </span>
                 )}
               </div>
             </div>
@@ -240,7 +268,9 @@ export function Overview({
                     </span>
                   ))
                 ) : (
-                  <span className="text-xs text-[#8a9bb5]">None registered</span>
+                  <span className="text-xs text-[#8a9bb5]">
+                    None registered
+                  </span>
                 )}
               </div>
             </div>
@@ -260,7 +290,9 @@ export function Overview({
                     </span>
                   ))
                 ) : (
-                  <span className="text-xs text-[#8a9bb5]">None registered</span>
+                  <span className="text-xs text-[#8a9bb5]">
+                    None registered
+                  </span>
                 )}
               </div>
             </div>

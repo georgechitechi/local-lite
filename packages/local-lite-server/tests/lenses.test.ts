@@ -83,11 +83,7 @@ describe('Sync Lenses & RLS SQL Pushdown', () => {
     ]);
     expect(res.params).toEqual(['b1', 'A1', 'A2']);
 
-    const emptyIn = compileLensWhereSql(
-      { code: [] },
-      schema.units,
-      'mysql',
-    );
+    const emptyIn = compileLensWhereSql({ code: [] }, schema.units, 'mysql');
     expect(emptyIn.empty).toBe(true);
 
     expect(() =>
@@ -210,9 +206,7 @@ describe('Sync Lenses & RLS SQL Pushdown', () => {
       dialect: 'mysql',
       query: async (sql: string) => {
         if (sql.includes('FROM `_server_changes`')) {
-          return ts > 0
-            ? [{ table_name: 'units', row_id: 'u1', ts }]
-            : [];
+          return ts > 0 ? [{ table_name: 'units', row_id: 'u1', ts }] : [];
         }
         if (sql.includes('FROM `units`')) {
           return [
@@ -367,9 +361,18 @@ describe('Sync Lenses & RLS SQL Pushdown', () => {
       ),
     );
     expect(ndjsonRes.status).toBe(200);
-    expect(ndjsonRes.headers.get('content-type')).toContain('application/x-ndjson');
-    const lines = (await ndjsonRes.text()).trim().split('\n').map((l) => JSON.parse(l));
-    expect(lines[0]).toEqual({ type: 'header', lens: 'buildingUnits', checkpoint: 250 });
+    expect(ndjsonRes.headers.get('content-type')).toContain(
+      'application/x-ndjson',
+    );
+    const lines = (await ndjsonRes.text())
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l));
+    expect(lines[0]).toEqual({
+      type: 'header',
+      lens: 'buildingUnits',
+      checkpoint: 250,
+    });
     expect(lines[1].row).toMatchObject({ id: 'u1', code: '101', rent: 1200 });
     expect(lines[2]).toEqual({ type: 'footer', checkpoint: 250, count: 1 });
 

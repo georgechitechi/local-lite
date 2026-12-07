@@ -113,12 +113,23 @@ describe('Fine-grained row/field reactivity & structural sharing', () => {
     const subRow = subscribeLiveRow(client, 'tasks', 't-1', (s) => {
       if (!s.loading) rowUpdates.push(s.data);
     });
-    const subField = subscribeLiveField(client, 'tasks', 't-1', 'title', (s) => {
-      if (!s.loading) titleUpdates.push(s.value);
-    });
-    const subList = subscribeLiveQuery(client, 'tasks', { orderBy: 'id' }, (s) => {
-      if (!s.loading) listUpdates.push(s.data);
-    });
+    const subField = subscribeLiveField(
+      client,
+      'tasks',
+      't-1',
+      'title',
+      (s) => {
+        if (!s.loading) titleUpdates.push(s.value);
+      },
+    );
+    const subList = subscribeLiveQuery(
+      client,
+      'tasks',
+      { orderBy: 'id' },
+      (s) => {
+        if (!s.loading) listUpdates.push(s.data);
+      },
+    );
 
     await new Promise((r) => setTimeout(r, 20));
     expect(rowUpdates).toHaveLength(1);

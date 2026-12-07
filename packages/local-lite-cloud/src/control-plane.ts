@@ -108,7 +108,11 @@ class HttpError extends Error {
 function pathParts(pathname: string, basePath: string): string[] | null {
   const prefix = basePath.replace(/\/$/, '');
   if (pathname !== prefix && !pathname.startsWith(`${prefix}/`)) return null;
-  return pathname.slice(prefix.length).split('/').filter(Boolean).map(decodeURIComponent);
+  return pathname
+    .slice(prefix.length)
+    .split('/')
+    .filter(Boolean)
+    .map(decodeURIComponent);
 }
 
 export async function ensureCloudSchema(db: SqlExecutor): Promise<void> {
@@ -136,7 +140,10 @@ export function createCloudControlPlane(
 ): CloudControlPlane {
   if (!options.db) throw new TypeError('A SQL executor is required.');
   const requireAuth = options.requireAuth !== false;
-  if (requireAuth && (!options.adminToken || options.adminToken.trim().length < 16)) {
+  if (
+    requireAuth &&
+    (!options.adminToken || options.adminToken.trim().length < 16)
+  ) {
     throw new TypeError('adminToken must contain at least 16 characters.');
   }
   const basePath = options.basePath?.replace(/\/$/, '') || '/v1';
@@ -189,35 +196,56 @@ export function createCloudControlPlane(
         if (!parts) return json({ error: 'Not Found' }, 404);
 
         if (parts.length === 1 && parts[0] === 'projects') {
-          if (request.method === 'GET') return json({ projects: await listProjects() });
+          if (request.method === 'GET')
+            return json({ projects: await listProjects() });
           if (request.method === 'POST') {
             const body = await bodyObject(request);
             const name = requiredText(body.name, 'name');
             const slug = requiredText(body.slug, 'slug').toLowerCase();
             const timestamp = now();
             const project: ProjectRow = {
-              id: randomUUID(), slug, name, status: 'active',
-              created_at: timestamp, updated_at: timestamp,
+              id: randomUUID(),
+              slug,
+              name,
+              status: 'active',
+              created_at: timestamp,
+              updated_at: timestamp,
             };
             try {
               await db.execute(
                 `INSERT INTO ${q('_llc_projects')} (id, slug, name, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
-                [project.id, project.slug, project.name, project.status, timestamp, timestamp],
+                [
+                  project.id,
+                  project.slug,
+                  project.name,
+                  project.status,
+                  timestamp,
+                  timestamp,
+                ],
               );
             } catch (error) {
-              throw new HttpError(409, `Project slug "${slug}" is already in use.`);
+              throw new HttpError(
+                409,
+                `Project slug "${slug}" is already in use.`,
+              );
             }
             return json({ project: projectFromRow(project) }, 201);
           }
         }
 
         if (parts.length === 2 && parts[0] === 'projects') {
-          if (request.method !== 'GET') return json({ error: 'Method Not Allowed' }, 405);
+          if (request.method !== 'GET')
+            return json({ error: 'Method Not Allowed' }, 405);
           return json({ project: await getProject(parts[1]) });
         }
 
-        if (parts.length === 3 && parts[0] === 'projects' && parts[2] === 'scopes') {
-          if (request.method === 'GET') return json({ scopes: await fetchScopes(parts[1]) });
+        if (
+          parts.length === 3 &&
+          parts[0] === 'projects' &&
+          parts[2] === 'scopes'
+        ) {
+          if (request.method === 'GET')
+            return json({ scopes: await fetchScopes(parts[1]) });
           if (request.method === 'POST') {
             await getProject(parts[1]);
             const body = await bodyObject(request);
@@ -225,8 +253,11 @@ export function createCloudControlPlane(
             const label = optionalText(body.label, 'label');
             const timestamp = now();
             const scope: ScopeRow = {
-              project_id: parts[1], id, label,
-              created_at: timestamp, updated_at: timestamp,
+              project_id: parts[1],
+              id,
+              label,
+              created_at: timestamp,
+              updated_at: timestamp,
             };
             try {
               await db.execute(
@@ -234,25 +265,35 @@ export function createCloudControlPlane(
                 [scope.project_id, scope.id, scope.label, timestamp, timestamp],
               );
             } catch {
-              throw new HttpError(409, `Scope "${id}" already exists in this project.`);
+              throw new HttpError(
+                409,
+                `Scope "${id}" already exists in this project.`,
+              );
             }
             return json({ scope: scopeFromRow(scope) }, 201);
           }
         }
 
-        if (parts.length === 4 && parts[0] === 'projects' && parts[2] === 'scopes') {
-          if (request.method !== 'DELETE') return json({ error: 'Method Not Allowed' }, 405);
+        if (
+          parts.length === 4 &&
+          parts[0] === 'projects' &&
+          parts[2] === 'scopes'
+        ) {
+          if (request.method !== 'DELETE')
+            return json({ error: 'Method Not Allowed' }, 405);
           const result = await db.execute(
             `DELETE FROM ${q('_llc_scopes')} WHERE project_id = ? AND id = ?`,
             [parts[1], parts[3]],
           );
-          if (result.affectedRows === 0) throw new HttpError(404, 'Scope not found.');
+          if (result.affectedRows === 0)
+            throw new HttpError(404, 'Scope not found.');
           return json({ deleted: true });
         }
 
         return json({ error: 'Not Found' }, 404);
       } catch (error) {
-        if (error instanceof HttpError) return json({ error: error.message }, error.status);
+        if (error instanceof HttpError)
+          return json({ error: error.message }, error.status);
         return json({ error: 'Internal Server Error' }, 500);
       }
     },

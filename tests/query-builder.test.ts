@@ -195,7 +195,11 @@ describe('QueryBuilder & Native Relational Operations', () => {
       relationships: [
         { table: 'contracts', foreignKey: 'house_id', references: 'houses' },
         { table: 'contracts', foreignKey: 'tenant_id', references: 'tenants' },
-        { table: 'receipts', foreignKey: 'contract_id', references: 'contracts' },
+        {
+          table: 'receipts',
+          foreignKey: 'contract_id',
+          references: 'contracts',
+        },
       ],
       autoStart: false,
       logger: false,
@@ -212,7 +216,12 @@ describe('QueryBuilder & Native Relational Operations', () => {
 
     const contractsWithParents = await relClient
       .from('contracts')
-      .with('houses', { table: 'tenants', as: 'tenant', type: 'belongsTo', foreignKey: 'tenant_id' })
+      .with('houses', {
+        table: 'tenants',
+        as: 'tenant',
+        type: 'belongsTo',
+        foreignKey: 'tenant_id',
+      })
       .orderBy('id', 'asc')
       .execute();
     expect(contractsWithParents[0].houses?.house_number).toBe('101');

@@ -11,7 +11,8 @@ vi.mock('react', () => ({
   useState<T>(init: T | (() => T)) {
     const idx = hookState.cursor.state++;
     if (!(idx in hookState.states)) {
-      hookState.states[idx] = typeof init === 'function' ? (init as () => T)() : init;
+      hookState.states[idx] =
+        typeof init === 'function' ? (init as () => T)() : init;
     }
     const setState = (next: T | ((prev: T) => T)) => {
       hookState.states[idx] =
@@ -110,7 +111,9 @@ describe('React hooks coverage', () => {
     expect(resolveSyncTheme('light').isDark).toBe(false);
     expect(resolveSyncTheme('dark').isDark).toBe(true);
     expect(resolveSyncTheme('auto', 'light').isDark).toBe(false);
-    expect(resolveSyncTheme({ isDark: false, accent: '#000' }).accent).toBe('#000');
+    expect(resolveSyncTheme({ isDark: false, accent: '#000' }).accent).toBe(
+      '#000',
+    );
 
     await client.insert('todos', { id: 't1', title: 'One', done: 0 });
     await client.insert('todos', { id: 't2', title: 'Two', done: 1 });

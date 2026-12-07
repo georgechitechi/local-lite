@@ -191,12 +191,21 @@ function buildTableStatements(
   const cols = expandTokens(def.columns.trim(), spec);
   const indexes = Object.entries(def.indexes ?? {});
   const inlineIdx = spec.inlineIndexes
-    ? indexes.map(([idx, expr]) => `,\n      INDEX ${idx} (${expandTokens(expr, spec)})`).join('')
+    ? indexes
+        .map(
+          ([idx, expr]) =>
+            `,\n      INDEX ${idx} (${expandTokens(expr, spec)})`,
+        )
+        .join('')
     : '';
-  stmts.push(`CREATE TABLE IF NOT EXISTS ${table} (\n      ${cols}${inlineIdx}\n    )${spec.tableOpts}`);
+  stmts.push(
+    `CREATE TABLE IF NOT EXISTS ${table} (\n      ${cols}${inlineIdx}\n    )${spec.tableOpts}`,
+  );
   if (!spec.inlineIndexes) {
     for (const [idx, expr] of indexes) {
-      stmts.push(`CREATE INDEX IF NOT EXISTS ${idx} ON ${table} (${expandTokens(expr, spec)})`);
+      stmts.push(
+        `CREATE INDEX IF NOT EXISTS ${idx} ON ${table} (${expandTokens(expr, spec)})`,
+      );
     }
   }
   return stmts;
@@ -244,8 +253,12 @@ async function withMigrationLock<T>(
 function isMissingTableError(err: unknown): boolean {
   const e = err as { errno?: number; code?: string; message?: string } | null;
   if (!e) return false;
-  if (e.errno === 1146 || e.code === 'ER_NO_SUCH_TABLE' || e.code === '42P01') return true;
-  return typeof e.message === 'string' && e.message.toLowerCase().includes('no such table');
+  if (e.errno === 1146 || e.code === 'ER_NO_SUCH_TABLE' || e.code === '42P01')
+    return true;
+  return (
+    typeof e.message === 'string' &&
+    e.message.toLowerCase().includes('no such table')
+  );
 }
 
 async function tableExists(db: SqlExecutor, table: string): Promise<boolean> {
@@ -258,7 +271,10 @@ async function tableExists(db: SqlExecutor, table: string): Promise<boolean> {
   }
 }
 
-async function ensureMissingCoreTables(db: SqlExecutor, spec: DialectSpec): Promise<string[]> {
+async function ensureMissingCoreTables(
+  db: SqlExecutor,
+  spec: DialectSpec,
+): Promise<string[]> {
   const repaired: string[] = [];
   for (const [table, def] of Object.entries(CORE_TABLES)) {
     if (await tableExists(db, table)) continue;
@@ -273,65 +289,135 @@ async function ensureMissingCoreTables(db: SqlExecutor, spec: DialectSpec): Prom
   return repaired;
 }
 
-export async function runMigrations(db: SqlExecutor): Promise<{ applied: string[]; repaired: string[] }> {
+export async function runMigrations(
+  db: SqlExecutor,
+): Promise<{ applied: string[]; repaired: string[] }> {
   const spec = getDialectSpec(db);
   return withMigrationLock(db, spec, async () => {
     await db.execute(
       `CREATE TABLE IF NOT EXISTS _lls_migrations (id VARCHAR(128) PRIMARY KEY, applied_at BIGINT NOT NULL)${spec.tableOpts}`,
     );
-    const done = new Set((await db.query<{ id: string }>('SELECT id FROM _lls_migrations')).map((r) => r.id));
+    const done = new Set(
+      (await db.query<{ id: string }>('SELECT id FROM _lls_migrations')).map(
+        (r) => r.id,
+      ),
+    );
     const applied: string[] = [];
     if (!done.has(MIGRATIONS[0].id)) {
       for (const stmt of buildCoreStatements(spec)) await db.execute(stmt);
-      await db.execute('INSERT INTO _lls_migrations (id, applied_at) VALUES (?, ?)', [MIGRATIONS[0].id, Date.now()]);
+      await db.execute(
+        'INSERT INTO _lls_migrations (id, applied_at) VALUES (?, ?)',
+        [MIGRATIONS[0].id, Date.now()],
+      );
       applied.push(MIGRATIONS[0].id);
     }
     if (!done.has(MIGRATIONS[1].id)) {
       for (const t of PROJECT_SCOPED_TABLES) {
         await ensureColumn(db, t, 'project_id', 'VARCHAR(64) NULL');
       }
-      await ensureColumn(db, '_server_sync_clock', 'compacted_floor', 'BIGINT NOT NULL DEFAULT 0');
-      await ensureColumn(db, '_local_auth_accounts', 'console_role', 'VARCHAR(32) NULL');
-      await ensureColumn(db, '_local_auth_accounts', 'console_active', spec.boolFalse);
-      for (const stmt of buildTableStatements('_lls_crons', CORE_TABLES._lls_crons, spec)) {
+      await ensureColumn(
+        db,
+        '_server_sync_clock',
+        'compacted_floor',
+        'BIGINT NOT NULL DEFAULT 0',
+      );
+      await ensureColumn(
+        db,
+        '_local_auth_accounts',
+        'console_role',
+        'VARCHAR(32) NULL',
+      );
+      await ensureColumn(
+        db,
+        '_local_auth_accounts',
+        'console_active',
+        spec.boolFalse,
+      );
+      for (const stmt of buildTableStatements(
+        '_lls_crons',
+        CORE_TABLES._lls_crons,
+        spec,
+      )) {
         await db.execute(stmt);
       }
-      await db.execute('INSERT INTO _lls_migrations (id, applied_at) VALUES (?, ?)', [MIGRATIONS[1].id, Date.now()]);
+      await db.execute(
+        'INSERT INTO _lls_migrations (id, applied_at) VALUES (?, ?)',
+        [MIGRATIONS[1].id, Date.now()],
+      );
       applied.push(MIGRATIONS[1].id);
     }
     if (!done.has(MIGRATIONS[2].id)) {
-      for (const stmt of buildTableStatements('_server_outbox', CORE_TABLES._server_outbox, spec)) {
+      for (const stmt of buildTableStatements(
+        '_server_outbox',
+        CORE_TABLES._server_outbox,
+        spec,
+      )) {
         await db.execute(stmt);
       }
-      await ensureColumn(db, '_local_auth_accounts', 'console_role', 'VARCHAR(32) NULL');
-      await ensureColumn(db, '_local_auth_accounts', 'console_active', spec.boolFalse);
-      await db.execute('INSERT INTO _lls_migrations (id, applied_at) VALUES (?, ?)', [MIGRATIONS[2].id, Date.now()]);
+      await ensureColumn(
+        db,
+        '_local_auth_accounts',
+        'console_role',
+        'VARCHAR(32) NULL',
+      );
+      await ensureColumn(
+        db,
+        '_local_auth_accounts',
+        'console_active',
+        spec.boolFalse,
+      );
+      await db.execute(
+        'INSERT INTO _lls_migrations (id, applied_at) VALUES (?, ?)',
+        [MIGRATIONS[2].id, Date.now()],
+      );
       applied.push(MIGRATIONS[2].id);
     }
     if (!done.has(MIGRATIONS[3].id)) {
-      for (const t of ['_lls_storage_buckets', '_lls_storage_files', '_lls_env_vars', '_lls_backups'] as const) {
+      for (const t of [
+        '_lls_storage_buckets',
+        '_lls_storage_files',
+        '_lls_env_vars',
+        '_lls_backups',
+      ] as const) {
         for (const stmt of buildTableStatements(t, CORE_TABLES[t], spec)) {
           await db.execute(stmt);
         }
       }
-      await db.execute('INSERT INTO _lls_migrations (id, applied_at) VALUES (?, ?)', [MIGRATIONS[3].id, Date.now()]);
+      await db.execute(
+        'INSERT INTO _lls_migrations (id, applied_at) VALUES (?, ?)',
+        [MIGRATIONS[3].id, Date.now()],
+      );
       applied.push(MIGRATIONS[3].id);
     }
     if (!done.has(MIGRATIONS[4].id)) {
       await ensureColumn(db, '_lls_crons', 'enabled', 'INT NOT NULL DEFAULT 1');
       await ensureColumn(db, '_lls_crons', 'command_name', 'VARCHAR(128) NULL');
       await ensureColumn(db, '_lls_crons', 'command_args', 'TEXT NULL');
-      await db.execute('INSERT INTO _lls_migrations (id, applied_at) VALUES (?, ?)', [MIGRATIONS[4].id, Date.now()]);
+      await db.execute(
+        'INSERT INTO _lls_migrations (id, applied_at) VALUES (?, ?)',
+        [MIGRATIONS[4].id, Date.now()],
+      );
       applied.push(MIGRATIONS[4].id);
     }
     if (!done.has(MIGRATIONS[5].id)) {
-      await ensureColumn(db, '_server_changes', 'operation', 'VARCHAR(16) NULL');
-      await db.execute('INSERT INTO _lls_migrations (id, applied_at) VALUES (?, ?)', [MIGRATIONS[5].id, Date.now()]);
+      await ensureColumn(
+        db,
+        '_server_changes',
+        'operation',
+        'VARCHAR(16) NULL',
+      );
+      await db.execute(
+        'INSERT INTO _lls_migrations (id, applied_at) VALUES (?, ?)',
+        [MIGRATIONS[5].id, Date.now()],
+      );
       applied.push(MIGRATIONS[5].id);
     }
     const repaired = await ensureMissingCoreTables(db, spec);
     if (repaired.length) {
-      console.log('[local-lite-server] repaired missing core tables:', repaired.join(', '));
+      console.log(
+        '[local-lite-server] repaired missing core tables:',
+        repaired.join(', '),
+      );
     }
     return { applied, repaired };
   });
@@ -339,7 +425,11 @@ export async function runMigrations(db: SqlExecutor): Promise<{ applied: string[
 
 export async function coreMigrationStatus(db: SqlExecutor) {
   try {
-    const done = new Set((await db.query<{ id: string }>('SELECT id FROM _lls_migrations')).map((r) => r.id));
+    const done = new Set(
+      (await db.query<{ id: string }>('SELECT id FROM _lls_migrations')).map(
+        (r) => r.id,
+      ),
+    );
     return {
       applied: MIGRATIONS.filter((m) => done.has(m.id)).map((m) => m.id),
       pending: MIGRATIONS.filter((m) => !done.has(m.id)).map((m) => m.id),

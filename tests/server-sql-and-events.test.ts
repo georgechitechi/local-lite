@@ -180,7 +180,8 @@ describe('local-lite server SQL dialect, SSE events & scheduler', () => {
     const executor: SqlExecutor = {
       dialect: 'mysql',
       async query<T = unknown>(sql: string): Promise<T[]> {
-        if (sql.includes('_server_sync_clock')) return [{ checkpoint: 50 }] as T[];
+        if (sql.includes('_server_sync_clock'))
+          return [{ checkpoint: 50 }] as T[];
         if (sql.includes('COALESCE(MAX')) return [{ checkpoint: 50 }] as T[];
         return inserted.map((row) => ({
           table_name: row[0],

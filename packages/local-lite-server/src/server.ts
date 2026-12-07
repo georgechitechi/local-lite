@@ -37,10 +37,7 @@ import {
 import { serveDashboardAsset } from './http/routes/dashboardAssets.js';
 import { syncRoutes } from './http/routes/sync.js';
 import { createWsUpgradeHandler, PresenceHub } from './http/ws.js';
-import {
-  createCronWorker,
-  type CronRegistry,
-} from './services/crons.js';
+import { createCronWorker, type CronRegistry } from './services/crons.js';
 import type {
   CustomRoutesFactory,
   CustomRoutesMap,
@@ -96,14 +93,30 @@ export function createApp(
     payload: Record<string, unknown>,
   ) => {
     await storage.applyOperations(
-      [{ id: crypto.randomUUID(), tableName, rowId, operation: 'UPDATE', payload }],
+      [
+        {
+          id: crypto.randomUUID(),
+          tableName,
+          rowId,
+          operation: 'UPDATE',
+          payload,
+        },
+      ],
       undefined,
       { isAdmin: true },
     );
   };
   const syncDelete = async (tableName: string, rowId: string) => {
     await storage.applyOperations(
-      [{ id: crypto.randomUUID(), tableName, rowId, operation: 'DELETE', payload: {} }],
+      [
+        {
+          id: crypto.randomUUID(),
+          tableName,
+          rowId,
+          operation: 'DELETE',
+          payload: {},
+        },
+      ],
       undefined,
       { isAdmin: true },
     );

@@ -3,8 +3,6 @@ import { LocalFirstClient, LocalFirstClientConfig } from '../core/client.js';
 import { NodeSQLiteAdapter } from '../adapters/local/node-sqlite.js';
 import { MemoryDemoRemoteAdapter } from '../adapters/remote/demo.js';
 import { DefaultNetworkStatusProvider } from '../adapters/network/index.js';
-import type { SyncOperation } from '../core/types.js';
-
 export interface CreateTestClientOptions extends Partial<
   Omit<LocalFirstClientConfig, 'local'>
 > {

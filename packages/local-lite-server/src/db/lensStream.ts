@@ -92,7 +92,9 @@ export async function subscribeLens(opts: {
   const { lens, auth, args, broker } = opts;
   const initial = await getLensDeltas({ ...opts });
   let cursor = initial.cursor;
-  const filterCols = lens.where ? Object.keys(await lens.where({ auth }, args)) : [];
+  const filterCols = lens.where
+    ? Object.keys(await lens.where({ auth }, args))
+    : [];
 
   const encoder = new TextEncoder();
   let cleanup: (() => void) | null = null;

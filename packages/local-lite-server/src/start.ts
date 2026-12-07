@@ -129,30 +129,45 @@ export async function bootProjectApp(
   const tag = label ? `[local-lite-server:${label}]` : '[local-lite-server]';
   const schema = await loadSchema(settings, cwd);
   const rulesFile = resolveRulesFile(settings.rulesPath, cwd);
-  const rules: RulesDictionary = rulesFile ? await loadRulesFile(rulesFile) : {};
-  if (Object.keys(schema).length > 0 && settings.appSecret && !rulesFile && !label) {
+  const rules: RulesDictionary = rulesFile
+    ? await loadRulesFile(rulesFile)
+    : {};
+  if (
+    Object.keys(schema).length > 0 &&
+    settings.appSecret &&
+    !rulesFile &&
+    !label
+  ) {
     console.warn(
       '[local-lite-server] APP_SECRET is set without src/rules.ts; authenticated users can sync all tables.',
     );
   }
   const commands = await loadCommandsDir(settings.commandsDir, cwd);
   const lensesFile = resolveLensesFile(undefined, cwd);
-  const lenses: LensRegistry = lensesFile ? await loadLensesFile(lensesFile) : new Map();
+  const lenses: LensRegistry = lensesFile
+    ? await loadLensesFile(lensesFile)
+    : new Map();
   const projectionsFile = resolveProjectionsFile(undefined, cwd);
   const projections: ProjectionRegistry = projectionsFile
     ? await loadProjectionsFile(projectionsFile)
     : new Map();
   const routesFile = resolveRoutesFile(undefined, cwd);
-  const customRoutes = routesFile ? await loadRoutesFile(routesFile) : undefined;
+  const customRoutes = routesFile
+    ? await loadRoutesFile(routesFile)
+    : undefined;
   const cronsFile = resolveCronsFile(settings.cronsPath, cwd);
-  const crons: CronRegistry = cronsFile ? await loadCronsFile(cronsFile) : new Map();
+  const crons: CronRegistry = cronsFile
+    ? await loadCronsFile(cronsFile)
+    : new Map();
 
   const database = await createDatabase(settings);
   try {
     if (settings.autoMigrate) {
       await migrate(settings, database, schema);
     } else if (!label) {
-      const plan = await planSchema(database.executor, schema).catch(() => null);
+      const plan = await planSchema(database.executor, schema).catch(
+        () => null,
+      );
       if (!plan || plan.up.length) {
         console.warn(
           '[local-lite-server] AUTO_MIGRATE=false and migrations are pending. Run: npm run migrate',
@@ -170,7 +185,8 @@ export async function bootProjectApp(
       var_value: string;
     }>('SELECT var_key, var_value FROM _lls_env_vars WHERE project_id IS NULL');
     for (const row of envRows) {
-      if (row.var_key) process.env[String(row.var_key)] = String(row.var_value ?? '');
+      if (row.var_key)
+        process.env[String(row.var_key)] = String(row.var_value ?? '');
     }
   } catch {
     // Table may not exist yet if AUTO_MIGRATE=false before first migrate.
@@ -195,7 +211,8 @@ export async function bootProjectApp(
   const outboxWorker = createOutboxWorker({
     db: database.executor,
     handlers: outboxHandlers,
-    onError: (err, rec) => console.error(`${tag} outbox "${rec.topic}" failed:`, err),
+    onError: (err, rec) =>
+      console.error(`${tag} outbox "${rec.topic}" failed:`, err),
   });
   const stopOutbox = outboxWorker.start();
   const stopCrons = app.cronWorker.start();
@@ -247,7 +264,9 @@ function listenAndServe(
       attempts < 20
     ) {
       const nextPort = activePort + 1;
-      console.warn(`[local-lite-server] port ${activePort} is in use, trying ${nextPort}...`);
+      console.warn(
+        `[local-lite-server] port ${activePort} is in use, trying ${nextPort}...`,
+      );
       activePort = nextPort;
       attempts += 1;
       listen();
@@ -294,7 +313,10 @@ export async function start() {
       settings,
       hostApp,
       () => hostApp.closeAll(),
-      (addr) => console.log(`\x1b[32m[local-lite-server] multi-project console: ${addr}\x1b[0m`),
+      (addr) =>
+        console.log(
+          `\x1b[32m[local-lite-server] multi-project console: ${addr}\x1b[0m`,
+        ),
     );
   }
 

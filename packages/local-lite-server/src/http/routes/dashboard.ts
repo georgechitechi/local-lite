@@ -336,7 +336,7 @@ export function dashboardRoutes(deps: {
           const searchCols = ['id', ...Object.keys(fields).filter((k) => String(fields[k]).includes('string'))];
           const like = `%${search}%`;
           clauses.push(`(${searchCols.map((c) => `LOWER(${q(c)}) LIKE ?`).join(' OR ')})`);
-          for ( of searchCols) params.push(like);
+          for (const col of searchCols) params.push(like);
         }
         const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
         const countRows = await db.query<{ n?: number }>(
@@ -373,9 +373,9 @@ export function dashboardRoutes(deps: {
             const existing =
               body.action === 'update'
                 ? await tx.query<Record<string, any>>(
-                    `SELECT * FROM ${q(table)} WHERE ${q('id')} = ? LIMIT 1`,
-                    [id],
-                  )
+                  `SELECT * FROM ${q(table)} WHERE ${q('id')} = ? LIMIT 1`,
+                  [id],
+                )
                 : [];
             const merged = existing[0]
               ? { ...fromDbRow(fields, existing[0]), ...data }
@@ -838,7 +838,7 @@ export function dashboardRoutes(deps: {
         const file = path.basename(new URL(request.url).searchParams.get('file') || '');
         if (!file) return Response.json({ error: 'file required.' }, { status: 400 });
         const target = resolveSafePath(settings.backupDir, file);
-        if (target) await fsp.unlink(target).catch(() => {});
+        if (target) await fsp.unlink(target).catch(() => { });
         await db.execute(
           'DELETE FROM _lls_backups WHERE file_name = ? AND project_id IS NULL',
           [file],
@@ -984,7 +984,7 @@ export function dashboardRoutes(deps: {
         }
         if (key) {
           const target = resolveSafePath(settings.uploadDir, key);
-          if (target) await fsp.unlink(target).catch(() => {});
+          if (target) await fsp.unlink(target).catch(() => { });
           await db.execute(
             'DELETE FROM _lls_storage_files WHERE storage_key = ? AND project_id IS NULL',
             [key],

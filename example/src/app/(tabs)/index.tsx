@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   Platform,
@@ -9,14 +9,13 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import {
-  AuditManager,
-  generateUUID,
-  type LocalFirstClient,
-} from 'local-lite';
+import { AuditManager, generateUUID, type LocalFirstClient } from 'local-lite';
 import { useLiveQuery } from 'local-lite/react';
 import { BottomSheetModal } from '../../components/BottomSheetModal';
-import { ActionMenuSheet, type ActionMenuItem } from '../../components/ActionMenuSheet';
+import {
+  ActionMenuSheet,
+  type ActionMenuItem,
+} from '../../components/ActionMenuSheet';
 import { getClient } from '../../lib/sync';
 
 interface PropertyWithHouses {
@@ -37,12 +36,16 @@ interface PropertyWithHouses {
 export default function PropertiesScreen() {
   const [client, setClient] = useState<LocalFirstClient | null>(null);
   const [audit, setAudit] = useState<AuditManager | null>(null);
-  const [propertiesWithHouses, setPropertiesWithHouses] = useState<PropertyWithHouses[]>([]);
+  const [propertiesWithHouses, setPropertiesWithHouses] = useState<
+    PropertyWithHouses[]
+  >([]);
   const [statusMessage, setStatusMessage] = useState('Ready');
 
   // Property modal state (create / edit)
   const [propModalVisible, setPropModalVisible] = useState(false);
-  const [editingPropertyId, setEditingPropertyId] = useState<string | null>(null);
+  const [editingPropertyId, setEditingPropertyId] = useState<string | null>(
+    null,
+  );
   const [propName, setPropName] = useState('');
   const [propLocation, setPropLocation] = useState('');
   const [propContact, setPropContact] = useState('');
@@ -149,7 +152,12 @@ export default function PropertiesScreen() {
         created_at: Date.now(),
       };
       await client.insert('properties', payload);
-      await audit?.record({ tableName: 'properties', rowId: id, operation: 'INSERT', after: payload });
+      await audit?.record({
+        tableName: 'properties',
+        rowId: id,
+        operation: 'INSERT',
+        after: payload,
+      });
       setStatusMessage(`Added property "${payload.name}"`);
     }
     setPropModalVisible(false);
@@ -161,7 +169,10 @@ export default function PropertiesScreen() {
       await client.delete('properties', prop.id);
       setStatusMessage(`Deleted property "${prop.name}"`);
     } catch (err: any) {
-      showAlert('Restricted Delete', err?.message || 'Cannot delete property while houses have contracts.');
+      showAlert(
+        'Restricted Delete',
+        err?.message || 'Cannot delete property while houses have contracts.',
+      );
     }
   };
 
@@ -173,7 +184,9 @@ export default function PropertiesScreen() {
     setHouseModalVisible(true);
   };
 
-  const openEditHouse = (h: NonNullable<PropertyWithHouses['houses']>[number]) => {
+  const openEditHouse = (
+    h: NonNullable<PropertyWithHouses['houses']>[number],
+  ) => {
     setEditingHouseId(h.id);
     setHousePropertyId(h.property_id);
     setHouseNumber(h.house_number);
@@ -202,7 +215,12 @@ export default function PropertiesScreen() {
         created_at: Date.now(),
       };
       await client.insert('houses', payload);
-      await audit?.record({ tableName: 'houses', rowId: id, operation: 'INSERT', after: payload });
+      await audit?.record({
+        tableName: 'houses',
+        rowId: id,
+        operation: 'INSERT',
+        after: payload,
+      });
       setStatusMessage(`Added unit ${payload.house_number}`);
     }
     setHouseModalVisible(false);
@@ -214,27 +232,41 @@ export default function PropertiesScreen() {
       await client.delete('houses', houseId);
       setStatusMessage(`Deleted house ${unit}`);
     } catch (err: any) {
-      showAlert('Restricted Delete', err?.message || 'Cannot delete house with contracts.');
+      showAlert(
+        'Restricted Delete',
+        err?.message || 'Cannot delete house with contracts.',
+      );
     }
   };
 
   const handleUndo = async () => {
     if (!client || !audit) return;
     const entry = await audit.undo(client);
-    setStatusMessage(entry ? `Undid ${entry.operation} on ${entry.tableName}` : 'Nothing to undo');
+    setStatusMessage(
+      entry
+        ? `Undid ${entry.operation} on ${entry.tableName}`
+        : 'Nothing to undo',
+    );
   };
 
   const handleRedo = async () => {
     if (!client || !audit) return;
     const entry = await audit.redo(client);
-    setStatusMessage(entry ? `Redid ${entry.operation} on ${entry.tableName}` : 'Nothing to redo');
+    setStatusMessage(
+      entry
+        ? `Redid ${entry.operation} on ${entry.tableName}`
+        : 'Nothing to redo',
+    );
   };
 
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.row}>
-          <TouchableOpacity style={styles.primaryBtn} onPress={openCreateProperty}>
+          <TouchableOpacity
+            style={styles.primaryBtn}
+            onPress={openCreateProperty}
+          >
             <Text style={styles.primaryBtnText}>+ Add Property</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.chipBtn} onPress={handleUndo}>
@@ -253,8 +285,10 @@ export default function PropertiesScreen() {
                 <Text style={styles.itemTitle}>
                   {prop.name} — {prop.location}
                 </Text>
-                <Text style={styles.itemMeta}>Manager: {prop.manager_contact}</Text>
-        </View>
+                <Text style={styles.itemMeta}>
+                  Manager: {prop.manager_contact}
+                </Text>
+              </View>
               <TouchableOpacity
                 style={styles.ellipsisBtn}
                 onPress={() =>
@@ -262,8 +296,14 @@ export default function PropertiesScreen() {
                     visible: true,
                     title: prop.name,
                     actions: [
-                      { label: 'Add Unit', onPress: () => openCreateHouse(prop.id) },
-                      { label: 'Edit Property', onPress: () => openEditProperty(prop) },
+                      {
+                        label: 'Add Unit',
+                        onPress: () => openCreateHouse(prop.id),
+                      },
+                      {
+                        label: 'Edit Property',
+                        onPress: () => openEditProperty(prop),
+                      },
                       {
                         label: 'Delete Property',
                         destructive: true,
@@ -275,16 +315,19 @@ export default function PropertiesScreen() {
               >
                 <Text style={styles.ellipsisText}>⋮</Text>
               </TouchableOpacity>
-      </View>
+            </View>
 
             {(prop.houses ?? []).map((h) => (
               <View key={h.id} style={styles.subRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.subTitle}>
-                    Unit {h.house_number} • KES {h.rent.toLocaleString()} [{h.status}]
+                    Unit {h.house_number} • KES {h.rent.toLocaleString()} [
+                    {h.status}]
                   </Text>
-                  <Text style={styles.itemMeta}>Amenities: {(h.amenities ?? []).join(', ')}</Text>
-          </View>
+                  <Text style={styles.itemMeta}>
+                    Amenities: {(h.amenities ?? []).join(', ')}
+                  </Text>
+                </View>
                 <TouchableOpacity
                   style={styles.ellipsisBtn}
                   onPress={() =>
@@ -296,7 +339,8 @@ export default function PropertiesScreen() {
                         {
                           label: 'Delete Unit',
                           destructive: true,
-                          onPress: () => handleDeleteHouse(h.id, h.house_number),
+                          onPress: () =>
+                            handleDeleteHouse(h.id, h.house_number),
                         },
                       ],
                     })
@@ -304,9 +348,9 @@ export default function PropertiesScreen() {
                 >
                   <Text style={styles.ellipsisText}>⋮</Text>
                 </TouchableOpacity>
-        </View>
+              </View>
             ))}
-    </View>
+          </View>
         ))}
       </ScrollView>
 
@@ -316,15 +360,33 @@ export default function PropertiesScreen() {
         title={editingPropertyId ? 'Edit Property' : 'New Property'}
       >
         <View style={styles.modalBody}>
-          <TextInput style={styles.input} placeholder="Property Name" value={propName} onChangeText={setPropName} />
-          <TextInput style={styles.input} placeholder="Location" value={propLocation} onChangeText={setPropLocation} />
-          <TextInput style={styles.input} placeholder="Manager Contact" value={propContact} onChangeText={setPropContact} />
-          <TouchableOpacity style={styles.primaryBtn} onPress={handleSaveProperty}>
+          <TextInput
+            style={styles.input}
+            placeholder="Property Name"
+            value={propName}
+            onChangeText={setPropName}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Location"
+            value={propLocation}
+            onChangeText={setPropLocation}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Manager Contact"
+            value={propContact}
+            onChangeText={setPropContact}
+          />
+          <TouchableOpacity
+            style={styles.primaryBtn}
+            onPress={handleSaveProperty}
+          >
             <Text style={styles.primaryBtnText}>
               {editingPropertyId ? 'Update Property' : 'Create Property'}
             </Text>
           </TouchableOpacity>
-    </View>
+        </View>
       </BottomSheetModal>
 
       <BottomSheetModal
@@ -333,14 +395,25 @@ export default function PropertiesScreen() {
         title={editingHouseId ? 'Edit House / Unit' : 'New House / Unit'}
       >
         <View style={styles.modalBody}>
-          <TextInput style={styles.input} placeholder="Unit Number (e.g. B-204)" value={houseNumber} onChangeText={setHouseNumber} />
-          <TextInput style={styles.input} placeholder="Monthly Rent" keyboardType="numeric" value={houseRent} onChangeText={setHouseRent} />
+          <TextInput
+            style={styles.input}
+            placeholder="Unit Number (e.g. B-204)"
+            value={houseNumber}
+            onChangeText={setHouseNumber}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Monthly Rent"
+            keyboardType="numeric"
+            value={houseRent}
+            onChangeText={setHouseRent}
+          />
           <TouchableOpacity style={styles.primaryBtn} onPress={handleSaveHouse}>
             <Text style={styles.primaryBtnText}>
               {editingHouseId ? 'Update Unit' : 'Create Unit'}
             </Text>
           </TouchableOpacity>
-    </View>
+        </View>
       </BottomSheetModal>
       <ActionMenuSheet
         visible={menuState.visible}

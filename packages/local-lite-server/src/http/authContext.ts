@@ -18,7 +18,8 @@ export function createAuthContext(deps: {
   authLimiter: (ip: string) => Promise<{ ok: boolean; retryAfter?: number }>;
   authenticateAdminSession?: (req: Request) => Promise<AdminSession | null>;
 }) {
-  const { settings, apiKeys, auth, authLimiter, authenticateAdminSession } = deps;
+  const { settings, apiKeys, auth, authLimiter, authenticateAdminSession } =
+    deps;
 
   const unauthorized = () =>
     Response.json({ error: 'Unauthorized' }, { status: 401 });
@@ -32,7 +33,9 @@ export function createAuthContext(deps: {
     const token = extractAuthToken(request, allowQuery);
     if (!token) {
       if (authenticateAdminSession) {
-        const session = await authenticateAdminSession(request).catch(() => null);
+        const session = await authenticateAdminSession(request).catch(
+          () => null,
+        );
         if (session) return { isAdmin: true, userId: session.userId };
       }
       return null;

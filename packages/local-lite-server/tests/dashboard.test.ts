@@ -29,8 +29,30 @@ describe('Full v2 Dashboard & APIs', () => {
       ['n1', { id: 'n1', title: 'Hello', updated_at: 10, deleted: 0 }],
     ]);
     const outbox = new Map<string, any>([
-      ['ob1', { id: 'ob1', topic: 'rent.paid', payload_json: '{}', status: 'dead_letter', attempts: 3, last_error: 'timeout', created_at: 5 }],
-      ['ob2', { id: 'ob2', topic: 'ok', payload_json: '{}', status: 'delivered', attempts: 1, last_error: null, created_at: 6 }],
+      [
+        'ob1',
+        {
+          id: 'ob1',
+          topic: 'rent.paid',
+          payload_json: '{}',
+          status: 'dead_letter',
+          attempts: 3,
+          last_error: 'timeout',
+          created_at: 5,
+        },
+      ],
+      [
+        'ob2',
+        {
+          id: 'ob2',
+          topic: 'ok',
+          payload_json: '{}',
+          status: 'delivered',
+          attempts: 1,
+          last_error: null,
+          created_at: 6,
+        },
+      ],
     ]);
     let checkpoint = 42;
     let compactedFloor = 10;
@@ -42,7 +64,8 @@ describe('Full v2 Dashboard & APIs', () => {
           return [{ checkpoint, compacted_floor: compactedFloor }];
         }
         if (sql.includes('FOR UPDATE')) return [{ checkpoint }];
-        if (sql.includes('SELECT COUNT(*) AS n FROM `_server_changes`')) return [{ n: 7 }];
+        if (sql.includes('SELECT COUNT(*) AS n FROM `_server_changes`'))
+          return [{ n: 7 }];
         if (sql.includes('FROM `_server_outbox` GROUP BY status')) {
           return [
             { status: 'dead_letter', n: 1 },
@@ -56,7 +79,8 @@ describe('Full v2 Dashboard & APIs', () => {
         if (sql.includes('SELECT COUNT(*) AS n FROM `notes`')) {
           return [{ n: [...notes.values()].filter((r) => !r.deleted).length }];
         }
-        if (sql.includes('FROM `notes`')) return [...notes.values()].filter((r) => !r.deleted);
+        if (sql.includes('FROM `notes`'))
+          return [...notes.values()].filter((r) => !r.deleted);
         if (sql.includes('FROM _lls_api_keys')) return [];
         if (sql.includes('FROM _local_auth_accounts')) return [];
         return [];
@@ -64,18 +88,30 @@ describe('Full v2 Dashboard & APIs', () => {
       execute: async (sql: string, params: any[] = []) => {
         if (sql.startsWith('UPDATE `_server_sync_clock` SET checkpoint')) {
           checkpoint = Number(params[0]);
-        } else if (sql.startsWith('UPDATE `_server_sync_clock` SET compacted_floor')) {
+        } else if (
+          sql.startsWith('UPDATE `_server_sync_clock` SET compacted_floor')
+        ) {
           compactedFloor = Number(params[0]);
         } else if (sql.startsWith('INSERT INTO `notes`')) {
-          notes.set(params[0], { id: params[0], title: params[1], updated_at: params[2], deleted: params[3] });
+          notes.set(params[0], {
+            id: params[0],
+            title: params[1],
+            updated_at: params[2],
+            deleted: params[3],
+          });
         } else if (sql.startsWith('UPDATE `notes` SET `deleted`')) {
           const r = notes.get(params[2]);
           if (r) r.deleted = params[0];
-        } else if (sql.startsWith('UPDATE `_server_outbox` SET status = ?, next_attempt_at = ?')) {
+        } else if (
+          sql.startsWith(
+            'UPDATE `_server_outbox` SET status = ?, next_attempt_at = ?',
+          )
+        ) {
           const r = outbox.get(params[2]);
           if (r) r.status = params[0];
         } else if (sql.startsWith('DELETE FROM `_server_outbox`')) {
-          for (const [k, v] of outbox) if (v.status === params[0]) outbox.delete(k);
+          for (const [k, v] of outbox)
+            if (v.status === params[0]) outbox.delete(k);
         }
         return { affectedRows: 1 };
       },
@@ -91,7 +127,9 @@ describe('Full v2 Dashboard & APIs', () => {
       undefined,
       undefined,
       defineLenses({ allNotes: defineLens({ table: 'notes' }) }),
-      defineProjections({ countNotes: defineProjection({ on: 'notes', handler: () => {} }) }),
+      defineProjections({
+        countNotes: defineProjection({ on: 'notes', handler: () => {} }),
+      }),
     );
 
     const authHeader = { Authorization: 'Bearer admin-key' };
@@ -102,11 +140,20 @@ describe('Full v2 Dashboard & APIs', () => {
     expect(await rootHtml.text()).toContain('Local Lite Server — Dashboard');
 
     // Unauthorized guard
-    expect((await app.fetch(new Request('http://localhost/stats.json'))).status).toBe(401);
-    expect((await app.fetch(new Request('http://localhost/api/rows?table=notes'))).status).toBe(401);
+    expect(
+      (await app.fetch(new Request('http://localhost/stats.json'))).status,
+    ).toBe(401);
+    expect(
+      (await app.fetch(new Request('http://localhost/api/rows?table=notes')))
+        .status,
+    ).toBe(401);
 
     // /stats.json
-    const statsJson = (await (await app.fetch(new Request('http://localhost/stats.json', { headers: authHeader }))).json()) as any;
+    const statsJson = (await (
+      await app.fetch(
+        new Request('http://localhost/stats.json', { headers: authHeader }),
+      )
+    ).json()) as any;
     expect(statsJson.sync.checkpoint).toBe(42);
     expect(statsJson.lenses).toEqual(['allNotes']);
 
@@ -115,11 +162,21 @@ describe('Full v2 Dashboard & APIs', () => {
       new Request('http://localhost/api/rows', {
         method: 'POST',
         headers: { ...authHeader, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'insert', table: 'notes', data: { title: 'Inserted' } }),
+        body: JSON.stringify({
+          action: 'insert',
+          table: 'notes',
+          data: { title: 'Inserted' },
+        }),
       }),
     );
     expect(ins.status).toBe(200);
-    const listed = (await (await app.fetch(new Request('http://localhost/api/rows?table=notes', { headers: authHeader }))).json()) as any;
+    const listed = (await (
+      await app.fetch(
+        new Request('http://localhost/api/rows?table=notes', {
+          headers: authHeader,
+        }),
+      )
+    ).json()) as any;
     expect(listed.rows).toHaveLength(2);
 
     // Outbox retry + purge
@@ -131,23 +188,38 @@ describe('Full v2 Dashboard & APIs', () => {
       }),
     );
     expect(outbox.get('ob1').status).toBe('pending');
-    await app.fetch(new Request('http://localhost/api/outbox/purge', { method: 'POST', headers: authHeader }));
+    await app.fetch(
+      new Request('http://localhost/api/outbox/purge', {
+        method: 'POST',
+        headers: authHeader,
+      }),
+    );
     expect(outbox.has('ob2')).toBe(false);
 
     // Change log + compaction
-    const ch = (await (await app.fetch(new Request('http://localhost/api/changes', { headers: authHeader }))).json()) as any;
+    const ch = (await (
+      await app.fetch(
+        new Request('http://localhost/api/changes', { headers: authHeader }),
+      )
+    ).json()) as any;
     expect(ch.rows).toHaveLength(1);
-    const cmp = (await (await app.fetch(
-      new Request('http://localhost/api/changes/compact', {
-        method: 'POST',
-        headers: { ...authHeader, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ retentionDays: 1 }),
-      }),
-    )).json()) as any;
+    const cmp = (await (
+      await app.fetch(
+        new Request('http://localhost/api/changes/compact', {
+          method: 'POST',
+          headers: { ...authHeader, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ retentionDays: 1 }),
+        }),
+      )
+    ).json()) as any;
     expect(cmp.success).toBe(true);
 
     // Auth & keys
-    const authData = (await (await app.fetch(new Request('http://localhost/api/auth', { headers: authHeader }))).json()) as any;
+    const authData = (await (
+      await app.fetch(
+        new Request('http://localhost/api/auth', { headers: authHeader }),
+      )
+    ).json()) as any;
     expect(Array.isArray(authData.keys)).toBe(true);
 
     // Disabled via DASHBOARD_ENABLED=false
@@ -156,8 +228,16 @@ describe('Full v2 Dashboard & APIs', () => {
       db,
       schema,
     );
-    expect((await disabledApp.fetch(new Request('http://localhost/'))).status).toBe(404);
-    expect((await disabledApp.fetch(new Request('http://localhost/stats.json', { headers: authHeader }))).status).toBe(404);
+    expect(
+      (await disabledApp.fetch(new Request('http://localhost/'))).status,
+    ).toBe(404);
+    expect(
+      (
+        await disabledApp.fetch(
+          new Request('http://localhost/stats.json', { headers: authHeader }),
+        )
+      ).status,
+    ).toBe(404);
   });
 });
 
@@ -300,7 +380,9 @@ describe('Console Login, Bootstrap, Signup, Session Cookie & Logout', () => {
     expect(keyLogin.status).toBe(400);
 
     // Profile GET + POST (displayName) using session cookie
-    const goodCookie = (goodLogin.headers.get('set-cookie') || '').split(';')[0];
+    const goodCookie = (goodLogin.headers.get('set-cookie') || '').split(
+      ';',
+    )[0];
     const prof1 = (await (
       await app.fetch(
         new Request('http://localhost/api/profile', {
@@ -338,7 +420,10 @@ describe('Console Login, Bootstrap, Signup, Session Cookie & Logout', () => {
     expect(logoutRes.headers.get('set-cookie')).toContain('Max-Age=0');
 
     // 8. Storage buckets, Env vars, Backups, and User Console Role management
-    const adminHdr = { Authorization: 'Bearer admin-key', 'Content-Type': 'application/json' };
+    const adminHdr = {
+      Authorization: 'Bearer admin-key',
+      'Content-Type': 'application/json',
+    };
     const mkBucket = await app.fetch(
       new Request('http://localhost/api/storage', {
         method: 'POST',
@@ -348,14 +433,19 @@ describe('Console Login, Bootstrap, Signup, Session Cookie & Logout', () => {
     );
     expect(mkBucket.status).toBe(201);
     const storageList = (await (
-      await app.fetch(new Request('http://localhost/api/storage', { headers: adminHdr }))
+      await app.fetch(
+        new Request('http://localhost/api/storage', { headers: adminHdr }),
+      )
     ).json()) as any;
     expect(storageList.buckets[0].name).toBe('avatars');
 
     // Multipart upload, download & delete
     const form = new FormData();
     form.append('bucket', 'avatars');
-    form.append('file', new File(['hello-bytes'], 'avatar.txt', { type: 'text/plain' }));
+    form.append(
+      'file',
+      new File(['hello-bytes'], 'avatar.txt', { type: 'text/plain' }),
+    );
     const upRes = await app.fetch(
       new Request('http://localhost/api/storage/upload', {
         method: 'POST',
@@ -368,18 +458,24 @@ describe('Console Login, Bootstrap, Signup, Session Cookie & Logout', () => {
     expect(upBody.file.name).toBe('avatar.txt');
 
     const dlRes = await app.fetch(
-      new Request(`http://localhost/api/storage/file?key=${encodeURIComponent(upBody.file.storage_key)}`, {
-        headers: { Authorization: 'Bearer admin-key' },
-      }),
+      new Request(
+        `http://localhost/api/storage/file?key=${encodeURIComponent(upBody.file.storage_key)}`,
+        {
+          headers: { Authorization: 'Bearer admin-key' },
+        },
+      ),
     );
     expect(dlRes.status).toBe(200);
     expect(await dlRes.text()).toBe('hello-bytes');
 
     const delFile = await app.fetch(
-      new Request(`http://localhost/api/storage?key=${encodeURIComponent(upBody.file.storage_key)}`, {
-        method: 'DELETE',
-        headers: { Authorization: 'Bearer admin-key' },
-      }),
+      new Request(
+        `http://localhost/api/storage?key=${encodeURIComponent(upBody.file.storage_key)}`,
+        {
+          method: 'DELETE',
+          headers: { Authorization: 'Bearer admin-key' },
+        },
+      ),
     );
     expect(delFile.status).toBe(200);
 
@@ -387,24 +483,42 @@ describe('Console Login, Bootstrap, Signup, Session Cookie & Logout', () => {
       new Request('http://localhost/api/env', {
         method: 'POST',
         headers: adminHdr,
-        body: JSON.stringify({ key: 'MY_SECRET', value: 'topsecret', isSecret: true }),
+        body: JSON.stringify({
+          key: 'MY_SECRET',
+          value: 'topsecret',
+          isSecret: true,
+        }),
       }),
     );
     expect(mkEnv.status).toBe(200);
     const envList = (await (
-      await app.fetch(new Request('http://localhost/api/env', { headers: adminHdr }))
+      await app.fetch(
+        new Request('http://localhost/api/env', { headers: adminHdr }),
+      )
     ).json()) as any;
-    expect(envList.vars[0]).toMatchObject({ key: 'MY_SECRET', value: '••••••••', isSecret: true });
+    expect(envList.vars[0]).toMatchObject({
+      key: 'MY_SECRET',
+      value: '••••••••',
+      isSecret: true,
+    });
 
     const authBefore = (await (
-      await app.fetch(new Request('http://localhost/api/auth', { headers: adminHdr }))
+      await app.fetch(
+        new Request('http://localhost/api/auth', { headers: adminHdr }),
+      )
     ).json()) as any;
-    const targetUser = authBefore.accounts.find((a: any) => a.email === 'team@example.com');
+    const targetUser = authBefore.accounts.find(
+      (a: any) => a.email === 'team@example.com',
+    );
     const roleRes = await app.fetch(
       new Request('http://localhost/api/auth/users', {
         method: 'POST',
         headers: adminHdr,
-        body: JSON.stringify({ id: targetUser.id, action: 'setRole', consoleRole: 'super_admin' }),
+        body: JSON.stringify({
+          id: targetUser.id,
+          action: 'setRole',
+          consoleRole: 'super_admin',
+        }),
       }),
     );
     expect(roleRes.status).toBe(200);

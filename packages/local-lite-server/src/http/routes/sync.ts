@@ -215,7 +215,8 @@ export function syncRoutes(deps: {
     },
     '/cmd': {
       GET: async ({ request }: { request: Request }) => {
-        if (!(await authCtx.resolveAuth(request))) return authCtx.unauthorized();
+        if (!(await authCtx.resolveAuth(request)))
+          return authCtx.unauthorized();
         return Response.json({ commands: cmdRuntime.list() });
       },
     },

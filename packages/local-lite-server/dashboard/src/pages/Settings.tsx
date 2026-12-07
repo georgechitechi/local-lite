@@ -26,7 +26,15 @@ interface ServerSettingsPayload {
   uploadDir: string;
 }
 
-function StatusBadge({ on, onText = 'Enabled', offText = 'Off' }: { on: boolean; onText?: string; offText?: string }) {
+function StatusBadge({
+  on,
+  onText = 'Enabled',
+  offText = 'Off',
+}: {
+  on: boolean;
+  onText?: string;
+  offText?: string;
+}) {
   return (
     <span
       className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
@@ -61,19 +69,21 @@ export function Settings({
 }) {
   const [healthResult, setHealthResult] = useState<string>('');
 
-  const [{
-    appName,
-    dialect,
-    multiInstance,
-    autoMigrate,
-    allowConsoleSignup,
-    authEnabled,
-    smtpConfigured,
-    smtpFrom,
-    corsOrigins,
-    backupDir,
-    uploadDir,
-  }] = useDashboardData<ServerSettingsPayload>(
+  const [
+    {
+      appName,
+      dialect,
+      multiInstance,
+      autoMigrate,
+      allowConsoleSignup,
+      authEnabled,
+      smtpConfigured,
+      smtpFrom,
+      corsOrigins,
+      backupDir,
+      uploadDir,
+    },
+  ] = useDashboardData<ServerSettingsPayload>(
     '/api/settings',
     token,
     {
@@ -137,15 +147,23 @@ export function Settings({
           <div className="divide-y divide-[#1f2b40]/70 text-xs">
             <div className="flex items-center justify-between py-2.5">
               <span className="text-[#8a9bb5]">Application Name</span>
-              <span className="font-mono font-medium text-[#e6edf7]">{appName}</span>
+              <span className="font-mono font-medium text-[#e6edf7]">
+                {appName}
+              </span>
             </div>
             <div className="flex items-center justify-between py-2.5">
               <span className="text-[#8a9bb5]">SQL Dialect</span>
-              <span className="font-mono font-medium text-[#38bdf8]">{dialect}</span>
+              <span className="font-mono font-medium text-[#38bdf8]">
+                {dialect}
+              </span>
             </div>
             <div className="flex items-center justify-between py-2.5">
               <span className="text-[#8a9bb5]">Multi-Instance Cluster</span>
-              <StatusBadge on={multiInstance} onText="Clustered" offText="Single-node" />
+              <StatusBadge
+                on={multiInstance}
+                onText="Clustered"
+                offText="Single-node"
+              />
             </div>
             <div className="flex items-center justify-between py-2.5">
               <span className="text-[#8a9bb5]">Auto Migrations</span>
@@ -153,7 +171,11 @@ export function Settings({
             </div>
             <div className="flex items-center justify-between py-2.5">
               <span className="text-[#8a9bb5]">User JWT Auth (APP_SECRET)</span>
-              <StatusBadge on={authEnabled} onText="Configured" offText="Disabled" />
+              <StatusBadge
+                on={authEnabled}
+                onText="Configured"
+                offText="Disabled"
+              />
             </div>
             <div className="flex items-center justify-between py-2.5">
               <span className="text-[#8a9bb5]">Console Self-Signup</span>
@@ -162,13 +184,21 @@ export function Settings({
             <div className="flex items-center justify-between py-2.5">
               <span className="text-[#8a9bb5]">SMTP Mailer</span>
               <div className="flex items-center gap-2">
-                {smtpFrom && <span className="font-mono text-[#8a9bb5]">{smtpFrom}</span>}
-                <StatusBadge on={smtpConfigured} onText="Configured" offText="Not Set" />
+                {smtpFrom && (
+                  <span className="font-mono text-[#8a9bb5]">{smtpFrom}</span>
+                )}
+                <StatusBadge
+                  on={smtpConfigured}
+                  onText="Configured"
+                  offText="Not Set"
+                />
               </div>
             </div>
             <div className="flex items-center justify-between py-2.5">
               <span className="text-[#8a9bb5]">CORS Origins</span>
-              <span className="font-mono text-[#e6edf7]">{corsOrigins.join(', ') || '*'}</span>
+              <span className="font-mono text-[#e6edf7]">
+                {corsOrigins.join(', ') || '*'}
+              </span>
             </div>
             <div className="flex items-center justify-between py-2.5">
               <span className="text-[#8a9bb5]">Backup Directory</span>
@@ -189,10 +219,16 @@ export function Settings({
             actions={
               onLogout ? (
                 <div className="flex items-center gap-2">
-                  <button className="btn btn-sm" onClick={() => void onLogout(true)}>
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => void onLogout(true)}
+                  >
                     <LogOut size={13} /> Sign Out All
                   </button>
-                  <button className="btn btn-danger btn-sm" onClick={() => void onLogout(false)}>
+                  <button
+                    className="btn btn-danger btn-sm"
+                    onClick={() => void onLogout(false)}
+                  >
                     <LogOut size={13} /> Sign Out
                   </button>
                 </div>
@@ -202,7 +238,9 @@ export function Settings({
             <div className="space-y-3">
               <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#1f2b40] bg-[#0c121e]/70 px-3.5 py-2.5 text-xs">
                 <div>
-                  <div className="font-medium text-[#e6edf7]">Auto-refresh telemetry</div>
+                  <div className="font-medium text-[#e6edf7]">
+                    Auto-refresh telemetry
+                  </div>
                   <div className="mt-0.5 text-[#8a9bb5]">
                     Poll /stats.json every 15 seconds while tab is visible
                   </div>
@@ -216,7 +254,9 @@ export function Settings({
 
               <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#1f2b40] bg-[#0c121e]/70 px-3.5 py-2.5 text-xs">
                 <div>
-                  <div className="font-medium text-[#e6edf7]">Show deleted rows</div>
+                  <div className="font-medium text-[#e6edf7]">
+                    Show deleted rows
+                  </div>
                   <div className="mt-0.5 text-[#8a9bb5]">
                     Include soft-deleted records in the Data Browser
                   </div>
@@ -232,8 +272,14 @@ export function Settings({
                 <div className="flex items-center gap-2 rounded-xl border border-[#1f2b40] bg-[#0c121e]/70 px-3.5 py-2.5 text-xs text-[#8a9bb5]">
                   <ShieldCheck size={15} className="text-emerald-300" />
                   <span>
-                    Connected to <strong className="text-[#e6edf7]">{stats.server.dialect}</strong> · Node{' '}
-                    <strong className="text-[#e6edf7]">{stats.server.nodeVersion}</strong>
+                    Connected to{' '}
+                    <strong className="text-[#e6edf7]">
+                      {stats.server.dialect}
+                    </strong>{' '}
+                    · Node{' '}
+                    <strong className="text-[#e6edf7]">
+                      {stats.server.nodeVersion}
+                    </strong>
                   </span>
                 </div>
               )}
@@ -251,7 +297,10 @@ export function Settings({
                     {healthResult}
                   </span>
                 )}
-                <button className="btn btn-sm" onClick={() => void testHealth()}>
+                <button
+                  className="btn btn-sm"
+                  onClick={() => void testHealth()}
+                >
                   <Activity size={13} /> Ping /health
                 </button>
               </div>
@@ -265,7 +314,9 @@ export function Settings({
                 >
                   <div className="min-w-0">
                     <div className="text-[#8a9bb5]">{ep.label}</div>
-                    <div className="truncate font-mono text-[#e6edf7]">{ep.value}</div>
+                    <div className="truncate font-mono text-[#e6edf7]">
+                      {ep.value}
+                    </div>
                   </div>
                   <button
                     className="btn btn-sm shrink-0"

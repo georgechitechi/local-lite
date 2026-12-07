@@ -112,7 +112,11 @@ export function Crons({
       });
       setEditorOpen(false);
       onError('');
-      onToast?.(editingJob ? `Updated cron "${nameInput.trim()}"` : `Created cron "${nameInput.trim()}"`);
+      onToast?.(
+        editingJob
+          ? `Updated cron "${nameInput.trim()}"`
+          : `Created cron "${nameInput.trim()}"`,
+      );
       await load();
     } catch (e: any) {
       onError(e?.message || 'Failed to save cron');
@@ -186,7 +190,9 @@ export function Crons({
             header: 'Name',
             render: (r) => (
               <div className="flex items-center gap-2">
-                <span className="font-mono text-xs text-[#e6edf7]">{r.name}</span>
+                <span className="font-mono text-xs text-[#e6edf7]">
+                  {r.name}
+                </span>
                 <span className="inline-flex rounded-full border border-[#1f2b40] bg-[#0c121e] px-2 py-0.5 text-[10px] text-[#8a9bb5]">
                   {r.source === 'custom' ? r.commandName || 'custom' : 'code'}
                 </span>
@@ -196,7 +202,11 @@ export function Crons({
           {
             key: 'schedule',
             header: 'Schedule',
-            render: (r) => <span className="font-mono text-xs text-[#8a9bb5]">{r.schedule}</span>,
+            render: (r) => (
+              <span className="font-mono text-xs text-[#8a9bb5]">
+                {r.schedule}
+              </span>
+            ),
           },
           {
             key: 'status',
@@ -208,7 +218,9 @@ export function Crons({
                   ? 'border-rose-500/35 bg-rose-500/10 text-rose-300'
                   : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300';
               return (
-                <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${cls}`}>
+                <span
+                  className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${cls}`}
+                >
                   {!r.enabled ? 'disabled' : (r.lastStatus ?? 'scheduled')}
                 </span>
               );
@@ -295,7 +307,11 @@ export function Crons({
               }
               onClick={saveCron}
             >
-              {saving ? 'Saving...' : editingJob ? 'Save Changes' : 'Create Cron'}
+              {saving
+                ? 'Saving...'
+                : editingJob
+                  ? 'Save Changes'
+                  : 'Create Cron'}
             </button>
           </>
         }
@@ -314,7 +330,9 @@ export function Crons({
           </label>
 
           <div className="grid gap-1.5">
-            <span className="text-[#8a9bb5]">Schedule (5-field cron or e.g. every 60s)</span>
+            <span className="text-[#8a9bb5]">
+              Schedule (5-field cron or e.g. every 60s)
+            </span>
             <input
               className="input font-mono"
               value={scheduleInput}
@@ -371,7 +389,9 @@ export function Crons({
           <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#1f2b40] bg-[#0c121e]/70 px-3.5 py-2.5">
             <div>
               <div className="font-medium text-[#e6edf7]">Enabled</div>
-              <div className="mt-0.5 text-[#8a9bb5]">Run automatically when due</div>
+              <div className="mt-0.5 text-[#8a9bb5]">
+                Run automatically when due
+              </div>
             </div>
             <input
               type="checkbox"
@@ -409,25 +429,53 @@ export function Crons({
         {inspectJob && (
           <div className="space-y-3 text-xs">
             <div className="space-y-1.5 rounded-xl border border-[#1f2b40] bg-[#0c121e]/70 p-3">
-              <div><span className="text-[#8a9bb5]">Source:</span> {inspectJob.source}</div>
+              <div>
+                <span className="text-[#8a9bb5]">Source:</span>{' '}
+                {inspectJob.source}
+              </div>
               {inspectJob.commandName && (
-                <div><span className="text-[#8a9bb5]">Command:</span> {inspectJob.commandName}</div>
+                <div>
+                  <span className="text-[#8a9bb5]">Command:</span>{' '}
+                  {inspectJob.commandName}
+                </div>
               )}
-              <div><span className="text-[#8a9bb5]">Enabled:</span> {inspectJob.enabled ? 'Yes' : 'No'}</div>
-              <div><span className="text-[#8a9bb5]">Last Status:</span> {inspectJob.lastStatus ?? '—'}</div>
-              <div><span className="text-[#8a9bb5]">Last Run:</span> {inspectJob.lastRunAt ? new Date(inspectJob.lastRunAt).toLocaleString() : 'Never'}</div>
-              <div><span className="text-[#8a9bb5]">Next Run:</span> {inspectJob.nextRunAt ? new Date(inspectJob.nextRunAt).toLocaleString() : '—'}</div>
+              <div>
+                <span className="text-[#8a9bb5]">Enabled:</span>{' '}
+                {inspectJob.enabled ? 'Yes' : 'No'}
+              </div>
+              <div>
+                <span className="text-[#8a9bb5]">Last Status:</span>{' '}
+                {inspectJob.lastStatus ?? '—'}
+              </div>
+              <div>
+                <span className="text-[#8a9bb5]">Last Run:</span>{' '}
+                {inspectJob.lastRunAt
+                  ? new Date(inspectJob.lastRunAt).toLocaleString()
+                  : 'Never'}
+              </div>
+              <div>
+                <span className="text-[#8a9bb5]">Next Run:</span>{' '}
+                {inspectJob.nextRunAt
+                  ? new Date(inspectJob.nextRunAt).toLocaleString()
+                  : '—'}
+              </div>
             </div>
             {inspectJob.commandArgs && (
               <div>
-                <div className="mb-1 text-xs font-semibold text-[#8a9bb5]">Command Arguments</div>
+                <div className="mb-1 text-xs font-semibold text-[#8a9bb5]">
+                  Command Arguments
+                </div>
                 <pre className="code m-0">{inspectJob.commandArgs}</pre>
               </div>
             )}
             {inspectJob.lastError && (
               <div>
-                <div className="mb-1 text-xs font-semibold text-rose-300">Last Error</div>
-                <pre className="code border-rose-500/35 text-rose-300">{inspectJob.lastError}</pre>
+                <div className="mb-1 text-xs font-semibold text-rose-300">
+                  Last Error
+                </div>
+                <pre className="code border-rose-500/35 text-rose-300">
+                  {inspectJob.lastError}
+                </pre>
               </div>
             )}
           </div>

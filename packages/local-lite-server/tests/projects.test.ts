@@ -51,7 +51,9 @@ describe('Multi-project hosting', () => {
         }),
       );
       expect(alphaSchema.status).toBe(200);
-      expect(Object.keys(((await alphaSchema.json()) as any).tables)).toEqual(['items']);
+      expect(Object.keys(((await alphaSchema.json()) as any).tables)).toEqual([
+        'items',
+      ]);
 
       const betaSchema = await host.fetch(
         new Request('http://localhost/p/beta/api/schema', {
@@ -59,7 +61,9 @@ describe('Multi-project hosting', () => {
         }),
       );
       expect(betaSchema.status).toBe(200);
-      expect(Object.keys(((await betaSchema.json()) as any).tables)).toEqual(['leases']);
+      expect(Object.keys(((await betaSchema.json()) as any).tables)).toEqual([
+        'leases',
+      ]);
 
       // Alpha key is rejected on Beta
       const crossKey = await host.fetch(
@@ -85,7 +89,11 @@ describe('Multi-project hosting', () => {
                 tableName: 'leases',
                 rowId: 'l1',
                 operation: 'UPDATE',
-                payload: { unit: '4B', owner_id: 'admin', created_at: Date.now() },
+                payload: {
+                  unit: '4B',
+                  owner_id: 'admin',
+                  created_at: Date.now(),
+                },
               },
             ],
           }),
@@ -100,7 +108,9 @@ describe('Multi-project hosting', () => {
       expect(missing.status).toBe(404);
 
       // 4. /api/projects list + dynamic project creation
-      const unauth = await host.fetch(new Request('http://localhost/api/projects'));
+      const unauth = await host.fetch(
+        new Request('http://localhost/api/projects'),
+      );
       expect(unauth.status).toBe(401);
 
       const listRes = await host.fetch(

@@ -72,7 +72,10 @@ export interface CommandDef<TArgs = Record<string, unknown>, TRes = unknown> {
 export type CommandRegistry = Map<string, CommandDef<any, any>>;
 
 /** Defines a transactional domain command for local-first intent execution. */
-export function defineCommand<TArgs = Record<string, unknown>, TRes = unknown>(def: {
+export function defineCommand<
+  TArgs = Record<string, unknown>,
+  TRes = unknown,
+>(def: {
   args?: ArgValidator<TArgs>;
   isolation?: 'serializable' | 'default';
   maxRetries?: number;

@@ -29,7 +29,9 @@ describe('Cron parser and scheduler', () => {
     );
 
     expect(() => parseCronExpression('bad cron')).toThrow(/5 fields/);
-    expect(() => parseCronExpression('70 * * * *')).toThrow(/Invalid cron range/);
+    expect(() => parseCronExpression('70 * * * *')).toThrow(
+      /Invalid cron range/,
+    );
   });
 
   it('claims due jobs atomically, records errors, and serves /api/crons', async () => {
@@ -92,7 +94,9 @@ describe('Cron parser and scheduler', () => {
       );
       expect(listRes.status).toBe(200);
       const listed = (await listRes.json()) as { rows: any[] };
-      expect(listed.rows.find((r) => r.name === 'heartbeat')?.lastStatus).toBe('ok');
+      expect(listed.rows.find((r) => r.name === 'heartbeat')?.lastStatus).toBe(
+        'ok',
+      );
       const failRow = listed.rows.find((r) => r.name === 'failing');
       expect(failRow?.lastStatus).toBe('error');
       expect(failRow?.lastError).toBe('boom');

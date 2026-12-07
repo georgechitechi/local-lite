@@ -50,24 +50,30 @@ describe('SQL dialect & SelfHostedRemoteAdapter coverage', () => {
         updateCols: [],
         dialect: 'postgres',
       }),
-    ).toBe('INSERT INTO "todos" ("id") VALUES (?) ON CONFLICT ("id") DO NOTHING');
+    ).toBe(
+      'INSERT INTO "todos" ("id") VALUES (?) ON CONFLICT ("id") DO NOTHING',
+    );
 
     expect(
-      rewriteSqlTokensForPostgres("SELECT `id` FROM `t` WHERE a = '?' AND b = ?"),
+      rewriteSqlTokensForPostgres(
+        "SELECT `id` FROM `t` WHERE a = '?' AND b = ?",
+      ),
     ).toBe('SELECT "id" FROM "t" WHERE a = \'?\' AND b = $1');
 
     expect(adaptSqlForPostgres('')).toEqual([]);
     expect(adaptSqlForPostgres('-- comment only')).toEqual([]);
     expect(
       adaptSqlForPostgres(
-        'CREATE TABLE `t` (`id` INT AUTO_INCREMENT PRIMARY KEY, `ok` TINYINT(1), `body` LONGTEXT, `sub` MEDIUMTEXT, `score` DOUBLE, `st` ENUM(\'a\',\'b\')) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
+        "CREATE TABLE `t` (`id` INT AUTO_INCREMENT PRIMARY KEY, `ok` TINYINT(1), `body` LONGTEXT, `sub` MEDIUMTEXT, `score` DOUBLE, `st` ENUM('a','b')) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
       )[0],
     ).toContain('SERIAL PRIMARY KEY');
     expect(
       adaptSqlForPostgres('INSERT IGNORE INTO `t` (`id`) VALUES (1);')[0],
     ).toContain('ON CONFLICT DO NOTHING');
     expect(
-      adaptSqlForPostgres('ALTER TABLE `t` ADD UNIQUE INDEX `idx_u` (`email`);')[0],
+      adaptSqlForPostgres(
+        'ALTER TABLE `t` ADD UNIQUE INDEX `idx_u` (`email`);',
+      )[0],
     ).toBe('CREATE UNIQUE INDEX IF NOT EXISTS "t_idx_u" ON "t" ("email")');
   });
 
@@ -78,7 +84,15 @@ describe('SQL dialect & SelfHostedRemoteAdapter coverage', () => {
           cursor: 200,
           changes: {
             timestamp: 200,
-            changes: [{ tableName: 'todos', rowId: '1', operation: 'INSERT', payload: { id: '1' }, timestamp: 200 }],
+            changes: [
+              {
+                tableName: 'todos',
+                rowId: '1',
+                operation: 'INSERT',
+                payload: { id: '1' },
+                timestamp: 200,
+              },
+            ],
           },
         });
       }
@@ -145,7 +159,9 @@ describe('SQL dialect & SelfHostedRemoteAdapter coverage', () => {
     });
 
     const sseEvents: unknown[] = [];
-    const unsubSse = sseAdapter.subscribeToLiveChanges((d) => sseEvents.push(d));
+    const unsubSse = sseAdapter.subscribeToLiveChanges((d) =>
+      sseEvents.push(d),
+    );
     sources[0]?.onmessage?.();
     await new Promise((r) => setTimeout(r, 20));
     expect(sseEvents).toHaveLength(1);
@@ -154,7 +170,9 @@ describe('SQL dialect & SelfHostedRemoteAdapter coverage', () => {
 
     wsAdapter.setSyncScope({ orgId: 'org_1' });
     expect(await wsAdapter.call('backups/list')).toEqual([]);
-    expect(await wsAdapter.call('email:send', { to: 'a@b.com' })).toEqual({ ok: true });
+    expect(await wsAdapter.call('email:send', { to: 'a@b.com' })).toEqual({
+      ok: true,
+    });
     await expect(wsAdapter.call('fail')).rejects.toThrow();
   });
 });

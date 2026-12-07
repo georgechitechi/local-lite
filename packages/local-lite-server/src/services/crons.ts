@@ -123,13 +123,23 @@ export function computeNextRun(def: CronDef, fromMs = Date.now()): number {
   throw new Error('Cron definition must specify "schedule" or "intervalMs".');
 }
 
-export function computeNextRunFromSchedule(schedule: string, fromMs = Date.now()): number {
+export function computeNextRunFromSchedule(
+  schedule: string,
+  fromMs = Date.now(),
+): number {
   const trimmed = schedule.trim();
   const everyMatch = /^every\s+(\d+)\s*(ms|s|m|h)?$/i.exec(trimmed);
   if (everyMatch) {
     const n = Number(everyMatch[1]);
     const unit = (everyMatch[2] || 'ms').toLowerCase();
-    const mult = unit === 'h' ? 3_600_000 : unit === 'm' ? 60_000 : unit === 's' ? 1000 : 1;
+    const mult =
+      unit === 'h'
+        ? 3_600_000
+        : unit === 'm'
+          ? 60_000
+          : unit === 's'
+            ? 1000
+            : 1;
     return fromMs + Math.max(1000, Math.floor(n * mult));
   }
   return nextCronTime(trimmed, fromMs);
@@ -215,7 +225,9 @@ export interface CronUpsertInput {
 
 export interface CronWorker {
   processDue(now?: number): Promise<string[]>;
-  runNow(name: string): Promise<{ ok: boolean; error?: string; nextRunAt: number }>;
+  runNow(
+    name: string,
+  ): Promise<{ ok: boolean; error?: string; nextRunAt: number }>;
   list(): Promise<CronListItem[]>;
   upsert(input: CronUpsertInput): Promise<void>;
   remove(name: string): Promise<void>;
@@ -273,7 +285,12 @@ export function createCronWorker(opts: CronWorkerOptions): CronWorker {
     name: string,
     target:
       | { kind: 'code'; def: CronDef; schedule: string }
-      | { kind: 'custom'; commandName: string; commandArgs: string | null; schedule: string },
+      | {
+          kind: 'custom';
+          commandName: string;
+          commandArgs: string | null;
+          schedule: string;
+        },
     now = Date.now(),
   ) => {
     const startedAt = Date.now();
@@ -281,7 +298,15 @@ export function createCronWorker(opts: CronWorkerOptions): CronWorker {
     let errMsg: string | null = null;
     try {
       if (target.kind === 'code') {
-        await target.def.handler({ db, cmdRuntime, schema, broker, sendMail, syncWrite, syncDelete });
+        await target.def.handler({
+          db,
+          cmdRuntime,
+          schema,
+          broker,
+          sendMail,
+          syncWrite,
+          syncDelete,
+        });
       } else {
         let parsedArgs: Record<string, unknown> = {};
         if (target.commandArgs && target.commandArgs.trim()) {
@@ -290,14 +315,20 @@ export function createCronWorker(opts: CronWorkerOptions): CronWorker {
             parsedArgs = raw as Record<string, unknown>;
           }
         }
-        await cmdRuntime.run(target.commandName, parsedArgs, { isAdmin: true, userId: 'cron' });
+        await cmdRuntime.run(target.commandName, parsedArgs, {
+          isAdmin: true,
+          userId: 'cron',
+        });
       }
     } catch (err) {
       status = 'error';
       errMsg = err instanceof Error ? err.message : String(err);
       onError?.(err, name);
     }
-    const nextRunAt = computeNextRunFromSchedule(target.schedule, Math.max(now, Date.now()));
+    const nextRunAt = computeNextRunFromSchedule(
+      target.schedule,
+      Math.max(now, Date.now()),
+    );
     await db.execute(
       'UPDATE _lls_crons SET last_run_at = ?, last_status = ?, last_error = ?, next_run_at = ?, locked_until = NULL WHERE name = ?',
       [startedAt, status, errMsg, nextRunAt, name],
@@ -322,7 +353,9 @@ export function createCronWorker(opts: CronWorkerOptions): CronWorker {
         const def = registry.get(name);
         const commandName = row.command_name ? String(row.command_name) : null;
         if (!def && !commandName) continue;
-        const schedule = String(row.schedule || (def ? scheduleLabel(def) : ''));
+        const schedule = String(
+          row.schedule || (def ? scheduleLabel(def) : ''),
+        );
         const lockUntil = now + (def?.lockTtlMs ?? 300_000);
         const claimed = await db.withTransaction(async (tx) => {
           const res = await tx.execute(
@@ -377,7 +410,9 @@ export function createCronWorker(opts: CronWorkerOptions): CronWorker {
 
   const list = async (): Promise<CronListItem[]> => {
     await ensureSeeded();
-    const rows = await db.query<Record<string, any>>('SELECT * FROM _lls_crons ORDER BY name ASC');
+    const rows = await db.query<Record<string, any>>(
+      'SELECT * FROM _lls_crons ORDER BY name ASC',
+    );
     const byName = new Map(rows.map((r) => [String(r.name), r]));
     const items: CronListItem[] = [];
     const seen = new Set<string>();
@@ -388,7 +423,10 @@ export function createCronWorker(opts: CronWorkerOptions): CronWorker {
       items.push({
         name,
         schedule: r?.schedule ? String(r.schedule) : scheduleLabel(def),
-        enabled: r?.enabled !== undefined && r?.enabled !== null ? Boolean(Number(r.enabled)) : def.enabled !== false,
+        enabled:
+          r?.enabled !== undefined && r?.enabled !== null
+            ? Boolean(Number(r.enabled))
+            : def.enabled !== false,
         source: 'code',
         commandName: null,
         commandArgs: null,
@@ -405,7 +443,10 @@ export function createCronWorker(opts: CronWorkerOptions): CronWorker {
       items.push({
         name,
         schedule: String(r.schedule),
-        enabled: r.enabled !== undefined && r.enabled !== null ? Boolean(Number(r.enabled)) : true,
+        enabled:
+          r.enabled !== undefined && r.enabled !== null
+            ? Boolean(Number(r.enabled))
+            : true,
         source: 'custom',
         commandName: r.command_name ? String(r.command_name) : null,
         commandArgs: r.command_args ? String(r.command_args) : null,
@@ -481,7 +522,9 @@ export function createCronWorker(opts: CronWorkerOptions): CronWorker {
     const clean = name.trim();
     if (!clean) throw new Error('Cron name is required.');
     if (registry.has(clean)) {
-      throw new Error(`Code-defined cron "${clean}" cannot be deleted from the dashboard.`);
+      throw new Error(
+        `Code-defined cron "${clean}" cannot be deleted from the dashboard.`,
+      );
     }
     await db.execute('DELETE FROM _lls_crons WHERE name = ?', [clean]);
   };

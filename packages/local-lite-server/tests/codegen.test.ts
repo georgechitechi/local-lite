@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateClientCode } from '../src/services/codegen.js';
-import {
-  defineCommand,
-  type CommandRegistry,
-} from '../src/commands/index.js';
+import { defineCommand, type CommandRegistry } from '../src/commands/index.js';
 import { defineLens, defineLenses } from '../src/db/lenses.js';
 import { normalizeSchema } from '../src/db/schema.js';
 

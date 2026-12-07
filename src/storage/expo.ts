@@ -1,9 +1,6 @@
 import { FileDriver } from './types.js';
 import { safeDynamicImport, safeDynamicRequire } from '../utils/dynamic.js';
-import {
-  base64Decode as base64ToBytes,
-  base64Encode as bytesToBase64,
-} from '../utils/crypto.js';
+import { base64Decode as base64ToBytes } from '../utils/crypto.js';
 
 const EXPO_FILE_SYSTEM_PKG = ['expo', 'file', 'system'].join('-');
 

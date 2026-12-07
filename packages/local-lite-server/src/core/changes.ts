@@ -69,7 +69,15 @@ export async function recordChange(
 ): Promise<number> {
   const prev = await lockClock(tx, clockTable);
   const ts = Math.max(Date.now(), prev + 1);
-  await appendChangeLog(tx, table, rowId, ts, changesTable, projectId, operation);
+  await appendChangeLog(
+    tx,
+    table,
+    rowId,
+    ts,
+    changesTable,
+    projectId,
+    operation,
+  );
   await commitClock(tx, ts, clockTable);
   return ts;
 }
@@ -201,12 +209,15 @@ export async function compactChangeLog(
     changesTable?: string;
     clockTable?: string;
   } = {},
-): Promise<{ deleted: number; compactedFloor: number; tombstonesPurged?: number }> {
+): Promise<{
+  deleted: number;
+  compactedFloor: number;
+  tombstonesPurged?: number;
+}> {
   const changesTable = opts.changesTable ?? '_server_changes';
   const clockTable = opts.clockTable ?? '_server_sync_clock';
   const days = Math.max(1, opts.retentionDays ?? 30);
-  const cutoff =
-    opts.cutoffTimestamp ?? Date.now() - days * 86_400_000;
+  const cutoff = opts.cutoffTimestamp ?? Date.now() - days * 86_400_000;
   const q = (n: string) => quoteIdent(n, db.dialect);
   const deletedVal = db.dialect === 'postgres' ? 'TRUE' : '1';
 
@@ -327,7 +338,10 @@ export async function fetchDeltaChangePage(opts: {
 
   const [compactedFloor, raw] = await Promise.all([
     checkpoint > 0 ? getCompactedFloor(db, clockTable) : Promise.resolve(0),
-    db.query<{ table_name: string; row_id: string; ts: number }>(changesSql, changesParams),
+    db.query<{ table_name: string; row_id: string; ts: number }>(
+      changesSql,
+      changesParams,
+    ),
   ]);
 
   if (compactedFloor > 0 && checkpoint > 0 && checkpoint < compactedFloor) {
@@ -365,7 +379,9 @@ export async function fetchDeltaChangePage(opts: {
     byTable.set(e.table, ids);
   }
   const rows = new Map<string, Record<string, any>>();
-  const chunkQueries: Array<Promise<{ table: string; found: Record<string, any>[] }>> = [];
+  const chunkQueries: Array<
+    Promise<{ table: string; found: Record<string, any>[] }>
+  > = [];
   for (const [table, ids] of byTable) {
     for (let i = 0; i < ids.length; i += 400) {
       const chunk = ids.slice(i, i + 400);

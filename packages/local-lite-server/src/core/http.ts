@@ -9,7 +9,11 @@ export interface MailMessage {
   subject: string;
   text?: string;
   html?: string;
-  attachments?: Array<{ filename: string; content: Buffer | string; contentType?: string }>;
+  attachments?: Array<{
+    filename: string;
+    content: Buffer | string;
+    contentType?: string;
+  }>;
 }
 
 export function smtpTransportConfig(smtp: SmtpSettings) {
@@ -40,7 +44,9 @@ export function extractAuthToken(request: Request, allowQuery = false): string {
   return (
     bearer ||
     request.headers.get('x-api-key')?.trim() ||
-    (allowQuery ? (new URL(request.url).searchParams.get('token')?.trim() ?? '') : '')
+    (allowQuery
+      ? (new URL(request.url).searchParams.get('token')?.trim() ?? '')
+      : '')
   );
 }
 

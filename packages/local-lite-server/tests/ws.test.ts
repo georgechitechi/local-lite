@@ -34,7 +34,9 @@ describe('Multiplexed WebSocket, Presence & Advisory Migrations', () => {
     const decoded = decodeWsFrames(frame);
     expect(decoded.frames).toHaveLength(1);
     expect(decoded.frames[0].opcode).toBe(0x1);
-    expect(decoded.frames[0].payload.toString('utf8')).toBe(msg.toString('utf8'));
+    expect(decoded.frames[0].payload.toString('utf8')).toBe(
+      msg.toString('utf8'),
+    );
     expect(decoded.rest.length).toBe(0);
   });
 
@@ -105,16 +107,26 @@ describe('Multiplexed WebSocket, Presence & Advisory Migrations', () => {
     );
     const server = createHttpServer(app);
     servers.push(server);
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
     const port = (server.address() as AddressInfo).port;
 
-    const ws1 = new WebSocket(`http://127.0.0.1:${port}/ws?token=admin-key`.replace('http', 'ws'));
-    const ws2 = new WebSocket(`http://127.0.0.1:${port}/ws?token=admin-key`.replace('http', 'ws'));
+    const ws1 = new WebSocket(
+      `http://127.0.0.1:${port}/ws?token=admin-key`.replace('http', 'ws'),
+    );
+    const ws2 = new WebSocket(
+      `http://127.0.0.1:${port}/ws?token=admin-key`.replace('http', 'ws'),
+    );
 
     const inbox1: any[] = [];
     const inbox2: any[] = [];
-    ws1.addEventListener('message', (e) => inbox1.push(JSON.parse(String(e.data))));
-    ws2.addEventListener('message', (e) => inbox2.push(JSON.parse(String(e.data))));
+    ws1.addEventListener('message', (e) =>
+      inbox1.push(JSON.parse(String(e.data))),
+    );
+    ws2.addEventListener('message', (e) =>
+      inbox2.push(JSON.parse(String(e.data))),
+    );
 
     await Promise.all([
       new Promise<void>((r) => ws1.addEventListener('open', () => r())),
@@ -122,21 +134,58 @@ describe('Multiplexed WebSocket, Presence & Advisory Migrations', () => {
     ]);
 
     // Subscribe to lens + join presence room
-    ws1.send(JSON.stringify({ type: 'subscribeLens', id: 'sub1', lens: 'allNotes', since: 0 }));
-    ws1.send(JSON.stringify({ type: 'presence.join', room: 'unit:101', state: { name: 'Alice' } }));
-    ws2.send(JSON.stringify({ type: 'presence.join', room: 'unit:101', state: { name: 'Bob' } }));
-    ws2.send(JSON.stringify({ type: 'presence.broadcast', room: 'unit:101', event: 'typing', data: true }));
+    ws1.send(
+      JSON.stringify({
+        type: 'subscribeLens',
+        id: 'sub1',
+        lens: 'allNotes',
+        since: 0,
+      }),
+    );
+    ws1.send(
+      JSON.stringify({
+        type: 'presence.join',
+        room: 'unit:101',
+        state: { name: 'Alice' },
+      }),
+    );
+    ws2.send(
+      JSON.stringify({
+        type: 'presence.join',
+        room: 'unit:101',
+        state: { name: 'Bob' },
+      }),
+    );
+    ws2.send(
+      JSON.stringify({
+        type: 'presence.broadcast',
+        room: 'unit:101',
+        event: 'typing',
+        data: true,
+      }),
+    );
 
     // Execute command over WS
-    ws2.send(JSON.stringify({ type: 'call', reqId: 'r1', cmd: 'notes/add', args: { title: 'Via WS' } }));
+    ws2.send(
+      JSON.stringify({
+        type: 'call',
+        reqId: 'r1',
+        cmd: 'notes/add',
+        args: { title: 'Via WS' },
+      }),
+    );
 
     await new Promise((r) => setTimeout(r, 80));
     ws1.close();
     ws2.close();
 
     expect(inbox1.some((m) => m.type === 'ready')).toBe(true);
-    expect(inbox1.some((m) => m.type === 'presence.state' && m.room === 'unit:101')).toBe(true);
-    expect(inbox1.some((m) => m.type === 'presence.event' && m.event === 'typing')).toBe(true);
+    expect(
+      inbox1.some((m) => m.type === 'presence.state' && m.room === 'unit:101'),
+    ).toBe(true);
+    expect(
+      inbox1.some((m) => m.type === 'presence.event' && m.event === 'typing'),
+    ).toBe(true);
     expect(
       inbox1.some(
         (m) =>
@@ -145,7 +194,14 @@ describe('Multiplexed WebSocket, Presence & Advisory Migrations', () => {
           m.changes?.changes?.some((c: any) => c.payload?.title === 'Via WS'),
       ),
     ).toBe(true);
-    expect(inbox2.some((m) => m.type === 'commandResult' && m.reqId === 'r1' && m.result?.title === 'Via WS')).toBe(true);
+    expect(
+      inbox2.some(
+        (m) =>
+          m.type === 'commandResult' &&
+          m.reqId === 'r1' &&
+          m.result?.title === 'Via WS',
+      ),
+    ).toBe(true);
   });
 
   it('acquires and releases advisory migration locks', async () => {
@@ -154,8 +210,10 @@ describe('Multiplexed WebSocket, Presence & Advisory Migrations', () => {
       dialect: 'postgres',
       query: async (sql: string) => {
         queries.push(sql);
-        if (sql.includes('FROM _lls_migrations')) return [{ id: '20261127081945_core_schema' }];
-        if (sql.includes('information_schema.columns')) return [{ column_name: 'exists' }];
+        if (sql.includes('FROM _lls_migrations'))
+          return [{ id: '20261127081945_core_schema' }];
+        if (sql.includes('information_schema.columns'))
+          return [{ column_name: 'exists' }];
         return [];
       },
       execute: async () => ({ affectedRows: 0 }),

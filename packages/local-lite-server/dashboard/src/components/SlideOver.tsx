@@ -70,7 +70,9 @@ export function SlideOver({
           }}
         >
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)' }}>
+            <div
+              style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)' }}
+            >
               {title}
             </div>
             {subtitle && (

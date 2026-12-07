@@ -178,7 +178,9 @@ export const syncE2EScenario: BenchmarkScenario = {
                 'Pushes offline backlog with Content-Encoding: gzip compression',
               operations: tasks.length,
               fn: async () => {
-                while ((await OutboxStore.getCounts(dbGz.adapter)).pending > 0) {
+                while (
+                  (await OutboxStore.getCounts(dbGz.adapter)).pending > 0
+                ) {
                   await clientGz.syncWorker.pushLocalChanges();
                 }
                 const savedPct =

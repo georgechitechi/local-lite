@@ -53,7 +53,8 @@ export async function loadModuleObject<T>(
   const mod = loaded.default;
   if (opts.allowMap && mod instanceof Map) return mod as T;
   const okType =
-    typeof mod === 'object' || (opts.allowFunction && typeof mod === 'function');
+    typeof mod === 'object' ||
+    (opts.allowFunction && typeof mod === 'function');
   if (!mod || !okType || Array.isArray(mod)) {
     throw new Error(`${file} ${hint}`);
   }

@@ -46,7 +46,8 @@ export function DataTable<T>({
   const [localPage, setLocalPage] = useState(0);
   const [localPageSize, setLocalPageSize] = useState(defaultPageSize);
 
-  const isServerPaginated = serverTotal !== undefined && onPageChange !== undefined;
+  const isServerPaginated =
+    serverTotal !== undefined && onPageChange !== undefined;
   const pageSize = controlledPageSize ?? localPageSize;
   const total = serverTotal ?? rows.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -139,7 +140,9 @@ export function DataTable<T>({
           total={total}
           onPageChange={handlePageChange}
           onPageSizeChange={
-            isServerPaginated && !onPageSizeChange ? undefined : handlePageSizeChange
+            isServerPaginated && !onPageSizeChange
+              ? undefined
+              : handlePageSizeChange
           }
         />
       )}

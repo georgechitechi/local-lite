@@ -11,10 +11,17 @@ describe('runUpgrade', () => {
       // Minimal existing project missing scripts, .env, node_modules, and with broken schema
       fs.writeFileSync(
         path.join(tmp, 'package.json'),
-        JSON.stringify({ name: 'demo', type: 'module', scripts: { start: 'npx local-lite-server start' } }),
+        JSON.stringify({
+          name: 'demo',
+          type: 'module',
+          scripts: { start: 'npx local-lite-server start' },
+        }),
       );
       fs.mkdirSync(path.join(tmp, 'src'), { recursive: true });
-      fs.writeFileSync(path.join(tmp, 'src', 'schema.ts'), 'export default "not-an-object";\n');
+      fs.writeFileSync(
+        path.join(tmp, 'src', 'schema.ts'),
+        'export default "not-an-object";\n',
+      );
 
       const res = await runUpgrade({ cwd: tmp, install: false });
 
@@ -22,16 +29,24 @@ describe('runUpgrade', () => {
       expect(res.addedFiles).toContain('.env.example');
       expect(res.addedFiles).toContain('tsconfig.json');
       expect(res.addedFiles).not.toContain('src/commands/notes.ts');
-      expect(fs.readFileSync(path.join(tmp, 'src', 'schema.ts'), 'utf8')).toContain('not-an-object');
+      expect(
+        fs.readFileSync(path.join(tmp, 'src', 'schema.ts'), 'utf8'),
+      ).toContain('not-an-object');
 
       // Added missing package.json scripts
       expect(res.updatedFiles).toContain('package.json');
-      const pkg = JSON.parse(fs.readFileSync(path.join(tmp, 'package.json'), 'utf8'));
+      const pkg = JSON.parse(
+        fs.readFileSync(path.join(tmp, 'package.json'), 'utf8'),
+      );
       expect(pkg.scripts.upgrade).toBe('npx local-lite-server upgrade');
 
       // Flagged broken / missing items
       expect(res.issues.some((i) => i.includes('Missing .env'))).toBe(true);
-      expect(res.issues.some((i) => i.includes('Missing node_modules/local-lite-server'))).toBe(true);
+      expect(
+        res.issues.some((i) =>
+          i.includes('Missing node_modules/local-lite-server'),
+        ),
+      ).toBe(true);
       expect(res.issues.some((i) => i.includes('Broken schema'))).toBe(true);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
@@ -41,7 +56,10 @@ describe('runUpgrade', () => {
   it('appends missing keys to .env without clearing existing keys', async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lls-upgrade-env-'));
     try {
-      fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: 'demo', type: 'module' }));
+      fs.writeFileSync(
+        path.join(tmp, 'package.json'),
+        JSON.stringify({ name: 'demo', type: 'module' }),
+      );
       fs.writeFileSync(
         path.join(tmp, '.env.example'),
         'SERVER_HOST=127.0.0.1\nMY_APP_CUSTOM_VAR=hello\n',
@@ -53,7 +71,10 @@ describe('runUpgrade', () => {
       const res = await runUpgrade({ cwd: tmp, install: false });
       expect(res.updatedFiles).toContain('.env');
       expect(res.updatedFiles).toContain('.env.example');
-      const exampleText = fs.readFileSync(path.join(tmp, '.env.example'), 'utf8');
+      const exampleText = fs.readFileSync(
+        path.join(tmp, '.env.example'),
+        'utf8',
+      );
       expect(exampleText).toContain('MY_APP_CUSTOM_VAR=hello');
       expect(exampleText).toContain('SERVER_PORT=3000');
       const envText = fs.readFileSync(path.join(tmp, '.env'), 'utf8');
@@ -69,7 +90,10 @@ describe('runUpgrade', () => {
   it('runDoctor checks health without writing files', async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lls-doctor-'));
     try {
-      fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: 'doc', type: 'module' }));
+      fs.writeFileSync(
+        path.join(tmp, 'package.json'),
+        JSON.stringify({ name: 'doc', type: 'module' }),
+      );
       const res = await runDoctor({ cwd: tmp });
       expect(res.addedFiles).toEqual([]);
       expect(res.updatedFiles).toEqual([]);

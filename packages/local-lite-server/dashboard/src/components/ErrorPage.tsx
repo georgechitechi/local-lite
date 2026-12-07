@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronUp, Compass, Copy, Home, RotateCcw } from 'lucide-react';
+import {
+  AlertTriangle,
+  ChevronDown,
+  ChevronUp,
+  Compass,
+  Copy,
+  Home,
+  RotateCcw,
+} from 'lucide-react';
 
 export function ErrorPage({
   error,
@@ -14,7 +22,9 @@ export function ErrorPage({
   const errObj = error instanceof Error ? error : null;
   const message =
     errObj?.message ||
-    (typeof error === 'string' ? error : 'An unexpected error occurred while rendering this view.');
+    (typeof error === 'string'
+      ? error
+      : 'An unexpected error occurred while rendering this view.');
   const stack = errObj?.stack || '';
 
   const copyError = () => {
@@ -48,7 +58,11 @@ export function ErrorPage({
                 onClick={() => setShowDetails((v) => !v)}
                 className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#8a9bb5] hover:text-[#e6edf7]"
               >
-                {showDetails ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                {showDetails ? (
+                  <ChevronUp size={14} />
+                ) : (
+                  <ChevronDown size={14} />
+                )}
                 {showDetails ? 'Hide details' : 'Show technical details'}
               </button>
               <button
@@ -94,7 +108,9 @@ export function NotFoundPage() {
         <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl border border-[#38bdf8]/35 bg-[#38bdf8]/10 text-[#38bdf8]">
           <Compass size={22} />
         </div>
-        <h2 className="m-0 text-lg font-semibold text-[#e6edf7]">Page not found</h2>
+        <h2 className="m-0 text-lg font-semibold text-[#e6edf7]">
+          Page not found
+        </h2>
         <p className="mt-1.5 text-xs leading-relaxed text-[#8a9bb5]">
           The requested console route does not exist or has been moved.
         </p>

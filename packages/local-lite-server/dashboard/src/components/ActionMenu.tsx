@@ -11,7 +11,10 @@ export interface ActionItem {
 
 export function ActionMenu({ items }: { items: ActionItem[] }) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; right: number }>({ top: 0, right: 0 });
+  const [pos, setPos] = useState<{ top: number; right: number }>({
+    top: 0,
+    right: 0,
+  });
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -45,7 +48,9 @@ export function ActionMenu({ items }: { items: ActionItem[] }) {
       const approxHeight = visibleItems.length * 36 + 12;
       const openUp = rect.bottom + approxHeight > window.innerHeight - 12;
       setPos({
-        top: openUp ? Math.max(8, rect.top - approxHeight - 4) : rect.bottom + 4,
+        top: openUp
+          ? Math.max(8, rect.top - approxHeight - 4)
+          : rect.bottom + 4,
         right: Math.max(8, window.innerWidth - rect.right),
       });
     }

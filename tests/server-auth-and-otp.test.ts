@@ -252,11 +252,13 @@ describe('local-lite remote auth, 6-digit OTP & server auth endpoint', () => {
       );
 
     expect(
-      (await post('', {
-        mode: 'signup',
-        email: 'atomic@example.com',
-        password: 'Password123',
-      })).status,
+      (
+        await post('', {
+          mode: 'signup',
+          email: 'atomic@example.com',
+          password: 'Password123',
+        })
+      ).status,
     ).toBe(200);
     await post('forgot-password', { email: 'atomic@example.com' });
 

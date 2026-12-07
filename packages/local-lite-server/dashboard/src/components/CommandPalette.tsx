@@ -46,7 +46,9 @@ export function CommandPalette({
         onClose();
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setActiveIndex((i) => (filtered.length ? (i + 1) % filtered.length : 0));
+        setActiveIndex((i) =>
+          filtered.length ? (i + 1) % filtered.length : 0,
+        );
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         setActiveIndex((i) =>
@@ -113,7 +115,9 @@ export function CommandPalette({
               >
                 <div className="flex items-center gap-2.5">
                   <span className="text-[#38bdf8]">{item.icon}</span>
-                  <span className="font-medium text-[#e6edf7]">{item.label}</span>
+                  <span className="font-medium text-[#e6edf7]">
+                    {item.label}
+                  </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] uppercase tracking-wider text-[#8a9bb5]">

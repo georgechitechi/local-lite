@@ -129,7 +129,10 @@ describe('Domain Commands Runtime', () => {
           isolation: 'serializable',
           handler: async (_ctx, args) => {
             if (args.reject) {
-              throw new CommandRejection('UNIT_OCCUPIED', 'Unit is already occupied.');
+              throw new CommandRejection(
+                'UNIT_OCCUPIED',
+                'Unit is already occupied.',
+              );
             }
             return { ok: true };
           },

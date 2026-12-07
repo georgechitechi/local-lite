@@ -1,12 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Copy,
-  Database,
-  Pencil,
-  Plus,
-  Search,
-  Trash2,
-} from 'lucide-react';
+import { Copy, Database, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { apiFetch, useDashboardData, type StatsPayload } from '../api';
 import {
   type DashboardConfig,
@@ -45,7 +38,10 @@ function formatCell(val: unknown, typeHint?: string) {
   if (typeof val === 'object') {
     const str = JSON.stringify(val);
     return (
-      <span className="block max-w-[220px] truncate font-mono text-xs text-[#8a9bb5]" title={str}>
+      <span
+        className="block max-w-[220px] truncate font-mono text-xs text-[#8a9bb5]"
+        title={str}
+      >
         {str}
       </span>
     );
@@ -108,7 +104,9 @@ function RowEditor({
             type="button"
             onClick={() => switchMode('form')}
             className={`rounded-md px-3 py-1 font-medium transition ${
-              mode === 'form' ? 'bg-[#38bdf8]/15 text-[#38bdf8]' : 'text-[#8a9bb5]'
+              mode === 'form'
+                ? 'bg-[#38bdf8]/15 text-[#38bdf8]'
+                : 'text-[#8a9bb5]'
             }`}
           >
             Form Fields
@@ -117,7 +115,9 @@ function RowEditor({
             type="button"
             onClick={() => switchMode('json')}
             className={`rounded-md px-3 py-1 font-medium transition ${
-              mode === 'json' ? 'bg-[#38bdf8]/15 text-[#38bdf8]' : 'text-[#8a9bb5]'
+              mode === 'json'
+                ? 'bg-[#38bdf8]/15 text-[#38bdf8]'
+                : 'text-[#8a9bb5]'
             }`}
           >
             Raw JSON
@@ -134,12 +134,16 @@ function RowEditor({
             if (refTable) {
               const opts = optionsByTable[refTable] ?? [];
               const isLoading = loadingByTable[refTable];
-              const strVal = val === null || val === undefined ? '' : String(val);
-              const hasCurrent = strVal !== '' && opts.some((o) => o.id === strVal);
+              const strVal =
+                val === null || val === undefined ? '' : String(val);
+              const hasCurrent =
+                strVal !== '' && opts.some((o) => o.id === strVal);
               return (
                 <label key={col} className="grid gap-1.5 text-xs">
                   <div className="flex items-center justify-between text-[#8a9bb5]">
-                    <span className="font-mono font-medium text-[#e6edf7]">{col}</span>
+                    <span className="font-mono font-medium text-[#e6edf7]">
+                      {col}
+                    </span>
                     <span className="text-[11px]">→ {refTable}</span>
                   </div>
                   <select
@@ -150,7 +154,8 @@ function RowEditor({
                       const parsed =
                         next === ''
                           ? ''
-                          : typeStr.includes('number') || typeStr.includes('int')
+                          : typeStr.includes('number') ||
+                              typeStr.includes('int')
                             ? Number(next)
                             : next;
                       setFormData({ ...formData, [col]: parsed });
@@ -179,7 +184,9 @@ function RowEditor({
                   key={col}
                   className="flex cursor-pointer items-center justify-between rounded-xl border border-[#1f2b40] bg-[#0c121e]/70 px-3 py-2.5 text-xs"
                 >
-                  <span className="font-mono font-medium text-[#e6edf7]">{col}</span>
+                  <span className="font-mono font-medium text-[#e6edf7]">
+                    {col}
+                  </span>
                   <input
                     type="checkbox"
                     checked={Boolean(val)}
@@ -193,12 +200,18 @@ function RowEditor({
             return (
               <label key={col} className="grid gap-1.5 text-xs">
                 <div className="flex items-center justify-between text-[#8a9bb5]">
-                  <span className="font-mono font-medium text-[#e6edf7]">{col}</span>
+                  <span className="font-mono font-medium text-[#e6edf7]">
+                    {col}
+                  </span>
                   <span className="text-[11px]">{typeStr}</span>
                 </div>
                 <input
                   className="input"
-                  type={typeStr.includes('number') || typeStr.includes('int') ? 'number' : 'text'}
+                  type={
+                    typeStr.includes('number') || typeStr.includes('int')
+                      ? 'number'
+                      : 'text'
+                  }
                   value={val ?? ''}
                   onChange={(e) => {
                     const raw = e.target.value;
@@ -242,14 +255,24 @@ export function DataBrowser({
   includeDeleted?: boolean;
   config?: DashboardConfig;
 }) {
-  const allTables = useMemo(() => stats.tables.map((t) => t.name), [stats.tables]);
-  const tables = useMemo(() => filterDataBrowserTables(allTables, config), [allTables, config]);
+  const allTables = useMemo(
+    () => stats.tables.map((t) => t.name),
+    [stats.tables],
+  );
+  const tables = useMemo(
+    () => filterDataBrowserTables(allTables, config),
+    [allTables, config],
+  );
   const [table, setTable] = useState(
-    initialTable && tables.includes(initialTable) ? initialTable : tables[0] || '',
+    initialTable && tables.includes(initialTable)
+      ? initialTable
+      : tables[0] || '',
   );
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState<number>(config.defaultDataBrowserPageSize);
+  const [pageSize, setPageSize] = useState<number>(
+    config.defaultDataBrowserPageSize,
+  );
 
   const [showInsert, setShowInsert] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -286,13 +309,14 @@ export function DataBrowser({
   );
 
   const tableFields = schemaMap[table] ?? {};
-  const { refTablesByCol, optionsByTable, loadingByTable } = useForeignKeyOptions(
-    tableFields,
-    allTables,
-    token,
-    showInsert || editingId !== null,
-    config,
-  );
+  const { refTablesByCol, optionsByTable, loadingByTable } =
+    useForeignKeyOptions(
+      tableFields,
+      allTables,
+      token,
+      showInsert || editingId !== null,
+      config,
+    );
 
   const openInsert = () => {
     const template: Record<string, any> = {};
@@ -436,7 +460,11 @@ export function DataBrowser({
         render: (r) => (
           <ActionMenu
             items={[
-              { label: 'Edit', icon: <Pencil size={13} />, onClick: () => openEdit(r) },
+              {
+                label: 'Edit',
+                icon: <Pencil size={13} />,
+                onClick: () => openEdit(r),
+              },
               {
                 label: 'Delete',
                 icon: <Trash2 size={13} />,
@@ -525,14 +553,26 @@ export function DataBrowser({
       <SlideOver
         open={showInsert || editingId !== null}
         title={showInsert ? `Insert Row into ${table}` : `Edit Row in ${table}`}
-        subtitle={showInsert ? 'Fill in typed fields or edit raw JSON' : (editingId ?? undefined)}
+        subtitle={
+          showInsert
+            ? 'Fill in typed fields or edit raw JSON'
+            : (editingId ?? undefined)
+        }
         onClose={() => (showInsert ? setShowInsert(false) : setEditingId(null))}
         footer={
           <>
-            <button className="btn" onClick={() => (showInsert ? setShowInsert(false) : setEditingId(null))}>
+            <button
+              className="btn"
+              onClick={() =>
+                showInsert ? setShowInsert(false) : setEditingId(null)
+              }
+            >
               Cancel
             </button>
-            <button className="btn btn-primary" onClick={showInsert ? insertRow : saveEdit}>
+            <button
+              className="btn btn-primary"
+              onClick={showInsert ? insertRow : saveEdit}
+            >
               {showInsert ? 'Save Row' : 'Save Changes'}
             </button>
           </>
@@ -557,7 +597,9 @@ export function DataBrowser({
         title="Delete Row"
         description={`Soft-delete row "${confirmDeleteId}" from "${table}"? Sync clients will receive the tombstone on next pull.`}
         onCancel={() => setConfirmDeleteId(null)}
-        onConfirm={() => (confirmDeleteId ? removeRow(confirmDeleteId) : undefined)}
+        onConfirm={() =>
+          confirmDeleteId ? removeRow(confirmDeleteId) : undefined
+        }
       />
     </PageCard>
   );

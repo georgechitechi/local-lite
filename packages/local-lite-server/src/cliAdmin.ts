@@ -9,7 +9,10 @@ import { createDatabase } from './db/client.js';
 import { fromDbRow, toDbValue } from './db/tableStorage.js';
 import { loadSchema } from './start.js';
 
-export async function runBackupCli(sub: string | undefined, arg: string | undefined) {
+export async function runBackupCli(
+  sub: string | undefined,
+  arg: string | undefined,
+) {
   const settings = loadSettings();
   const schema = await loadSchema(settings);
   const database = await createDatabase(settings);
@@ -36,9 +39,13 @@ export async function runBackupCli(sub: string | undefined, arg: string | undefi
     }
 
     if (action === 'restore') {
-      if (!arg) throw new Error('Usage: local-lite-server backup restore <file>');
-      const filePath = fs.existsSync(arg) ? path.resolve(arg) : path.join(dir, path.basename(arg));
-      if (!fs.existsSync(filePath)) throw new Error(`Backup file not found: ${filePath}`);
+      if (!arg)
+        throw new Error('Usage: local-lite-server backup restore <file>');
+      const filePath = fs.existsSync(arg)
+        ? path.resolve(arg)
+        : path.join(dir, path.basename(arg));
+      if (!fs.existsSync(filePath))
+        throw new Error(`Backup file not found: ${filePath}`);
       const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8')) as {
         tables?: Record<string, Array<Record<string, any>>>;
       };
@@ -47,16 +54,27 @@ export async function runBackupCli(sub: string | undefined, arg: string | undefi
       for (const [table, rows] of Object.entries(tables)) {
         const fields = schema[table];
         if (!fields || !Array.isArray(rows) || rows.length === 0) continue;
-        const colNames = ['id', ...Object.keys(fields), 'updated_at', 'deleted'];
+        const colNames = [
+          'id',
+          ...Object.keys(fields),
+          'updated_at',
+          'deleted',
+        ];
         const colsSql = colNames.map(q).join(', ');
         const placeholders = colNames.map(() => '?').join(', ');
         for (const row of rows) {
           const id = String(row.id);
           const values = [
             id,
-            ...Object.entries(fields).map(([k, colType]) => toDbValue(colType, row[k], db.dialect)),
+            ...Object.entries(fields).map(([k, colType]) =>
+              toDbValue(colType, row[k], db.dialect),
+            ),
             Number(row.updated_at ?? Date.now()),
-            db.dialect === 'postgres' ? Boolean(row.deleted) : row.deleted ? 1 : 0,
+            db.dialect === 'postgres'
+              ? Boolean(row.deleted)
+              : row.deleted
+                ? 1
+                : 0,
           ];
           await db.execute(`DELETE FROM ${q(table)} WHERE id = ?`, [id]);
           await db.execute(
@@ -66,7 +84,9 @@ export async function runBackupCli(sub: string | undefined, arg: string | undefi
           restored++;
         }
       }
-      console.log(`Restored ${restored} row(s) from ${path.basename(filePath)}.`);
+      console.log(
+        `Restored ${restored} row(s) from ${path.basename(filePath)}.`,
+      );
       return;
     }
 
@@ -75,18 +95,35 @@ export async function runBackupCli(sub: string | undefined, arg: string | undefi
     const tables: Record<string, unknown[]> = {};
     let recordCount = 0;
     for (const [table, fields] of Object.entries(schema)) {
-      const rows = await db.query<Record<string, any>>(`SELECT * FROM ${q(table)}`);
-      tables[table] = rows.map((r) => ({ id: String(r.id), ...fromDbRow(fields, r) }));
+      const rows = await db.query<Record<string, any>>(
+        `SELECT * FROM ${q(table)}`,
+      );
+      tables[table] = rows.map((r) => ({
+        id: String(r.id),
+        ...fromDbRow(fields, r),
+      }));
       recordCount += rows.length;
     }
     const now = Date.now();
     const fileName = `backup-${settings.appName}-${now}.json`;
-    const json = JSON.stringify({ version: 2, appName: settings.appName, exportedAt: now, tables }, null, 2);
+    const json = JSON.stringify(
+      { version: 2, appName: settings.appName, exportedAt: now, tables },
+      null,
+      2,
+    );
     const dest = path.join(dir, fileName);
     fs.writeFileSync(dest, json);
     await db.execute(
       'INSERT INTO _lls_backups (id, project_id, user_id, file_name, status, size_bytes, record_count, created_at) VALUES (?, NULL, ?, ?, ?, ?, ?, ?)',
-      [crypto.randomUUID(), 'cli', fileName, 'completed', Buffer.byteLength(json), recordCount, now],
+      [
+        crypto.randomUUID(),
+        'cli',
+        fileName,
+        'completed',
+        Buffer.byteLength(json),
+        recordCount,
+        now,
+      ],
     );
     console.log(`Backup saved: ${dest} (${recordCount} rows)`);
   } finally {
@@ -94,8 +131,13 @@ export async function runBackupCli(sub: string | undefined, arg: string | undefi
   }
 }
 
-export async function runAdminCli(emailArg: string | undefined, passwordArg: string | undefined) {
-  const email = String(emailArg ?? '').trim().toLowerCase();
+export async function runAdminCli(
+  emailArg: string | undefined,
+  passwordArg: string | undefined,
+) {
+  const email = String(emailArg ?? '')
+    .trim()
+    .toLowerCase();
   const password = String(passwordArg ?? '');
   if (!email || !email.includes('@')) {
     throw new Error('Usage: local-lite-server admin:reset <email> <password>');
@@ -117,14 +159,35 @@ export async function runAdminCli(emailArg: string | undefined, passwordArg: str
     if (existing[0]) {
       await db.execute(
         'UPDATE _local_auth_accounts SET password_hash = ?, salt = ?, iterations = ?, algorithm = ?, console_role = ?, console_active = ?, failed_login_attempts = 0, locked_until = NULL, token_version = token_version + 1, updated_at = ? WHERE id = ?',
-        [hashed.hash, hashed.salt, hashed.iterations, hashed.algorithm, 'super_admin', boolTrue, now, existing[0].id],
+        [
+          hashed.hash,
+          hashed.salt,
+          hashed.iterations,
+          hashed.algorithm,
+          'super_admin',
+          boolTrue,
+          now,
+          existing[0].id,
+        ],
       );
       console.log(`Updated super_admin password for ${email}.`);
     } else {
       await db.execute(
         `INSERT INTO _local_auth_accounts (id, email, display_name, password_hash, salt, iterations, algorithm, failed_login_attempts, locked_until, token_version, console_role, console_active, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, 1, ?, ?, ?, ?)`,
-        [crypto.randomUUID(), email, email.split('@')[0], hashed.hash, hashed.salt, hashed.iterations, hashed.algorithm, 'super_admin', boolTrue, now, now],
+        [
+          crypto.randomUUID(),
+          email,
+          email.split('@')[0],
+          hashed.hash,
+          hashed.salt,
+          hashed.iterations,
+          hashed.algorithm,
+          'super_admin',
+          boolTrue,
+          now,
+          now,
+        ],
       );
       console.log(`Created super_admin account for ${email}.`);
     }
@@ -150,14 +213,23 @@ export async function runKeysCli(
         return;
       }
       for (const k of list) {
-        const status = k.revokedAt ? 'revoked' : k.expiresAt && k.expiresAt <= Date.now() ? 'expired' : 'active';
-        console.log(`${k.id}  ${k.keyPrefix}  [${k.role}]  ${status}  ${k.name}`);
+        const status = k.revokedAt
+          ? 'revoked'
+          : k.expiresAt && k.expiresAt <= Date.now()
+            ? 'expired'
+            : 'active';
+        console.log(
+          `${k.id}  ${k.keyPrefix}  [${k.role}]  ${status}  ${k.name}`,
+        );
       }
       return;
     }
     if (action === 'create') {
       const name = (arg ?? '').trim();
-      if (!name) throw new Error('Usage: local-lite-server keys create <name> [--role admin|user]');
+      if (!name)
+        throw new Error(
+          'Usage: local-lite-server keys create <name> [--role admin|user]',
+        );
       const created = await apiKeys.createKey({ name, role });
       console.log(`Created ${role} key (${created.record.id}):`);
       console.log(created.key);
@@ -166,10 +238,14 @@ export async function runKeysCli(
     if (action === 'revoke') {
       if (!arg) throw new Error('Usage: local-lite-server keys revoke <id>');
       const ok = await apiKeys.revokeKey(arg);
-      console.log(ok ? `Revoked key ${arg}.` : `Key ${arg} not found or already revoked.`);
+      console.log(
+        ok ? `Revoked key ${arg}.` : `Key ${arg} not found or already revoked.`,
+      );
       return;
     }
-    throw new Error('Usage: local-lite-server keys <list | create <name> [--role admin|user] | revoke <id>>');
+    throw new Error(
+      'Usage: local-lite-server keys <list | create <name> [--role admin|user] | revoke <id>>',
+    );
   } finally {
     await database.close();
   }

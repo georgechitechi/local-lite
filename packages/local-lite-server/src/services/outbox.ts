@@ -20,7 +20,9 @@ export interface OutboxWorkerOptions {
 }
 
 export interface OutboxWorker {
-  processBatch(now?: number): Promise<{ processed: number; delivered: number; failed: number }>;
+  processBatch(
+    now?: number,
+  ): Promise<{ processed: number; delivered: number; failed: number }>;
   start(): () => void;
   stop(): void;
 }
@@ -96,7 +98,9 @@ export function createOutboxWorker(opts: OutboxWorkerOptions): OutboxWorker {
         const handler = handlerMap.get(record.topic) ?? handlerMap.get('*');
         try {
           if (!handler) {
-            throw new Error(`No outbox handler registered for topic "${record.topic}".`);
+            throw new Error(
+              `No outbox handler registered for topic "${record.topic}".`,
+            );
           }
           await handler(record);
           await db.execute(

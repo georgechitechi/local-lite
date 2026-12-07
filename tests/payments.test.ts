@@ -356,11 +356,14 @@ describe('local-lite/payments', () => {
       .digest('hex');
 
     const psWh = await paystack.verifyWebhook!(
-      new Request('https://api.example.com/payments/callback?provider=paystack', {
-        method: 'POST',
-        headers: { 'x-paystack-signature': psSig },
-        body: paystackPayload,
-      }),
+      new Request(
+        'https://api.example.com/payments/callback?provider=paystack',
+        {
+          method: 'POST',
+          headers: { 'x-paystack-signature': psSig },
+          body: paystackPayload,
+        },
+      ),
     );
     expect(psWh.verified).toBe(true);
     expect(psWh.status).toBe('completed');

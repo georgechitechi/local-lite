@@ -32,7 +32,10 @@ interface CachedAsset {
 
 const assetCache = new Map<string, CachedAsset>();
 
-async function loadAsset(filePath: string, clean: string): Promise<CachedAsset | null> {
+async function loadAsset(
+  filePath: string,
+  clean: string,
+): Promise<CachedAsset | null> {
   const st = await fsp.stat(filePath).catch(() => null);
   if (!st || !st.isFile()) return null;
 
@@ -68,7 +71,8 @@ function toResponse(asset: CachedAsset, request?: Request): Response {
     });
   }
   const acceptEnc = request?.headers.get('accept-encoding') ?? '';
-  const useGzip = acceptEnc.includes('gzip') && asset.gzip.byteLength < asset.raw.byteLength;
+  const useGzip =
+    acceptEnc.includes('gzip') && asset.gzip.byteLength < asset.raw.byteLength;
   const headers: Record<string, string> = {
     'Content-Type': asset.contentType,
     'Cache-Control': asset.cacheControl,
@@ -93,7 +97,10 @@ export async function serveDashboardAsset(
     const asset = await loadAsset(target, clean);
     if (asset) return toResponse(asset, request);
   }
-  const indexAsset = await loadAsset(path.join(distDir, 'index.html'), 'index.html');
+  const indexAsset = await loadAsset(
+    path.join(distDir, 'index.html'),
+    'index.html',
+  );
   if (indexAsset) return toResponse(indexAsset, request);
 
   return new Response('Dashboard not built. Run: npm run build:dashboard', {

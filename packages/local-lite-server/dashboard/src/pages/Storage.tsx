@@ -1,6 +1,18 @@
 import { useState } from 'react';
-import { Download, FolderArchive, FolderPlus, HardDrive, Trash2, Upload } from 'lucide-react';
-import { apiFetch, downloadWithAuth, formatBytes, useDashboardData } from '../api';
+import {
+  Download,
+  FolderArchive,
+  FolderPlus,
+  HardDrive,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import {
+  apiFetch,
+  downloadWithAuth,
+  formatBytes,
+  useDashboardData,
+} from '../api';
 import { ActionMenu } from '../components/ActionMenu';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DataTable } from '../components/DataTable';
@@ -137,7 +149,11 @@ export function Storage({
 
   const downloadFile = async (key: string, name: string) => {
     try {
-      await downloadWithAuth(`/api/storage/file?key=${encodeURIComponent(key)}`, token, name);
+      await downloadWithAuth(
+        `/api/storage/file?key=${encodeURIComponent(key)}`,
+        token,
+        name,
+      );
     } catch (e: any) {
       onError(e?.message || 'Download failed');
     }
@@ -148,185 +164,208 @@ export function Storage({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <PageCard
           title={`Storage Buckets (${buckets.length})`}
-        icon={<HardDrive size={16} />}
-        actions={
-          <button
-            className="btn btn-primary btn-sm"
-            onClick={() => {
-              setBucketName('');
-              setVisibility('private');
-              setShowCreate(true);
-            }}
-          >
-            <FolderPlus size={14} /> Create Bucket
-          </button>
-        }
-      >
-        <DataTable
-          rows={buckets}
-          rowKey={(b) => b.name}
-          defaultPageSize={10}
-          emptyTitle="No storage buckets configured"
-          emptyDescription="Create a bucket to organize uploaded files."
-          columns={[
-            {
-              key: 'name',
-              header: 'Name',
-              render: (b) => <span className="font-mono text-xs">{b.name}</span>,
-            },
-            {
-              key: 'visibility',
-              header: 'Visibility',
-              render: (b) => (
-                <span
-                  className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                    b.visibility === 'public'
-                      ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
-                      : 'border-[#1f2b40] bg-[#0c121e] text-[#8a9bb5]'
-                  }`}
-                >
-                  {b.visibility}
-                </span>
-              ),
-            },
-            {
-              key: 'created',
-              header: 'Created',
-              render: (b) => (
-                <span className="font-mono text-xs text-[#8a9bb5]">
-                  {new Date(b.createdAt).toLocaleString()}
-                </span>
-              ),
-            },
-            {
-              key: 'actions',
-              header: '',
-              align: 'right',
-              render: (b) => (
-                <ActionMenu
-                  items={[
-                    {
-                      label: selectedBucket === b.name ? 'Show All Files' : 'Filter Files',
-                      icon: <FolderArchive size={13} />,
-                      onClick: () => {
-                        setSelectedBucket(selectedBucket === b.name ? '' : b.name);
-                        setPage(0);
-                      },
-                    },
-                    {
-                      label: 'Delete',
-                      icon: <Trash2 size={13} />,
-                      danger: true,
-                      onClick: () =>
-                        setConfirmDelete({ type: 'bucket', key: b.name, label: b.name }),
-                    },
-                  ]}
-                />
-              ),
-            },
-          ]}
-        />
-      </PageCard>
-
-      <PageCard
-        title={`Files (${totalFiles})`}
-        subtitle={selectedBucket ? `Filtered by bucket: ${selectedBucket}` : 'All buckets'}
-        icon={<FolderArchive size={16} />}
-        actions={
-          <>
-            {selectedBucket && (
-              <button
-                className="btn btn-sm"
-                onClick={() => {
-                  setSelectedBucket('');
-                  setPage(0);
-                }}
-              >
-                Show All Buckets
-              </button>
-            )}
+          icon={<HardDrive size={16} />}
+          actions={
             <button
               className="btn btn-primary btn-sm"
               onClick={() => {
-                setUploadBucket(selectedBucket || buckets[0]?.name || 'default');
-                setUploadFile(null);
-                setShowUpload(true);
+                setBucketName('');
+                setVisibility('private');
+                setShowCreate(true);
               }}
             >
-              <Upload size={14} /> Upload File
+              <FolderPlus size={14} /> Create Bucket
             </button>
-          </>
-        }
-      >
-        <DataTable
-          rows={files}
-          rowKey={(f) => String(f.id)}
-          page={page}
-          pageSize={pageSize}
-          total={totalFiles}
-          onPageChange={setPage}
-          onPageSizeChange={(next) => {
-            setPageSize(next);
-            setPage(0);
-          }}
-          emptyTitle="No files found"
-          emptyDescription="Uploaded files will appear here."
-          columns={[
-            {
-              key: 'name',
-              header: 'Name',
-              render: (f) => <span className="font-mono text-xs">{f.name}</span>,
-            },
-            {
-              key: 'bucket',
-              header: 'Bucket',
-              render: (f) => <span className="text-xs">{f.bucket}</span>,
-            },
-            {
-              key: 'mime',
-              header: 'Type',
-              render: (f) => <span className="font-mono text-xs text-[#8a9bb5]">{f.mime_type}</span>,
-            },
-            {
-              key: 'size',
-              header: 'Size',
-              align: 'right',
-              render: (f) => (
-                <span className="font-mono text-xs text-[#8a9bb5]">
-                  {formatBytes(Number(f.size_bytes))}
-                </span>
-              ),
-            },
-            {
-              key: 'actions',
-              header: '',
-              align: 'right',
-              render: (f) => (
-                <ActionMenu
-                  items={[
-                    {
-                      label: 'Download',
-                      icon: <Download size={13} />,
-                      onClick: () => void downloadFile(f.storage_key, f.name),
-                    },
-                    {
-                      label: 'Delete',
-                      icon: <Trash2 size={13} />,
-                      danger: true,
-                      onClick: () =>
-                        setConfirmDelete({
-                          type: 'file',
-                          key: f.storage_key,
-                          label: f.name,
-                        }),
-                    },
-                  ]}
-                />
-              ),
-            },
-          ]}
-        />
-      </PageCard>
+          }
+        >
+          <DataTable
+            rows={buckets}
+            rowKey={(b) => b.name}
+            defaultPageSize={10}
+            emptyTitle="No storage buckets configured"
+            emptyDescription="Create a bucket to organize uploaded files."
+            columns={[
+              {
+                key: 'name',
+                header: 'Name',
+                render: (b) => (
+                  <span className="font-mono text-xs">{b.name}</span>
+                ),
+              },
+              {
+                key: 'visibility',
+                header: 'Visibility',
+                render: (b) => (
+                  <span
+                    className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                      b.visibility === 'public'
+                        ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+                        : 'border-[#1f2b40] bg-[#0c121e] text-[#8a9bb5]'
+                    }`}
+                  >
+                    {b.visibility}
+                  </span>
+                ),
+              },
+              {
+                key: 'created',
+                header: 'Created',
+                render: (b) => (
+                  <span className="font-mono text-xs text-[#8a9bb5]">
+                    {new Date(b.createdAt).toLocaleString()}
+                  </span>
+                ),
+              },
+              {
+                key: 'actions',
+                header: '',
+                align: 'right',
+                render: (b) => (
+                  <ActionMenu
+                    items={[
+                      {
+                        label:
+                          selectedBucket === b.name
+                            ? 'Show All Files'
+                            : 'Filter Files',
+                        icon: <FolderArchive size={13} />,
+                        onClick: () => {
+                          setSelectedBucket(
+                            selectedBucket === b.name ? '' : b.name,
+                          );
+                          setPage(0);
+                        },
+                      },
+                      {
+                        label: 'Delete',
+                        icon: <Trash2 size={13} />,
+                        danger: true,
+                        onClick: () =>
+                          setConfirmDelete({
+                            type: 'bucket',
+                            key: b.name,
+                            label: b.name,
+                          }),
+                      },
+                    ]}
+                  />
+                ),
+              },
+            ]}
+          />
+        </PageCard>
+
+        <PageCard
+          title={`Files (${totalFiles})`}
+          subtitle={
+            selectedBucket
+              ? `Filtered by bucket: ${selectedBucket}`
+              : 'All buckets'
+          }
+          icon={<FolderArchive size={16} />}
+          actions={
+            <>
+              {selectedBucket && (
+                <button
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setSelectedBucket('');
+                    setPage(0);
+                  }}
+                >
+                  Show All Buckets
+                </button>
+              )}
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  setUploadBucket(
+                    selectedBucket || buckets[0]?.name || 'default',
+                  );
+                  setUploadFile(null);
+                  setShowUpload(true);
+                }}
+              >
+                <Upload size={14} /> Upload File
+              </button>
+            </>
+          }
+        >
+          <DataTable
+            rows={files}
+            rowKey={(f) => String(f.id)}
+            page={page}
+            pageSize={pageSize}
+            total={totalFiles}
+            onPageChange={setPage}
+            onPageSizeChange={(next) => {
+              setPageSize(next);
+              setPage(0);
+            }}
+            emptyTitle="No files found"
+            emptyDescription="Uploaded files will appear here."
+            columns={[
+              {
+                key: 'name',
+                header: 'Name',
+                render: (f) => (
+                  <span className="font-mono text-xs">{f.name}</span>
+                ),
+              },
+              {
+                key: 'bucket',
+                header: 'Bucket',
+                render: (f) => <span className="text-xs">{f.bucket}</span>,
+              },
+              {
+                key: 'mime',
+                header: 'Type',
+                render: (f) => (
+                  <span className="font-mono text-xs text-[#8a9bb5]">
+                    {f.mime_type}
+                  </span>
+                ),
+              },
+              {
+                key: 'size',
+                header: 'Size',
+                align: 'right',
+                render: (f) => (
+                  <span className="font-mono text-xs text-[#8a9bb5]">
+                    {formatBytes(Number(f.size_bytes))}
+                  </span>
+                ),
+              },
+              {
+                key: 'actions',
+                header: '',
+                align: 'right',
+                render: (f) => (
+                  <ActionMenu
+                    items={[
+                      {
+                        label: 'Download',
+                        icon: <Download size={13} />,
+                        onClick: () => void downloadFile(f.storage_key, f.name),
+                      },
+                      {
+                        label: 'Delete',
+                        icon: <Trash2 size={13} />,
+                        danger: true,
+                        onClick: () =>
+                          setConfirmDelete({
+                            type: 'file',
+                            key: f.storage_key,
+                            label: f.name,
+                          }),
+                      },
+                    ]}
+                  />
+                ),
+              },
+            ]}
+          />
+        </PageCard>
       </div>
 
       <SlideOver
@@ -424,12 +463,15 @@ export function Storage({
 
       <ConfirmDialog
         open={confirmDelete !== null}
-        title={confirmDelete?.type === 'bucket' ? 'Delete Bucket' : 'Delete File'}
+        title={
+          confirmDelete?.type === 'bucket' ? 'Delete Bucket' : 'Delete File'
+        }
         description={`Delete ${confirmDelete?.type} "${confirmDelete?.label}"?`}
         onCancel={() => setConfirmDelete(null)}
         onConfirm={async () => {
           if (!confirmDelete) return;
-          if (confirmDelete.type === 'bucket') await deleteBucket(confirmDelete.key);
+          if (confirmDelete.type === 'bucket')
+            await deleteBucket(confirmDelete.key);
           else await deleteFile(confirmDelete.key);
           setConfirmDelete(null);
         }}

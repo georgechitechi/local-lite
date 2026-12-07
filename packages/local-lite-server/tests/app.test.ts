@@ -92,7 +92,10 @@ describe('local-lite-server app', () => {
   });
 
   it('resolves template schema.ts and rejects invalid schema values', () => {
-    const resolved = resolveSchemaFile(undefined, 'templates').replace(/\\/g, '/');
+    const resolved = resolveSchemaFile(undefined, 'templates').replace(
+      /\\/g,
+      '/',
+    );
     expect(resolved.endsWith('templates/src/schema.ts')).toBe(true);
     expect(() => normalizeSchema({ bad: (() => {}) as any })).toThrow();
     expect(() => normalizeSchema({ bad: { col: 'invalid' as any } })).toThrow();

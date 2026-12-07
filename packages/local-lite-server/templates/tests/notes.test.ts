@@ -17,7 +17,8 @@ test('notes.create inserts a row and emits note.created', async () => {
     {
       db: fakeDb as any,
       auth: { isAdmin: true },
-      emit: (topic: string, payload: unknown) => emitted.push({ topic, payload }),
+      emit: (topic: string, payload: unknown) =>
+        emitted.push({ topic, payload }),
     },
     { title: '  Hello  ' },
   );

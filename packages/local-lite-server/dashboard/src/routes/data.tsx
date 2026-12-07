@@ -7,7 +7,8 @@ export const Route = createFileRoute('/data')({
 });
 
 function DataRoute() {
-  const { stats, token, setError, selectedTable, showDeleted, config } = useDashboard();
+  const { stats, token, setError, selectedTable, showDeleted, config } =
+    useDashboard();
   if (!stats) return null;
   return (
     <DataBrowser

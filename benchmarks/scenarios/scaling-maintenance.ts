@@ -135,7 +135,8 @@ export const scalingMaintenanceScenario: BenchmarkScenario = {
         await measureWorkload({
           suite: SUITE,
           name: 'maintenance.getStorageStats()',
-          description: 'Inspects table row counts, outbox stats, and SQLite page count',
+          description:
+            'Inspects table row counts, outbox stats, and SQLite page count',
           operations: 1,
           fn: async () => {
             const stats = await env.client.maintenance.getStorageStats();

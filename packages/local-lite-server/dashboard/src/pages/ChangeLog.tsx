@@ -22,7 +22,9 @@ export function ChangeLog({
   const [search, setSearch] = useState('');
   const [msg, setMsg] = useState('');
 
-  const [{ rows }, load] = useDashboardData<{ rows: Array<Record<string, any>> }>(
+  const [{ rows }, load] = useDashboardData<{
+    rows: Array<Record<string, any>>;
+  }>(
     '/api/changes?limit=200',
     token,
     { rows: [] },
@@ -35,9 +37,15 @@ export function ChangeLog({
     if (!q) return rows;
     return rows.filter(
       (r) =>
-        String(r.table_name ?? '').toLowerCase().includes(q) ||
-        String(r.row_id ?? '').toLowerCase().includes(q) ||
-        String(r.operation ?? '').toLowerCase().includes(q) ||
+        String(r.table_name ?? '')
+          .toLowerCase()
+          .includes(q) ||
+        String(r.row_id ?? '')
+          .toLowerCase()
+          .includes(q) ||
+        String(r.operation ?? '')
+          .toLowerCase()
+          .includes(q) ||
         String(r.id ?? '').includes(q),
     );
   }, [rows, search]);
@@ -53,7 +61,9 @@ export function ChangeLog({
           body: JSON.stringify({ retentionDays: Number(days || 30) }),
         },
       );
-      setMsg(`Pruned ${out.deleted} row(s). New compacted floor: ${out.compactedFloor}`);
+      setMsg(
+        `Pruned ${out.deleted} row(s). New compacted floor: ${out.compactedFloor}`,
+      );
       setCompactOpen(false);
       await Promise.all([load(), onRefreshStats()]);
     } catch (e: any) {
@@ -84,7 +94,10 @@ export function ChangeLog({
                 placeholder="Filter table or row id..."
               />
             </div>
-            <button className="btn btn-primary btn-sm" onClick={() => setCompactOpen(true)}>
+            <button
+              className="btn btn-primary btn-sm"
+              onClick={() => setCompactOpen(true)}
+            >
               <Minimize2 size={14} /> Compact Log
             </button>
           </>
@@ -105,7 +118,9 @@ export function ChangeLog({
             {
               key: 'id',
               header: 'Seq',
-              render: (r) => <span className="font-mono text-xs text-[#38bdf8]">{r.id}</span>,
+              render: (r) => (
+                <span className="font-mono text-xs text-[#38bdf8]">{r.id}</span>
+              ),
             },
             {
               key: 'table_name',
@@ -121,7 +136,8 @@ export function ChangeLog({
               header: 'Operation',
               render: (r) => {
                 const op = String(r.operation || '').toLowerCase();
-                if (!op) return <span className="text-xs text-[#8a9bb5]">—</span>;
+                if (!op)
+                  return <span className="text-xs text-[#8a9bb5]">—</span>;
                 const cls =
                   op === 'remove' || op === 'delete'
                     ? 'border-rose-500/35 bg-rose-500/10 text-rose-300'
@@ -129,7 +145,9 @@ export function ChangeLog({
                       ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
                       : 'border-sky-500/35 bg-sky-500/10 text-sky-300';
                 return (
-                  <span className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium ${cls}`}>
+                  <span
+                    className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium ${cls}`}
+                  >
                     {op}
                   </span>
                 );
@@ -138,7 +156,11 @@ export function ChangeLog({
             {
               key: 'row_id',
               header: 'Row ID',
-              render: (r) => <span className="font-mono text-xs text-[#8a9bb5]">{r.row_id}</span>,
+              render: (r) => (
+                <span className="font-mono text-xs text-[#8a9bb5]">
+                  {r.row_id}
+                </span>
+              ),
             },
             {
               key: 'ts',
@@ -164,16 +186,22 @@ export function ChangeLog({
             <button className="btn" onClick={() => setCompactOpen(false)}>
               Cancel
             </button>
-            <button className="btn btn-primary" disabled={compacting} onClick={compact}>
-              <Minimize2 size={14} /> {compacting ? 'Compacting...' : 'Run Compaction'}
+            <button
+              className="btn btn-primary"
+              disabled={compacting}
+              onClick={compact}
+            >
+              <Minimize2 size={14} />{' '}
+              {compacting ? 'Compacting...' : 'Run Compaction'}
             </button>
           </>
         }
       >
         <div className="space-y-3 text-xs">
           <div className="rounded-xl border border-[#1f2b40] bg-[#0c121e]/70 p-3 text-[#8a9bb5]">
-            Deletes change log entries older than the retention window. Clients synced before the
-            new compacted floor will automatically fall back to a snapshot pull.
+            Deletes change log entries older than the retention window. Clients
+            synced before the new compacted floor will automatically fall back
+            to a snapshot pull.
           </div>
           <label className="grid gap-1.5">
             <span className="text-[#8a9bb5]">Retention Window (days)</span>

@@ -1,4 +1,9 @@
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+} from 'lucide-react';
 
 interface PaginationProps {
   page: number; // 0-indexed
@@ -87,7 +92,10 @@ export function Pagination({
 
         {pages.map((p, idx) =>
           p === 'ellipsis' ? (
-            <span key={`e-${idx}`} className="hidden px-1.5 text-[#8a9bb5] sm:inline">
+            <span
+              key={`e-${idx}`}
+              className="hidden px-1.5 text-[#8a9bb5] sm:inline"
+            >
               …
             </span>
           ) : (

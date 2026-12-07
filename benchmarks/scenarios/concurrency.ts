@@ -35,7 +35,10 @@ export const concurrencyScenario: BenchmarkScenario = {
       await env.client.insertMany('tasks', tasks, { skipOutbox: true });
 
       const readCount = scale.latencyIterations * 2;
-      const writeTxCount = Math.min(40, Math.max(10, Math.floor(scale.syncBatchSize / 15)));
+      const writeTxCount = Math.min(
+        40,
+        Math.max(10, Math.floor(scale.syncBatchSize / 15)),
+      );
       const deltaSize = Math.min(300, scale.syncBatchSize);
 
       const incomingDeltas: DeltaChange[] = Array.from(

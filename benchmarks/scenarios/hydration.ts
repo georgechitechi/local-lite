@@ -76,9 +76,13 @@ export const hydrationScenario: BenchmarkScenario = {
 
     // 2. insertMany() with outbox enabled (offline bulk import)
     {
-      const env = await createBenchClient(storageMode, 'hydration-insert-many', {
-        tables: ['tasks'],
-      });
+      const env = await createBenchClient(
+        storageMode,
+        'hydration-insert-many',
+        {
+          tables: ['tasks'],
+        },
+      );
       try {
         await createRealisticSchema(env.db.adapter);
         results.push(
@@ -113,8 +117,7 @@ export const hydrationScenario: BenchmarkScenario = {
           await measureWorkload({
             suite: SUITE,
             name: 'insertMany() skipOutbox',
-            description:
-              'Bulk local-only insertion bypassing outbox tracking',
+            description: 'Bulk local-only insertion bypassing outbox tracking',
             operations: tasks.length,
             fn: async () => {
               await env.client.insertMany('tasks', tasks, { skipOutbox: true });

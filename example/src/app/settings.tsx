@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -138,7 +138,9 @@ export default function SettingsScreen() {
 
     await refreshStats();
     setStatusMessage(
-      removed > 0 ? `Cleared ${removed} demo record(s).` : 'No demo data found.',
+      removed > 0
+        ? `Cleared ${removed} demo record(s).`
+        : 'No demo data found.',
     );
   };
 
@@ -173,7 +175,8 @@ export default function SettingsScreen() {
       <View style={styles.banner}>
         <Text style={styles.bannerTitle}>App & Sync Settings</Text>
         <Text style={styles.bannerSub}>
-          {isOnline ? 'Online' : 'Offline'} • {pendingCount} queued • {statsText}
+          {isOnline ? 'Online' : 'Offline'} • {pendingCount} queued •{' '}
+          {statsText}
         </Text>
         <Text style={styles.statusText}>{statusMessage}</Text>
       </View>
@@ -193,7 +196,10 @@ export default function SettingsScreen() {
         <TouchableOpacity style={styles.secondaryBtn} onPress={handleVacuum}>
           <Text style={styles.secondaryBtnText}>Run SQLite VACUUM</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.secondaryBtn} onPress={handleExportPreview}>
+        <TouchableOpacity
+          style={styles.secondaryBtn}
+          onPress={handleExportPreview}
+        >
           <Text style={styles.secondaryBtnText}>Export Portfolio JSON</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.dangerBtn} onPress={handleResetAll}>

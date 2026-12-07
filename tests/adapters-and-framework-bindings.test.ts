@@ -26,7 +26,9 @@ describe('Adapters & Framework Bindings (WASM, Postgres, WS, Svelte/Vue/Solid)',
     };
 
     const adapter = new SqliteWasmAdapter(mockWasmDb as any);
-    const rows = await adapter.execute('SELECT * FROM notes WHERE id = ?', ['1']);
+    const rows = await adapter.execute('SELECT * FROM notes WHERE id = ?', [
+      '1',
+    ]);
     expect(rows).toEqual([{ id: '1', name: 'OPFS Row' }]);
 
     await adapter.transaction(async (tx) => {
@@ -49,7 +51,10 @@ describe('Adapters & Framework Bindings (WASM, Postgres, WS, Svelte/Vue/Solid)',
     const adapter = new PostgresRemoteAdapter({
       tables: ['todos'],
       executor: {
-        async query<T = Record<string, unknown>>(sql: string, params: unknown[] = []) {
+        async query<T = Record<string, unknown>>(
+          sql: string,
+          params: unknown[] = [],
+        ) {
           queries.push({ sql, params });
           if (sql.startsWith('SELECT')) {
             return {
@@ -92,7 +97,9 @@ describe('Adapters & Framework Bindings (WASM, Postgres, WS, Svelte/Vue/Solid)',
     const deltas = await adapter.fetchChanges(50, { workspace_id: 'ws-1' });
     expect(deltas.changes).toHaveLength(1);
     expect(deltas.changes[0].rowId).toBe('t1');
-    expect(queries[2].sql).toContain('"updated_at" > $1 AND "workspace_id" = $2');
+    expect(queries[2].sql).toContain(
+      '"updated_at" > $1 AND "workspace_id" = $2',
+    );
     expect(queries[2].params).toEqual([50, 'ws-1', 501]);
   });
 
@@ -165,9 +172,14 @@ describe('Adapters & Framework Bindings (WASM, Postgres, WS, Svelte/Vue/Solid)',
     // Solid signal
     const solidCleanups: Array<() => void> = [];
     const solidState = solidCreateLiveQuery(client, 'notes', undefined, {
-      createSignal: <T,>(initial: T) => {
+      createSignal: <T>(initial: T) => {
         let val = initial;
-        return [() => val, (next: T) => { val = next; }];
+        return [
+          () => val,
+          (next: T) => {
+            val = next;
+          },
+        ];
       },
       onCleanup: (fn) => solidCleanups.push(fn),
     });

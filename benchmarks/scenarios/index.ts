@@ -29,7 +29,9 @@ export const ALL_SCENARIOS: BenchmarkScenario[] = [
 
 export function selectScenarios(ids?: string[]): BenchmarkScenario[] {
   if (!ids || ids.length === 0) return ALL_SCENARIOS;
-  const requested = new Set(ids.map((s) => s.trim().toLowerCase()).filter(Boolean));
+  const requested = new Set(
+    ids.map((s) => s.trim().toLowerCase()).filter(Boolean),
+  );
   const selected = ALL_SCENARIOS.filter((s) => requested.has(s.id));
   const known = new Set(ALL_SCENARIOS.map((s) => s.id));
   const unknown = [...requested].filter((id) => !known.has(id));

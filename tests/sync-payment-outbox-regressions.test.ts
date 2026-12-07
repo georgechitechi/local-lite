@@ -111,10 +111,7 @@ describe('Sync, Payment, Outbox & LiveQuery Regressions', () => {
       ) => {
         if (next === 'completed' || next === 'failed') status = next;
       },
-      claimFinal: async (
-        _actionId: string,
-        next: 'completed' | 'failed',
-      ) => {
+      claimFinal: async (_actionId: string, next: 'completed' | 'failed') => {
         if (status === 'completed' || status === 'failed') return false;
         status = next;
         return true;

@@ -85,7 +85,9 @@ export async function mountProject(
   baseEnv: NodeJS.ProcessEnv = process.env,
 ): Promise<MountedProject> {
   if (!VALID_SLUG.test(slug)) {
-    throw new Error(`Invalid project slug "${slug}". Use lowercase a-z, 0-9, -, _.`);
+    throw new Error(
+      `Invalid project slug "${slug}". Use lowercase a-z, 0-9, -, _.`,
+    );
   }
   const settings = buildProjectSettings(slug, projectDir, baseEnv);
   const booted = await bootProjectApp(settings, projectDir, slug);
@@ -160,7 +162,10 @@ export function createMultiProjectHost(opts: {
   const resolveTarget = (
     rawUrl: string,
     headerSlug?: string | null,
-  ): { project: MountedProject; strippedPath: string } | { missing: string } | null => {
+  ):
+    | { project: MountedProject; strippedPath: string }
+    | { missing: string }
+    | null => {
     const u = new URL(rawUrl, 'http://localhost');
     const m = u.pathname.match(/^\/p\/([a-z0-9][a-z0-9-_]{0,62})(\/.*)?$/);
     if (m) {
@@ -204,7 +209,9 @@ export function createMultiProjectHost(opts: {
             slug?: string;
             dialect?: 'sqlite' | 'mysql' | 'postgres';
           };
-          const slug = String(body.slug ?? '').trim().toLowerCase();
+          const slug = String(body.slug ?? '')
+            .trim()
+            .toLowerCase();
           try {
             const dir = scaffoldProjectDir(opts.projectsDir, slug, {
               dialect: body.dialect,
@@ -221,14 +228,20 @@ export function createMultiProjectHost(opts: {
             });
           } catch (err) {
             return Response.json(
-              { error: err instanceof Error ? err.message : 'Create project failed.' },
+              {
+                error:
+                  err instanceof Error ? err.message : 'Create project failed.',
+              },
               { status: 400 },
             );
           }
         }
       }
 
-      const target = resolveTarget(request.url, request.headers.get('x-project'));
+      const target = resolveTarget(
+        request.url,
+        request.headers.get('x-project'),
+      );
       if (target && 'missing' in target) {
         return Response.json(
           { error: `Project "${target.missing}" not found.` },
@@ -256,7 +269,9 @@ export function createMultiProjectHost(opts: {
         : req.headers['x-project'];
       const target = resolveTarget(req.url ?? '/', hdr);
       if (target && !('missing' in target)) {
-        req.url = target.strippedPath + (req.url?.includes('?') ? req.url.slice(req.url.indexOf('?')) : '');
+        req.url =
+          target.strippedPath +
+          (req.url?.includes('?') ? req.url.slice(req.url.indexOf('?')) : '');
         await target.project.app.handleUpgrade(req, socket, head);
         return;
       }

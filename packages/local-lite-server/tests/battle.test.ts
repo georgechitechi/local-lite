@@ -54,7 +54,9 @@ describe('Battle Tests: Security, Limits, Framing & Concurrency', () => {
     expect(hub.getStats()).toEqual({ rooms: 1, members: 2 });
 
     hub.broadcast('room1', 'a', 'ping', { ok: true });
-    expect(inboxB.some((m) => m.type === 'presence.event' && m.from === 'a')).toBe(true);
+    expect(
+      inboxB.some((m) => m.type === 'presence.event' && m.from === 'a'),
+    ).toBe(true);
     expect(inboxA.some((m) => m.type === 'presence.event')).toBe(false);
 
     hub.leaveAll('a');
@@ -98,7 +100,9 @@ describe('Battle Tests: Security, Limits, Framing & Concurrency', () => {
     const app = createApp(loadSettings(env), db, schema);
 
     // Path traversal attempt must never leak .env
-    const trav = await app.fetch(new Request('http://localhost/assets/../../.env'));
+    const trav = await app.fetch(
+      new Request('http://localhost/assets/../../.env'),
+    );
     expect(trav.status).not.toBe(200);
     const body = await trav.text();
     expect(body).not.toContain('SERVER_API_KEY');
@@ -140,9 +144,15 @@ describe('Battle Tests: Security, Limits, Framing & Concurrency', () => {
         return [];
       },
       execute: async (sql: string, params: any[] = []) => {
-        if (sql.startsWith('UPDATE `_server_sync_clock`')) checkpoint = Number(params[0]);
+        if (sql.startsWith('UPDATE `_server_sync_clock`'))
+          checkpoint = Number(params[0]);
         else if (sql.startsWith('INSERT INTO `items`')) {
-          rows.set(params[0], { id: params[0], name: params[1], updated_at: params[2], deleted: params[3] });
+          rows.set(params[0], {
+            id: params[0],
+            name: params[1],
+            updated_at: params[2],
+            deleted: params[3],
+          });
         }
         return { affectedRows: 1 };
       },
@@ -160,7 +170,12 @@ describe('Battle Tests: Security, Limits, Framing & Concurrency', () => {
       }),
     });
     const commands: CommandRegistry = new Map([
-      ['items/add', defineCommand({ handler: ({ db: txDb }) => txDb.insert('items', { name: 'root' }) })],
+      [
+        'items/add',
+        defineCommand({
+          handler: ({ db: txDb }) => txDb.insert('items', { name: 'root' }),
+        }),
+      ],
     ]);
 
     const app = createApp(
@@ -207,7 +222,10 @@ describe('Battle Tests: Security, Limits, Framing & Concurrency', () => {
     };
 
     const worker = createOutboxWorker({ db, handlers: {} });
-    const [r1, r2] = await Promise.all([worker.processBatch(), worker.processBatch()]);
+    const [r1, r2] = await Promise.all([
+      worker.processBatch(),
+      worker.processBatch(),
+    ]);
     expect(slowQueries).toBe(1);
     expect(r1).toEqual({ processed: 0, delivered: 0, failed: 0 });
     expect(r2).toEqual({ processed: 0, delivered: 0, failed: 0 });
@@ -353,7 +371,9 @@ describe('Battle Tests: Security, Limits, Framing & Concurrency', () => {
         (ctx) => ({
           '/custom-sync': {
             POST: async () => {
-              await ctx.syncWrite('items', 'from-route', { name: 'Route Item' });
+              await ctx.syncWrite('items', 'from-route', {
+                name: 'Route Item',
+              });
               await ctx.syncWrite('items', 'old-deleted', { name: 'Gone' });
               await ctx.syncDelete('items', 'old-deleted');
               return Response.json({ ok: true });
@@ -367,7 +387,10 @@ describe('Battle Tests: Security, Limits, Framing & Concurrency', () => {
 
       // 1. /api/keys/verify
       const emptyVerify = await app.fetch(
-        new Request('http://localhost/api/keys/verify', { method: 'POST', body: '{}' }),
+        new Request('http://localhost/api/keys/verify', {
+          method: 'POST',
+          body: '{}',
+        }),
       );
       expect(emptyVerify.status).toBe(400);
 
@@ -379,12 +402,18 @@ describe('Battle Tests: Security, Limits, Framing & Concurrency', () => {
         }),
       );
       expect(masterVerify.status).toBe(200);
-      expect(await masterVerify.json()).toMatchObject({ valid: true, isAdmin: true });
+      expect(await masterVerify.json()).toMatchObject({
+        valid: true,
+        isAdmin: true,
+      });
 
       const createKeyRes = await app.fetch(
         new Request('http://localhost/api/keys', {
           method: 'POST',
-          headers: { Authorization: 'Bearer admin-key', 'Content-Type': 'application/json' },
+          headers: {
+            Authorization: 'Bearer admin-key',
+            'Content-Type': 'application/json',
+          },
           body: JSON.stringify({ name: 'Worker', role: 'user' }),
         }),
       );
@@ -399,7 +428,10 @@ describe('Battle Tests: Security, Limits, Framing & Concurrency', () => {
         }),
       );
       expect(userVerify.status).toBe(200);
-      expect(await userVerify.json()).toMatchObject({ valid: true, isAdmin: false });
+      expect(await userVerify.json()).toMatchObject({
+        valid: true,
+        isAdmin: false,
+      });
 
       await app.fetch(
         new Request(`http://localhost/api/keys/${created.record.id}/revoke`, {
@@ -416,19 +448,32 @@ describe('Battle Tests: Security, Limits, Framing & Concurrency', () => {
       expect(revokedVerify.status).toBe(401);
 
       // 2. syncWrite/syncDelete on custom route & cron
-      const routeRes = await app.fetch(new Request('http://localhost/custom-sync', { method: 'POST' }));
+      const routeRes = await app.fetch(
+        new Request('http://localhost/custom-sync', { method: 'POST' }),
+      );
       expect(routeRes.status).toBe(200);
       await app.cronWorker.runNow('cronWrite');
 
-      const activeRows = await db.executor.query<{ id: string }>('SELECT id FROM items WHERE deleted = 0');
-      expect(activeRows.map((r) => r.id).sort()).toEqual(['from-cron', 'from-route']);
+      const activeRows = await db.executor.query<{ id: string }>(
+        'SELECT id FROM items WHERE deleted = 0',
+      );
+      expect(activeRows.map((r) => r.id).sort()).toEqual([
+        'from-cron',
+        'from-route',
+      ]);
 
       // 3. compactChangeLog with purgeTombstones
       const compactRes = await app.fetch(
         new Request('http://localhost/api/changes/compact', {
           method: 'POST',
-          headers: { Authorization: 'Bearer admin-key', 'Content-Type': 'application/json' },
-          body: JSON.stringify({ cutoffTimestamp: Date.now() + 10_000, purgeTombstones: true }),
+          headers: {
+            Authorization: 'Bearer admin-key',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            cutoffTimestamp: Date.now() + 10_000,
+            purgeTombstones: true,
+          }),
         }),
       );
       expect(compactRes.status).toBe(200);
@@ -443,7 +488,10 @@ describe('Battle Tests: Security, Limits, Framing & Concurrency', () => {
       const noSmtpEmail = await app.fetch(
         new Request('http://localhost/email', {
           method: 'POST',
-          headers: { Authorization: 'Bearer admin-key', 'Content-Type': 'application/json' },
+          headers: {
+            Authorization: 'Bearer admin-key',
+            'Content-Type': 'application/json',
+          },
           body: JSON.stringify({ to: 'a@b.com', subject: 'Hi', text: 'Test' }),
         }),
       );

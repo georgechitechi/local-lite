@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { FieldEncryptor, applySqlCipherKey } from '../src/core/field-encryption.js';
+import {
+  FieldEncryptor,
+  applySqlCipherKey,
+} from '../src/core/field-encryption.js';
 import { AuditManager } from '../src/core/audit.js';
 import { defineTypedSchema, createTypedClient } from '../src/schema/typed.js';
 import { createTestClient } from '../src/testing/index.js';
@@ -15,7 +18,12 @@ describe('Field Encryption, Audit Undo/Redo, Typed Schema & Presence', () => {
       },
     });
 
-    const plain = { id: 'u1', name: 'Alice', ssn: '123-45-6789', notes: { vip: true } };
+    const plain = {
+      id: 'u1',
+      name: 'Alice',
+      ssn: '123-45-6789',
+      notes: { vip: true },
+    };
     const encrypted = await encryptor.encryptPayload('users', plain);
 
     expect(encrypted.name).toBe('Alice');
@@ -67,13 +75,17 @@ describe('Field Encryption, Audit Undo/Redo, Typed Schema & Presence', () => {
       after: { title: 'Published' },
     });
 
-    expect((await handle.client.findById('tasks', 't1'))?.title).toBe('Published');
+    expect((await handle.client.findById('tasks', 't1'))?.title).toBe(
+      'Published',
+    );
 
     await audit.undo(handle.client);
     expect((await handle.client.findById('tasks', 't1'))?.title).toBe('Draft');
 
     await audit.redo(handle.client);
-    expect((await handle.client.findById('tasks', 't1'))?.title).toBe('Published');
+    expect((await handle.client.findById('tasks', 't1'))?.title).toBe(
+      'Published',
+    );
 
     await audit.undo(handle.client);
     await audit.undo(handle.client);
@@ -94,13 +106,22 @@ describe('Field Encryption, Audit Undo/Redo, Typed Schema & Presence', () => {
     const handle = await createTestClient({ tables: ['todos'], online: false });
     const typed = createTypedClient(handle.client, schema);
 
-    await typed.insert('todos', { id: '1', title: 'Offline Task', done: false });
+    await typed.insert('todos', {
+      id: '1',
+      title: 'Offline Task',
+      done: false,
+    });
     const rows = await typed.from('todos').where({ done: false }).execute();
     expect(rows).toHaveLength(1);
     expect(rows[0].title).toBe('Offline Task');
 
     handle.simulateOnline();
-    await handle.injectRemoteChange('todos', '2', { id: '2', title: 'Remote Task', done: true }, 'INSERT');
+    await handle.injectRemoteChange(
+      'todos',
+      '2',
+      { id: '2', title: 'Remote Task', done: true },
+      'INSERT',
+    );
     await handle.flushOutbox();
 
     const all = await typed.from('todos').orderBy('id', 'asc').execute();

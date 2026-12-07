@@ -36,12 +36,15 @@ export function Lenses({
   const [since, setSince] = useState(initial.since ?? '0');
   const [argsText, setArgsText] = useState(initial.argsText ?? '{}');
   const [output, setOutput] = useState(
-    initial.output ?? 'Select a lens and click Pull Deltas, Snapshot, or Stream via /ws.',
+    initial.output ??
+      'Select a lens and click Pull Deltas, Snapshot, or Stream via /ws.',
   );
   const [wsConnected, setWsConnected] = useState(false);
   const [wsAuto, setWsAuto] = useState(Boolean(initial.wsAuto));
   const wsRef = useRef<WebSocket | null>(null);
-  const [sseLog, setSseLog] = useState<string>(initial.sseLog ?? 'Disconnected.');
+  const [sseLog, setSseLog] = useState<string>(
+    initial.sseLog ?? 'Disconnected.',
+  );
   const [sseActive, setSseActive] = useState(false);
   const [sseAuto, setSseAuto] = useState(Boolean(initial.sseAuto));
   const sseRef = useRef<EventSource | null>(null);
@@ -89,7 +92,9 @@ export function Lenses({
         : `Listening on /sync/events...\n${prev}`.slice(0, 6000),
     );
     es.onmessage = (ev) => {
-      setSseLog((prev) => `${new Date().toLocaleTimeString()} ${ev.data}\n${prev}`.slice(0, 6000));
+      setSseLog((prev) =>
+        `${new Date().toLocaleTimeString()} ${ev.data}\n${prev}`.slice(0, 6000),
+      );
     };
     es.onerror = () => {
       setSseLog((prev) => `[SSE reconnecting/closed]\n${prev}`.slice(0, 6000));
@@ -100,7 +105,9 @@ export function Lenses({
     (targetLens: string, targetSince: string, targetArgs: string) => {
       if (!targetLens || wsRef.current) return;
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const ws = new WebSocket(`${proto}//${window.location.host}/ws${buildStreamQs()}`);
+      const ws = new WebSocket(
+        `${proto}//${window.location.host}/ws${buildStreamQs()}`,
+      );
       wsRef.current = ws;
       setWsConnected(true);
       setOutput((prev) =>
@@ -214,10 +221,18 @@ export function Lenses({
           icon={<Layers size={16} />}
           actions={
             <>
-              <button className="btn btn-primary btn-sm" onClick={pullDeltas} disabled={!lens}>
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={pullDeltas}
+                disabled={!lens}
+              >
                 <RefreshCw size={14} /> Pull Deltas
               </button>
-              <button className="btn btn-sm" onClick={fetchSnapshot} disabled={!lens}>
+              <button
+                className="btn btn-sm"
+                onClick={fetchSnapshot}
+                disabled={!lens}
+              >
                 <Camera size={14} /> Snapshot
               </button>
               <button
@@ -225,7 +240,8 @@ export function Lenses({
                 onClick={toggleWs}
                 disabled={!lens && !wsConnected}
               >
-                <Radio size={14} /> {wsConnected ? 'Disconnect WS' : 'Stream /ws'}
+                <Radio size={14} />{' '}
+                {wsConnected ? 'Disconnect WS' : 'Stream /ws'}
               </button>
             </>
           }
@@ -276,7 +292,11 @@ export function Lenses({
 
         <PageCard
           title="Lens Response"
-          subtitle={wsConnected ? 'Streaming live frames from /ws' : 'Latest HTTP / WS payload'}
+          subtitle={
+            wsConnected
+              ? 'Streaming live frames from /ws'
+              : 'Latest HTTP / WS payload'
+          }
           icon={<Radio size={16} />}
           actions={
             <button
@@ -297,14 +317,18 @@ export function Lenses({
         icon={<Radio size={16} />}
         actions={
           <>
-            <button className="btn btn-sm" onClick={() => setSseLog('Cleared.')}>
+            <button
+              className="btn btn-sm"
+              onClick={() => setSseLog('Cleared.')}
+            >
               <Trash2 size={13} /> Clear
             </button>
             <button
               className={`btn btn-sm ${sseActive ? 'btn-danger' : 'btn-primary'}`}
               onClick={toggleSse}
             >
-              <Radio size={13} /> {sseActive ? 'Disconnect SSE' : 'Connect /sync/events'}
+              <Radio size={13} />{' '}
+              {sseActive ? 'Disconnect SSE' : 'Connect /sync/events'}
             </button>
           </>
         }

@@ -66,7 +66,9 @@ export function loadSettings(
   const smtpPort = Number(env.SMTP_PORT || 465);
   const emailApiSecret = env.EMAIL_API_SECRET?.trim() || undefined;
   if (env.SMTP_HOST && !emailApiSecret) {
-    throw new Error('EMAIL_API_SECRET is required when SMTP_HOST is configured.');
+    throw new Error(
+      'EMAIL_API_SECRET is required when SMTP_HOST is configured.',
+    );
   }
   return {
     port: /^\d+$/.test(rawPort) ? Number(rawPort) : rawPort,
@@ -74,7 +76,8 @@ export function loadSettings(
     db: {
       host: env.DB_HOST ?? '',
       port: Number(
-        env.DB_PORT || (dialect === 'postgres' ? 5432 : dialect === 'mysql' ? 3306 : 0),
+        env.DB_PORT ||
+          (dialect === 'postgres' ? 5432 : dialect === 'mysql' ? 3306 : 0),
       ),
       user: env.DB_USER ?? '',
       password: env.DB_PASSWORD ?? '',

@@ -1,5 +1,4 @@
 import type { LocalFirstClient } from '../core/client.js';
-import type { QueryBuilder } from '../core/query-builder.js';
 import type { QueryOptions, WhereFilter } from '../core/types.js';
 
 export type ColumnTypeTag =

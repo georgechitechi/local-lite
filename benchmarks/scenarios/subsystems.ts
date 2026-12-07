@@ -56,7 +56,8 @@ export const subsystemsScenario: BenchmarkScenario = {
         await measureLatency({
           suite: SUITE,
           name: 'actions.enqueue() + cancel()',
-          description: 'Offline transactional action queue write & cancellation',
+          description:
+            'Offline transactional action queue write & cancellation',
           iterations: actionIters,
           warmup: 3,
           fn: async (i) => {
@@ -120,9 +121,13 @@ export const subsystemsScenario: BenchmarkScenario = {
         }),
       );
 
-      const importEnv = await createBenchClient(storageMode, 'subsystems-import', {
-        tables: ['projects', 'tasks'],
-      });
+      const importEnv = await createBenchClient(
+        storageMode,
+        'subsystems-import',
+        {
+          tables: ['projects', 'tasks'],
+        },
+      );
       try {
         await createRealisticSchema(importEnv.db.adapter);
         results.push(

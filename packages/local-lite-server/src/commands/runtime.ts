@@ -166,7 +166,10 @@ export function createCommandRuntime(opts: {
           if (listOpts.where) {
             for (const [col, val] of Object.entries(listOpts.where)) {
               if (!Object.hasOwn(fields, col)) {
-                throw new CommandError(`Unknown column "${table}.${col}".`, 400);
+                throw new CommandError(
+                  `Unknown column "${table}.${col}".`,
+                  400,
+                );
               }
               if (val === null) clauses.push(`${q(col)} IS NULL`);
               else {
@@ -175,7 +178,9 @@ export function createCommandRuntime(opts: {
               }
             }
           }
-          const whereSql = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+          const whereSql = clauses.length
+            ? `WHERE ${clauses.join(' AND ')}`
+            : '';
           const orderCol =
             listOpts.orderBy && Object.hasOwn(fields, listOpts.orderBy)
               ? listOpts.orderBy
@@ -190,10 +195,16 @@ export function createCommandRuntime(opts: {
             `SELECT * FROM ${q(table)} ${whereSql} ORDER BY ${q(orderCol)} ${dir} LIMIT ${limit} OFFSET ${offset}`,
             params,
           );
-          return rows.map((r) => ({ id: String(r.id), ...fromDbRow(fields, r) }));
+          return rows.map((r) => ({
+            id: String(r.id),
+            ...fromDbRow(fields, r),
+          }));
         },
 
-        async sql<T = Record<string, any>>(query: string, params: unknown[] = []) {
+        async sql<T = Record<string, any>>(
+          query: string,
+          params: unknown[] = [],
+        ) {
           return tx.query<T>(query, params);
         },
 

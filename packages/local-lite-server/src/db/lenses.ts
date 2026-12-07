@@ -16,11 +16,7 @@ import type { SchemaDictionary, SchemaFieldType } from './schema.js';
 import { ClientError, fromDbRow, toDbValue } from './tableStorage.js';
 
 export type LensFilterValue =
-  | string
-  | number
-  | boolean
-  | null
-  | Array<string | number>;
+  string | number | boolean | null | Array<string | number>;
 
 export type LensFilter = Record<string, LensFilterValue>;
 
@@ -71,11 +67,9 @@ export function resolveLensesFile(
 }
 
 export async function loadLensesFile(file: string): Promise<LensRegistry> {
-  const mod = await loadModuleObject<LensRegistry | Record<string, LensDefinition<any>>>(
-    file,
-    'must export default defineLenses({ ... }).',
-    { allowMap: true },
-  );
+  const mod = await loadModuleObject<
+    LensRegistry | Record<string, LensDefinition<any>>
+  >(file, 'must export default defineLenses({ ... }).', { allowMap: true });
   return mod instanceof Map ? mod : defineLenses(mod);
 }
 
@@ -145,8 +139,7 @@ export function compileLensWhereSql(
     if (col !== 'id' && !Object.hasOwn(fields, col)) {
       throw new ClientError(`Unknown lens filter column "${col}".`);
     }
-    const fieldType: SchemaFieldType =
-      col === 'id' ? 'string' : fields[col];
+    const fieldType: SchemaFieldType = col === 'id' ? 'string' : fields[col];
     if (val === null) {
       clauses.push(`${q(col)} IS NULL`);
     } else if (Array.isArray(val)) {
@@ -351,7 +344,11 @@ export async function getLensSnapshot(opts: {
         id: String(r.id),
         ...projectColumns(fromDbRow(fields, r), lens.columns),
       };
-      if (rlsSql.needsJsCheck && readRule && !(await readRule(auth, normalized))) {
+      if (
+        rlsSql.needsJsCheck &&
+        readRule &&
+        !(await readRule(auth, normalized))
+      ) {
         continue;
       }
       rows.push(normalized);

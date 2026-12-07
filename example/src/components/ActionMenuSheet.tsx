@@ -1,4 +1,3 @@
-import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { BottomSheetModal } from './BottomSheetModal';
 
@@ -22,7 +21,11 @@ export function ActionMenuSheet({
   onClose,
 }: ActionMenuSheetProps) {
   return (
-    <BottomSheetModal visible={visible} onClose={onClose} title={title ?? 'Actions'}>
+    <BottomSheetModal
+      visible={visible}
+      onClose={onClose}
+      title={title ?? 'Actions'}
+    >
       <View style={styles.list}>
         {actions.map((item, idx) => (
           <TouchableOpacity
@@ -33,7 +36,9 @@ export function ActionMenuSheet({
               item.onPress();
             }}
           >
-            <Text style={[styles.label, item.destructive && styles.destructive]}>
+            <Text
+              style={[styles.label, item.destructive && styles.destructive]}
+            >
               {item.label}
             </Text>
           </TouchableOpacity>

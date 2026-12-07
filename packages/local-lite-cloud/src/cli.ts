@@ -1,4 +1,8 @@
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from 'node:http';
 import path from 'node:path';
 import { createCloudControlPlane } from './control-plane.js';
 
@@ -12,7 +16,8 @@ async function readBody(request: IncomingMessage): Promise<Buffer | undefined> {
 function headersFrom(request: IncomingMessage): Headers {
   const headers = new Headers();
   for (const [name, value] of Object.entries(request.headers)) {
-    if (value) headers.set(name, Array.isArray(value) ? value.join(', ') : value);
+    if (value)
+      headers.set(name, Array.isArray(value) ? value.join(', ') : value);
   }
   return headers;
 }
@@ -48,10 +53,14 @@ export async function startCloudServer(): Promise<void> {
     ...process.env,
     DB_DIALECT: process.env.DB_DIALECT || 'sqlite',
     DB_PATH: databasePath,
-    SERVER_API_KEY: process.env.SERVER_API_KEY || process.env.LOCAL_LITE_CLOUD_ADMIN_TOKEN || 'local-cloud-bootstrap-token',
+    SERVER_API_KEY:
+      process.env.SERVER_API_KEY ||
+      process.env.LOCAL_LITE_CLOUD_ADMIN_TOKEN ||
+      'local-cloud-bootstrap-token',
   });
   const requireAuth = process.env.LOCAL_LITE_CLOUD_AUTH !== 'false';
-  const adminToken = process.env.LOCAL_LITE_CLOUD_ADMIN_TOKEN || settings.apiKey;
+  const adminToken =
+    process.env.LOCAL_LITE_CLOUD_ADMIN_TOKEN || settings.apiKey;
   const port = Number(process.env.LOCAL_LITE_CLOUD_PORT || 8787);
   const host = process.env.LOCAL_LITE_CLOUD_HOST || '127.0.0.1';
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -59,11 +68,16 @@ export async function startCloudServer(): Promise<void> {
   }
 
   const database = await createDatabase(settings);
-  const cloud = createCloudControlPlane({ db: database.executor, adminToken, requireAuth });
+  const cloud = createCloudControlPlane({
+    db: database.executor,
+    adminToken,
+    requireAuth,
+  });
   await cloud.initialize();
   const server = createServer((request, response) => {
     void handleRequest(request, response, host, cloud).catch(() => {
-      if (!response.headersSent) response.writeHead(500, { 'content-type': 'application/json' });
+      if (!response.headersSent)
+        response.writeHead(500, { 'content-type': 'application/json' });
       response.end(JSON.stringify({ error: 'Internal Server Error' }));
     });
   });

@@ -77,8 +77,12 @@ export function useForeignKeyOptions(
     [refTablesByCol],
   );
 
-  const [optionsByTable, setOptionsByTable] = useState<Record<string, ForeignKeyOption[]>>({});
-  const [loadingByTable, setLoadingByTable] = useState<Record<string, boolean>>({});
+  const [optionsByTable, setOptionsByTable] = useState<
+    Record<string, ForeignKeyOption[]>
+  >({});
+  const [loadingByTable, setLoadingByTable] = useState<Record<string, boolean>>(
+    {},
+  );
 
   useEffect(() => {
     if (!enabled || uniqueRefTables.length === 0) return;
@@ -100,7 +104,10 @@ export function useForeignKeyOptions(
         })
         .catch(() => {
           if (cancelled) return;
-          setOptionsByTable((prev) => ({ ...prev, [refTable]: prev[refTable] ?? [] }));
+          setOptionsByTable((prev) => ({
+            ...prev,
+            [refTable]: prev[refTable] ?? [],
+          }));
         })
         .finally(() => {
           if (cancelled) return;

@@ -180,7 +180,11 @@ export const queriesScenario: BenchmarkScenario = {
           }
         },
       });
-      if (eagerEntry.latency && nPlusOneEntry.latency && eagerEntry.latency.p50Ms > 0) {
+      if (
+        eagerEntry.latency &&
+        nPlusOneEntry.latency &&
+        eagerEntry.latency.p50Ms > 0
+      ) {
         const speedup = (
           nPlusOneEntry.latency.p50Ms / eagerEntry.latency.p50Ms
         ).toFixed(2);
@@ -221,7 +225,8 @@ export const queriesScenario: BenchmarkScenario = {
         await measureLatency({
           suite: SUITE,
           name: 'QueryBuilder + slowQuery hook',
-          description: 'Same prepared query with slowQueryThresholdMs=50 active',
+          description:
+            'Same prepared query with slowQueryThresholdMs=50 active',
           iterations: iters,
           warmup,
           fn: async (i) => {

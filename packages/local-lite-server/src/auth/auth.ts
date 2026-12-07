@@ -135,9 +135,9 @@ export function createAuthStorage(
       );
       const resultValue = result as any;
       const row = Array.isArray(resultValue) ? resultValue[0] : resultValue;
-      return Number(
-        row?.affectedRows ?? row?.changes ?? row?.rowsAffected ?? 0,
-      ) > 0;
+      return (
+        Number(row?.affectedRows ?? row?.changes ?? row?.rowsAffected ?? 0) > 0
+      );
     },
     async markOtpUsed(id, usedAt) {
       await db.execute(

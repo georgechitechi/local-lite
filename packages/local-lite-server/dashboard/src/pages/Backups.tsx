@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { Download, HardDrive, Plus, Trash2 } from 'lucide-react';
-import { apiFetch, downloadWithAuth, formatBytes, useDashboardData } from '../api';
+import {
+  apiFetch,
+  downloadWithAuth,
+  formatBytes,
+  useDashboardData,
+} from '../api';
 import { ActionMenu } from '../components/ActionMenu';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DataTable } from '../components/DataTable';
@@ -51,7 +56,11 @@ export function Backups({
 
   const downloadBackup = async (fileName: string) => {
     try {
-      await downloadWithAuth(`/api/backups?file=${encodeURIComponent(fileName)}`, token, fileName);
+      await downloadWithAuth(
+        `/api/backups?file=${encodeURIComponent(fileName)}`,
+        token,
+        fileName,
+      );
     } catch (e: any) {
       onError(e?.message || 'Download failed');
     }
@@ -59,9 +68,13 @@ export function Backups({
 
   const deleteBackup = async (fileName: string) => {
     try {
-      await apiFetch(`/api/backups?file=${encodeURIComponent(fileName)}`, token, {
-        method: 'DELETE',
-      });
+      await apiFetch(
+        `/api/backups?file=${encodeURIComponent(fileName)}`,
+        token,
+        {
+          method: 'DELETE',
+        },
+      );
       onToast?.('Backup deleted');
       await load();
     } catch (e: any) {
@@ -94,20 +107,30 @@ export function Backups({
           {
             key: 'fileName',
             header: 'File',
-            render: (b) => <span className="font-mono text-xs text-[#e6edf7]">{b.fileName}</span>,
+            render: (b) => (
+              <span className="font-mono text-xs text-[#e6edf7]">
+                {b.fileName}
+              </span>
+            ),
           },
           {
             key: 'records',
             header: 'Records',
             align: 'right',
-            render: (b) => <span className="tabular-nums">{b.recordCount.toLocaleString()}</span>,
+            render: (b) => (
+              <span className="tabular-nums">
+                {b.recordCount.toLocaleString()}
+              </span>
+            ),
           },
           {
             key: 'size',
             header: 'Size',
             align: 'right',
             render: (b) => (
-              <span className="font-mono text-xs text-[#8a9bb5]">{formatBytes(b.sizeBytes)}</span>
+              <span className="font-mono text-xs text-[#8a9bb5]">
+                {formatBytes(b.sizeBytes)}
+              </span>
             ),
           },
           {

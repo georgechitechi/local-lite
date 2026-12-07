@@ -9,14 +9,19 @@ export const dashboardConfig = {
     'profiles',
     'payment_message_receipts',
     'gallery_images',
-    'reminder_logs'
+    'reminder_logs',
   ] as readonly string[],
 
   /**
    * Columns hidden from the Data Browser table view (supports `*` wildcards,
    * e.g. `'business_id'`, `'*_id'`, `'internal_*'`).
    */
-  excludedDataBrowserColumns: ['*_id', '*_at', 'metadata', 'message_templates'] as readonly string[],
+  excludedDataBrowserColumns: [
+    '*_id',
+    '*_at',
+    'metadata',
+    'message_templates',
+  ] as readonly string[],
 
   /** Whether the "+ Insert Row" button is enabled in the Data Browser. */
   allowDataBrowserCreate: false,
@@ -64,10 +69,14 @@ export function mergeDashboardConfig(
 ): DashboardConfig {
   if (!overrides || typeof overrides !== 'object') return dashboardConfig;
   return {
-    excludedDataBrowserTables: Array.isArray(overrides.excludedDataBrowserTables)
+    excludedDataBrowserTables: Array.isArray(
+      overrides.excludedDataBrowserTables,
+    )
       ? overrides.excludedDataBrowserTables
       : dashboardConfig.excludedDataBrowserTables,
-    excludedDataBrowserColumns: Array.isArray(overrides.excludedDataBrowserColumns)
+    excludedDataBrowserColumns: Array.isArray(
+      overrides.excludedDataBrowserColumns,
+    )
       ? overrides.excludedDataBrowserColumns
       : dashboardConfig.excludedDataBrowserColumns,
     allowDataBrowserCreate:
@@ -95,12 +104,16 @@ export function filterDataBrowserTables(
   tables: string[],
   config: DashboardConfig = dashboardConfig,
 ): string[] {
-  const excludedSet = new Set(config.excludedDataBrowserTables.map((t) => t.toLowerCase()));
+  const excludedSet = new Set(
+    config.excludedDataBrowserTables.map((t) => t.toLowerCase()),
+  );
   return tables.filter((t) => !excludedSet.has(t.toLowerCase()));
 }
 
 function wildcardToRegex(pattern: string): RegExp {
-  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*');
+  const escaped = pattern
+    .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+    .replaceAll('*', '.*');
   return new RegExp(`^${escaped}$`, 'i');
 }
 

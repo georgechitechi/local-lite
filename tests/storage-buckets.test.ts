@@ -182,7 +182,10 @@ describe('local-lite multi-bucket storage & createStorageEndpoint', () => {
     });
     await storage.initialize();
 
-    const createdBucket = await storage.createBucket('property-photos', 'public');
+    const createdBucket = await storage.createBucket(
+      'property-photos',
+      'public',
+    );
     expect(createdBucket.name).toBe('property-photos');
 
     const saved = await storage.save(
@@ -207,7 +210,9 @@ describe('local-lite multi-bucket storage & createStorageEndpoint', () => {
 
     // Private file requires signed URL
     const unauthedRead = await handler(
-      new Request('https://api.example.com/storage/files/private/avatars/u1.png'),
+      new Request(
+        'https://api.example.com/storage/files/private/avatars/u1.png',
+      ),
     );
     expect(unauthedRead.status).toBe(401);
 

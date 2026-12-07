@@ -95,7 +95,9 @@ describe('FirestoreRemoteAdapter (Modular Firebase SDK v11+)', () => {
 
     const mockModule = {
       collection: vi.fn().mockImplementation((_db, table) => ({ table })),
-      where: vi.fn().mockImplementation((field, op, val) => ({ field, op, val })),
+      where: vi
+        .fn()
+        .mockImplementation((field, op, val) => ({ field, op, val })),
       query: vi.fn().mockImplementation((col, w) => ({ col, w })),
       getDocs: vi.fn().mockResolvedValue({ docs: mockDocs }),
     };
@@ -109,8 +111,15 @@ describe('FirestoreRemoteAdapter (Modular Firebase SDK v11+)', () => {
 
     const deltas = await adapter.fetchChanges(1700000000000);
 
-    expect(mockModule.collection).toHaveBeenCalledWith(expect.anything(), 'tenants');
-    expect(mockModule.where).toHaveBeenCalledWith('updatedAt', '>', 1700000000000);
+    expect(mockModule.collection).toHaveBeenCalledWith(
+      expect.anything(),
+      'tenants',
+    );
+    expect(mockModule.where).toHaveBeenCalledWith(
+      'updatedAt',
+      '>',
+      1700000000000,
+    );
     expect(deltas.changes).toHaveLength(2);
     expect(deltas.changes[0]).toEqual(
       expect.objectContaining({
@@ -135,7 +144,9 @@ describe('FirestoreRemoteAdapter (Modular Firebase SDK v11+)', () => {
 
     const mockModule = {
       collection: vi.fn().mockImplementation((_db, table) => ({ table })),
-      where: vi.fn().mockImplementation((field, op, val) => ({ field, op, val })),
+      where: vi
+        .fn()
+        .mockImplementation((field, op, val) => ({ field, op, val })),
       query: vi.fn().mockImplementation((col, w) => ({ col, w })),
       onSnapshot: vi.fn().mockImplementation((_q, cb) => {
         snapshotCallback = cb;

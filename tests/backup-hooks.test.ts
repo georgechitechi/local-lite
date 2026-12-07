@@ -4,9 +4,7 @@ import {
   type CloudBackupFile,
   type BackupDatabase,
 } from '../src/backups/index.js';
-import {
-  useCloudBackup,
-} from '../src/react/backups.js';
+import { useCloudBackup } from '../src/react/backups.js';
 
 class MockCloudBackupClient implements CloudBackupClient {
   private connected = false;

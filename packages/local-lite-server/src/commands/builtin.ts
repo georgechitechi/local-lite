@@ -30,7 +30,10 @@ export function withBuiltinCommands(
   const q = (n: string) => quoteIdent(n, db.dialect);
   const merged: CommandRegistry = new Map(registry);
 
-  const registerIfAbsent = (name: string, def: ReturnType<typeof defineCommand<any, any>>) => {
+  const registerIfAbsent = (
+    name: string,
+    def: ReturnType<typeof defineCommand<any, any>>,
+  ) => {
     if (!merged.has(name)) merged.set(name, def);
   };
 

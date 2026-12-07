@@ -23,12 +23,7 @@ import { MetaStore } from './meta-store.js';
 import { TableManager } from './table-manager.js';
 import { SchemaManager } from './schema-manager.js';
 import type { SyncShapeManager } from './sync-shapes.js';
-import {
-  SyncLogger,
-  CustomLogger,
-  LogLevel,
-  createSyncLogger,
-} from '../utils/logger.js';
+import { SyncLogger, createSyncLogger } from '../utils/logger.js';
 import { safeDynamicRequire } from '../utils/dynamic.js';
 const REACT_NATIVE_PKG = ['react', 'native'].join('-');
 

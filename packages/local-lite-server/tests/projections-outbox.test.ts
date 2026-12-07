@@ -22,7 +22,11 @@ const env = {
 
 const schema = normalizeSchema({
   payments: { building_id: 'string', amount: 'number', scope_id: 'string' },
-  building_stats: { building_id: 'string', total_paid: 'number', scope_id: 'string' },
+  building_stats: {
+    building_id: 'string',
+    total_paid: 'number',
+    scope_id: 'string',
+  },
 });
 
 function createProjectionDb() {
@@ -95,20 +99,35 @@ function createProjectionDb() {
           last_error: null,
           delivered_at: null,
         });
-      } else if (sql.startsWith('UPDATE `_server_outbox` SET status = ?, next_attempt_at = ?')) {
+      } else if (
+        sql.startsWith(
+          'UPDATE `_server_outbox` SET status = ?, next_attempt_at = ?',
+        )
+      ) {
         const r = outbox.get(params[2]);
-        affectedRows = r && (r.status === params[3] || r.status === params[4]) && r.next_attempt_at <= params[5] ? 1 : 0;
+        affectedRows =
+          r &&
+          (r.status === params[3] || r.status === params[4]) &&
+          r.next_attempt_at <= params[5]
+            ? 1
+            : 0;
         if (affectedRows === 1) {
           r.status = params[0];
           r.next_attempt_at = params[1];
         }
-      } else if (sql.startsWith('UPDATE `_server_outbox` SET status = ?, delivered_at = ?')) {
+      } else if (
+        sql.startsWith(
+          'UPDATE `_server_outbox` SET status = ?, delivered_at = ?',
+        )
+      ) {
         const r = outbox.get(params[2]);
         if (r && r.status === params[3]) {
           r.status = params[0];
           r.delivered_at = params[1];
         }
-      } else if (sql.startsWith('UPDATE `_server_outbox` SET status = ?, attempts = ?')) {
+      } else if (
+        sql.startsWith('UPDATE `_server_outbox` SET status = ?, attempts = ?')
+      ) {
         const r = outbox.get(params[4]);
         if (r && r.status === params[5]) {
           r.status = params[0];
@@ -147,7 +166,8 @@ describe('Incremental SQL Projections & Transactional Outbox', () => {
             });
           } else {
             await txDb.patch('building_stats', statId, {
-              total_paid: Number(existing.total_paid) + Number(change.after.amount),
+              total_paid:
+                Number(existing.total_paid) + Number(change.after.amount),
             });
           }
         },
@@ -157,7 +177,11 @@ describe('Incremental SQL Projections & Transactional Outbox', () => {
     const commands: CommandRegistry = new Map([
       [
         'billing/pay',
-        defineCommand<{ building_id: string; amount: number; reject?: boolean }>({
+        defineCommand<{
+          building_id: string;
+          amount: number;
+          reject?: boolean;
+        }>({
           handler: async ({ db: txDb, emit }, args) => {
             if (args.reject) {
               throw new CommandRejection('INVALID_AMOUNT', 'Rejected');
@@ -198,7 +222,10 @@ describe('Incremental SQL Projections & Transactional Outbox', () => {
     );
     expect(res.status).toBe(200);
     expect(db.stats.get('stat_b1')?.total_paid).toBe(1200);
-    expect(events.map((e) => e.tableName)).toEqual(['payments', 'building_stats']);
+    expect(events.map((e) => e.tableName)).toEqual([
+      'payments',
+      'building_stats',
+    ]);
     expect(db.outbox.size).toBe(1);
 
     // Rejected command does not touch projections or outbox
@@ -223,11 +250,27 @@ describe('Incremental SQL Projections & Transactional Outbox', () => {
     const db = createProjectionDb();
     await db.execute(
       'INSERT INTO `_server_outbox` (id, topic, payload_json, status, attempts, next_attempt_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      ['ev1', 'rent.paid', JSON.stringify({ amount: 500 }), 'pending', 0, 100, 100],
+      [
+        'ev1',
+        'rent.paid',
+        JSON.stringify({ amount: 500 }),
+        'pending',
+        0,
+        100,
+        100,
+      ],
     );
     await db.execute(
       'INSERT INTO `_server_outbox` (id, topic, payload_json, status, attempts, next_attempt_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      ['ev2', 'webhook.fail', JSON.stringify({ ok: false }), 'pending', 0, 100, 100],
+      [
+        'ev2',
+        'webhook.fail',
+        JSON.stringify({ ok: false }),
+        'pending',
+        0,
+        100,
+        100,
+      ],
     );
 
     const deliveredPayloads: any[] = [];
@@ -270,7 +313,9 @@ describe('Incremental SQL Projections & Transactional Outbox', () => {
 
     expect(result).toEqual({ processed: 1, delivered: 0, failed: 1 });
     expect(db.outbox.get('ev-missing').status).toBe('dead_letter');
-    expect(db.outbox.get('ev-missing').last_error).toContain('No outbox handler');
+    expect(db.outbox.get('ev-missing').last_error).toContain(
+      'No outbox handler',
+    );
   });
 
   it('preserves retry bookkeeping when the error callback throws', async () => {
@@ -283,8 +328,14 @@ describe('Incremental SQL Projections & Transactional Outbox', () => {
     const worker = createOutboxWorker({
       db,
       maxAttempts: 1,
-      handlers: { 'callback.fail': () => { throw new Error('handler failed'); } },
-      onError: () => { throw new Error('reporting failed'); },
+      handlers: {
+        'callback.fail': () => {
+          throw new Error('handler failed');
+        },
+      },
+      onError: () => {
+        throw new Error('reporting failed');
+      },
     });
     const result = await worker.processBatch(200);
 
@@ -304,8 +355,14 @@ describe('Incremental SQL Projections & Transactional Outbox', () => {
       await new Promise((resolve) => setTimeout(resolve, 5));
     };
 
-    const first = createOutboxWorker({ db, handlers: { 'claim.once': handler } });
-    const second = createOutboxWorker({ db, handlers: { 'claim.once': handler } });
+    const first = createOutboxWorker({
+      db,
+      handlers: { 'claim.once': handler },
+    });
+    const second = createOutboxWorker({
+      db,
+      handlers: { 'claim.once': handler },
+    });
     const results = await Promise.all([
       first.processBatch(200),
       second.processBatch(200),

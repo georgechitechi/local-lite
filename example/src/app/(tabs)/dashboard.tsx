@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { LocalFirstClient } from 'local-lite';
 import { useLiveQuery, useSyncStatus } from 'local-lite/react';
@@ -49,7 +49,9 @@ export default function DashboardScreen() {
     void loadAggregates();
   }, [loadAggregates, properties, houses, tenants, contracts, receipts]);
 
-  const occupiedCount = houses.filter((h: any) => h.status === 'OCCUPIED').length;
+  const occupiedCount = houses.filter(
+    (h: any) => h.status === 'OCCUPIED',
+  ).length;
   const vacantCount = houses.length - occupiedCount;
 
   return (
@@ -81,11 +83,15 @@ export default function DashboardScreen() {
             <Text style={styles.statLabel}>Active Leases</Text>
           </View>
           <View style={styles.statBox}>
-            <Text style={styles.statValue}>KES {totalCollected.toLocaleString()}</Text>
+            <Text style={styles.statValue}>
+              KES {totalCollected.toLocaleString()}
+            </Text>
             <Text style={styles.statLabel}>Rent Collected</Text>
           </View>
           <View style={styles.statBox}>
-            <Text style={styles.statValue}>KES {totalBalanceDue.toLocaleString()}</Text>
+            <Text style={styles.statValue}>
+              KES {totalBalanceDue.toLocaleString()}
+            </Text>
             <Text style={styles.statLabel}>Balance Due</Text>
           </View>
         </View>
@@ -99,10 +105,12 @@ export default function DashboardScreen() {
           recentContracts.map((c: any) => (
             <View key={c.id} style={styles.listRow}>
               <Text style={styles.itemTitle}>
-                Unit {c.houses?.house_number ?? c.house_id} — {c.tenants?.name ?? 'Unassigned'}
+                Unit {c.houses?.house_number ?? c.house_id} —{' '}
+                {c.tenants?.name ?? 'Unassigned'}
               </Text>
               <Text style={styles.itemMeta}>
-                Rent: KES {Number(c.rent_amount).toLocaleString()} • Due: KES {Number(c.balance_due ?? 0).toLocaleString()}
+                Rent: KES {Number(c.rent_amount).toLocaleString()} • Due: KES{' '}
+                {Number(c.balance_due ?? 0).toLocaleString()}
               </Text>
             </View>
           ))

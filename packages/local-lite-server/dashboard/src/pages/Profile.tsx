@@ -95,10 +95,7 @@ export function Profile({
         icon={<User size={16} />}
         actions={
           <div className="flex items-center gap-2">
-            <button
-              className="btn btn-sm"
-              onClick={() => void onLogout(true)}
-            >
+            <button className="btn btn-sm" onClick={() => void onLogout(true)}>
               <LogOut size={13} /> Sign Out All Sessions
             </button>
             <button
@@ -165,7 +162,8 @@ export function Profile({
                 className="btn btn-primary btn-sm"
                 disabled={savingProfile}
               >
-                <Check size={14} /> {savingProfile ? 'Saving...' : 'Save Profile'}
+                <Check size={14} />{' '}
+                {savingProfile ? 'Saving...' : 'Save Profile'}
               </button>
             </form>
           </PageCard>
@@ -187,7 +185,9 @@ export function Profile({
                 />
               </label>
               <label className="grid gap-1.5 text-xs">
-                <span className="text-[#8a9bb5]">New Password (min 8 chars)</span>
+                <span className="text-[#8a9bb5]">
+                  New Password (min 8 chars)
+                </span>
                 <input
                   className="input"
                   type="password"
@@ -213,7 +213,8 @@ export function Profile({
                 className="btn btn-primary btn-sm"
                 disabled={savingPassword}
               >
-                <KeyRound size={14} /> {savingPassword ? 'Updating...' : 'Update Password'}
+                <KeyRound size={14} />{' '}
+                {savingPassword ? 'Updating...' : 'Update Password'}
               </button>
             </form>
           </PageCard>

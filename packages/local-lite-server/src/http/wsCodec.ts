@@ -107,7 +107,13 @@ export class PresenceHub {
     if (!members) return;
     for (const [id, m] of members) {
       if (id !== fromClientId) {
-        m.send({ type: 'presence.event', room, from: fromClientId, event, data });
+        m.send({
+          type: 'presence.event',
+          room,
+          from: fromClientId,
+          event,
+          data,
+        });
       }
     }
   }

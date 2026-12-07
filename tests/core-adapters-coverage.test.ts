@@ -100,7 +100,10 @@ describe('Core utilities, drivers, network & adapter resolution', () => {
     });
     expect(sqljs).toBeInstanceOf(SqlJsAdapter);
 
-    const customDb = { execute: async () => [], transaction: async (fn: any) => fn(customDb) };
+    const customDb = {
+      execute: async () => [],
+      transaction: async (fn: any) => fn(customDb),
+    };
     const custom = await resolveLocalAdapter({
       database: () => customDb,
       tables: ['todos'],
@@ -154,7 +157,9 @@ describe('Core utilities, drivers, network & adapter resolution', () => {
       transaction: (fn: () => unknown) => () => fn(),
       close: () => betterExecuted.push('CLOSE'),
     });
-    expect(await better.execute('SELECT * FROM todos', [1])).toEqual([{ id: '1' }]);
+    expect(await better.execute('SELECT * FROM todos', [1])).toEqual([
+      { id: '1' },
+    ]);
     await better.transaction(async (tx) => {
       await tx.execute('INSERT INTO todos VALUES (?)', ['1']);
     });
@@ -169,7 +174,9 @@ describe('Core utilities, drivers, network & adapter resolution', () => {
         return { rows: [{ id: '2' }] };
       },
       transactionAsync: async (
-        fn: (tx: { executeAsync: (s: string) => Promise<unknown> }) => Promise<void>,
+        fn: (tx: {
+          executeAsync: (s: string) => Promise<unknown>;
+        }) => Promise<void>,
       ) => fn({ executeAsync: async (s: string) => opExecuted.push(s) }),
       close: () => opExecuted.push('CLOSE'),
     });
@@ -197,7 +204,9 @@ describe('Core utilities, drivers, network & adapter resolution', () => {
         },
       }),
     });
-    expect(await libsql.execute('SELECT tuple')).toEqual([{ id: 't1', title: 'Hello' }]);
+    expect(await libsql.execute('SELECT tuple')).toEqual([
+      { id: 't1', title: 'Hello' },
+    ]);
     expect(await libsql.execute('SELECT obj')).toEqual([{ id: 'o1' }]);
     await expect(
       libsql.transaction(async () => {
@@ -226,7 +235,9 @@ describe('Core utilities, drivers, network & adapter resolution', () => {
       close: () => sqljsLog.push('CLOSE'),
     });
     expect(await sqljs.execute('SELECT * FROM todos')).toEqual([{ id: 's1' }]);
-    expect(await sqljs.execute('SELECT * FROM todos WHERE id = ?', ['s2'])).toEqual([{ id: 's2' }]);
+    expect(
+      await sqljs.execute('SELECT * FROM todos WHERE id = ?', ['s2']),
+    ).toEqual([{ id: 's2' }]);
     await sqljs.transaction(async (tx) => {
       await tx.execute('INSERT INTO todos VALUES (?)', ['s3']);
     });

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -10,7 +10,10 @@ import {
 import { generateUUID, type LocalFirstClient } from 'local-lite';
 import { useLiveQuery } from 'local-lite/react';
 import { BottomSheetModal } from '../../components/BottomSheetModal';
-import { ActionMenuSheet, type ActionMenuItem } from '../../components/ActionMenuSheet';
+import {
+  ActionMenuSheet,
+  type ActionMenuItem,
+} from '../../components/ActionMenuSheet';
 import { getClient } from '../../lib/sync';
 
 export default function TenantsScreen() {
@@ -147,8 +150,12 @@ export default function TenantsScreen() {
                 <Text style={styles.ellipsisText}>⋮</Text>
               </TouchableOpacity>
             </View>
-            <Text style={styles.itemMeta}>Phone: {t.phone} • Email: {t.email}</Text>
-            <Text style={styles.itemMeta}>Emergency: {t.emergency_contact}</Text>
+            <Text style={styles.itemMeta}>
+              Phone: {t.phone} • Email: {t.email}
+            </Text>
+            <Text style={styles.itemMeta}>
+              Emergency: {t.emergency_contact}
+            </Text>
           </View>
         ))}
       </ScrollView>
@@ -159,11 +166,34 @@ export default function TenantsScreen() {
         title={editingId ? 'Edit Tenant' : 'New Tenant & Contacts'}
       >
         <View style={styles.modalBody}>
-          <TextInput style={styles.input} placeholder="Full Name" value={name} onChangeText={setName} />
-          <TextInput style={styles.input} placeholder="Phone Number" value={phone} onChangeText={setPhone} />
-          <TextInput style={styles.input} placeholder="Email Address" value={email} onChangeText={setEmail} />
-          <TextInput style={styles.input} placeholder="Emergency Contact" value={emergencyContact} onChangeText={setEmergencyContact} />
-          <TouchableOpacity style={styles.primaryBtn} onPress={handleSaveTenant}>
+          <TextInput
+            style={styles.input}
+            placeholder="Full Name"
+            value={name}
+            onChangeText={setName}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Phone Number"
+            value={phone}
+            onChangeText={setPhone}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Email Address"
+            value={email}
+            onChangeText={setEmail}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Emergency Contact"
+            value={emergencyContact}
+            onChangeText={setEmergencyContact}
+          />
+          <TouchableOpacity
+            style={styles.primaryBtn}
+            onPress={handleSaveTenant}
+          >
             <Text style={styles.primaryBtnText}>
               {editingId ? 'Update Tenant' : 'Save Tenant'}
             </Text>

@@ -53,7 +53,12 @@ export function createAdminSession(
     string,
     {
       expiresAt: number;
-      user: { id: string; email: string; consoleRole: 'super_admin' | 'admin'; tv: number } | null;
+      user: {
+        id: string;
+        email: string;
+        consoleRole: 'super_admin' | 'admin';
+        tv: number;
+      } | null;
     }
   >();
 
@@ -85,7 +90,8 @@ export function createAdminSession(
     const now = Date.now();
     const cached = userCache.get(payload.sub);
     if (cached && cached.expiresAt > now) {
-      if (!cached.user || cached.user.tv !== Number(payload.tv ?? 1)) return null;
+      if (!cached.user || cached.user.tv !== Number(payload.tv ?? 1))
+        return null;
       return {
         userId: cached.user.id,
         email: cached.user.email,

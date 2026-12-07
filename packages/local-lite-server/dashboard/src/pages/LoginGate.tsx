@@ -74,7 +74,9 @@ function PasswordInput({
 }) {
   const [show, setShow] = useState(false);
   return (
-    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+    <div
+      style={{ position: 'relative', display: 'flex', alignItems: 'center' }}
+    >
       <input
         type={show ? 'text' : 'password'}
         value={value}

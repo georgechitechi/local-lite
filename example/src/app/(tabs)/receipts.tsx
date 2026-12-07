@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -10,7 +10,10 @@ import {
 import { generateUUID, type LocalFirstClient } from 'local-lite';
 import { useLiveQuery } from 'local-lite/react';
 import { BottomSheetModal } from '../../components/BottomSheetModal';
-import { ActionMenuSheet, type ActionMenuItem } from '../../components/ActionMenuSheet';
+import {
+  ActionMenuSheet,
+  type ActionMenuItem,
+} from '../../components/ActionMenuSheet';
 import { getClient } from '../../lib/sync';
 
 export default function ReceiptsScreen() {
@@ -106,8 +109,12 @@ export default function ReceiptsScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.banner}>
           <Text style={styles.bannerTitle}>Total Rent Collected</Text>
-          <Text style={styles.bannerAmount}>KES {totalCollected.toLocaleString()}</Text>
-          <Text style={styles.bannerSub}>{receipts.length} receipts recorded</Text>
+          <Text style={styles.bannerAmount}>
+            KES {totalCollected.toLocaleString()}
+          </Text>
+          <Text style={styles.bannerSub}>
+            {receipts.length} receipts recorded
+          </Text>
         </View>
 
         <TouchableOpacity style={styles.primaryBtn} onPress={openCreate}>
@@ -141,7 +148,8 @@ export default function ReceiptsScreen() {
               </TouchableOpacity>
             </View>
             <Text style={styles.itemMeta}>
-              Contract: {String(r.contract_id).slice(0, 8)} • {new Date(r.paid_at).toLocaleString()}
+              Contract: {String(r.contract_id).slice(0, 8)} •{' '}
+              {new Date(r.paid_at).toLocaleString()}
             </Text>
           </View>
         ))}
@@ -158,22 +166,44 @@ export default function ReceiptsScreen() {
               {contracts.map((c: any) => (
                 <TouchableOpacity
                   key={c.id}
-                  style={[styles.pill, selectedContractId === c.id && styles.pillActive]}
+                  style={[
+                    styles.pill,
+                    selectedContractId === c.id && styles.pillActive,
+                  ]}
                   onPress={() => {
                     setSelectedContractId(c.id);
                     setAmount(String(c.rent_amount));
                   }}
                 >
-                  <Text style={[styles.pillText, selectedContractId === c.id && styles.pillTextActive]}>
+                  <Text
+                    style={[
+                      styles.pillText,
+                      selectedContractId === c.id && styles.pillTextActive,
+                    ]}
+                  >
                     Contract {c.id.slice(0, 6)} (KES {c.rent_amount})
                   </Text>
                 </TouchableOpacity>
               ))}
             </View>
           )}
-          <TextInput style={styles.input} placeholder="Amount" keyboardType="numeric" value={amount} onChangeText={setAmount} />
-          <TextInput style={styles.input} placeholder="Payment Method (M-Pesa, Bank, Cash)" value={method} onChangeText={setMethod} />
-          <TouchableOpacity style={styles.primaryBtn} onPress={handleSaveReceipt}>
+          <TextInput
+            style={styles.input}
+            placeholder="Amount"
+            keyboardType="numeric"
+            value={amount}
+            onChangeText={setAmount}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Payment Method (M-Pesa, Bank, Cash)"
+            value={method}
+            onChangeText={setMethod}
+          />
+          <TouchableOpacity
+            style={styles.primaryBtn}
+            onPress={handleSaveReceipt}
+          >
             <Text style={styles.primaryBtnText}>
               {editingId ? 'Update Receipt' : 'Save Receipt'}
             </Text>

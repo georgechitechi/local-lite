@@ -55,7 +55,10 @@ export const rawBaselineScenario: BenchmarkScenario = {
         iterations: iters,
         warmup,
         fn: async (i) => {
-          await env.client.findById('tasks', tasks[Math.abs(i) % tasks.length].id);
+          await env.client.findById(
+            'tasks',
+            tasks[Math.abs(i) % tasks.length].id,
+          );
         },
       });
       if (rawPk.latency && llPk.latency) {
@@ -79,7 +82,12 @@ export const rawBaselineScenario: BenchmarkScenario = {
         iterations: iters,
         warmup,
         fn: async (i) => {
-          rawSelectFiltered.all('in_progress', 'review', 3, (Math.abs(i) % 5) * 25);
+          rawSelectFiltered.all(
+            'in_progress',
+            'review',
+            3,
+            (Math.abs(i) % 5) * 25,
+          );
         },
       });
       results.push(rawFiltered);

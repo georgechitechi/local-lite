@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -10,7 +10,10 @@ import {
 import { generateUUID, type LocalFirstClient } from 'local-lite';
 import { useLiveQuery } from 'local-lite/react';
 import { BottomSheetModal } from '../../components/BottomSheetModal';
-import { ActionMenuSheet, type ActionMenuItem } from '../../components/ActionMenuSheet';
+import {
+  ActionMenuSheet,
+  type ActionMenuItem,
+} from '../../components/ActionMenuSheet';
 import { getClient } from '../../lib/sync';
 
 interface ContractWithRelations {
@@ -46,9 +49,18 @@ export default function ContractsScreen() {
     getClient().then(setClient);
   }, []);
 
-  const { data: houses } = useLiveQuery(client, 'houses', { orderBy: 'house_number', order: 'asc' });
-  const { data: tenants } = useLiveQuery(client, 'tenants', { orderBy: 'name', order: 'asc' });
-  const { data: contracts } = useLiveQuery(client, 'contracts', { orderBy: 'created_at', order: 'desc' });
+  const { data: houses } = useLiveQuery(client, 'houses', {
+    orderBy: 'house_number',
+    order: 'asc',
+  });
+  const { data: tenants } = useLiveQuery(client, 'tenants', {
+    orderBy: 'name',
+    order: 'asc',
+  });
+  const { data: contracts } = useLiveQuery(client, 'contracts', {
+    orderBy: 'created_at',
+    order: 'desc',
+  });
   const { data: receipts } = useLiveQuery(client, 'receipts');
 
   const loadContracts = useCallback(async () => {
@@ -132,8 +144,12 @@ export default function ContractsScreen() {
             style={[styles.pill, activeOnly && styles.pillActive]}
             onPress={() => setActiveOnly(!activeOnly)}
           >
-            <Text style={[styles.pillText, activeOnly && styles.pillTextActive]}>
-              {activeOnly ? 'Active Only (.whereNot) ✓' : 'Filter Active (.whereNot)'}
+            <Text
+              style={[styles.pillText, activeOnly && styles.pillTextActive]}
+            >
+              {activeOnly
+                ? 'Active Only (.whereNot) ✓'
+                : 'Filter Active (.whereNot)'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -142,7 +158,8 @@ export default function ContractsScreen() {
           <View key={c.id} style={styles.card}>
             <View style={styles.rowBetween}>
               <Text style={styles.itemTitle}>
-                Unit {c.houses?.house_number ?? c.house_id} — {c.tenants?.name ?? 'Unassigned'} [{c.status}]
+                Unit {c.houses?.house_number ?? c.house_id} —{' '}
+                {c.tenants?.name ?? 'Unassigned'} [{c.status}]
               </Text>
               <TouchableOpacity
                 style={styles.ellipsisBtn}
@@ -153,7 +170,10 @@ export default function ContractsScreen() {
                     actions: [
                       { label: 'Edit Contract', onPress: () => openEdit(c) },
                       {
-                        label: c.status === 'ACTIVE' ? 'Terminate Lease' : 'Reactivate Lease',
+                        label:
+                          c.status === 'ACTIVE'
+                            ? 'Terminate Lease'
+                            : 'Reactivate Lease',
                         onPress: () => handleToggleStatus(c),
                       },
                       {
@@ -169,7 +189,9 @@ export default function ContractsScreen() {
               </TouchableOpacity>
             </View>
             <Text style={styles.itemMeta}>
-              Rent: KES {c.rent_amount.toLocaleString()} • Balance: KES {(c.balance_due ?? 0).toLocaleString()} • Receipts: {c.receipts?.length ?? 0}
+              Rent: KES {c.rent_amount.toLocaleString()} • Balance: KES{' '}
+              {(c.balance_due ?? 0).toLocaleString()} • Receipts:{' '}
+              {c.receipts?.length ?? 0}
             </Text>
           </View>
         ))}
@@ -186,13 +208,21 @@ export default function ContractsScreen() {
             {houses.map((h: any) => (
               <TouchableOpacity
                 key={h.id}
-                style={[styles.pill, selectedHouseId === h.id && styles.pillActive]}
+                style={[
+                  styles.pill,
+                  selectedHouseId === h.id && styles.pillActive,
+                ]}
                 onPress={() => {
                   setSelectedHouseId(h.id);
                   if (!editingId) setRentAmount(String(h.rent));
                 }}
               >
-                <Text style={[styles.pillText, selectedHouseId === h.id && styles.pillTextActive]}>
+                <Text
+                  style={[
+                    styles.pillText,
+                    selectedHouseId === h.id && styles.pillTextActive,
+                  ]}
+                >
                   {h.house_number}
                 </Text>
               </TouchableOpacity>
@@ -204,10 +234,18 @@ export default function ContractsScreen() {
             {tenants.map((t: any) => (
               <TouchableOpacity
                 key={t.id}
-                style={[styles.pill, selectedTenantId === t.id && styles.pillActive]}
+                style={[
+                  styles.pill,
+                  selectedTenantId === t.id && styles.pillActive,
+                ]}
                 onPress={() => setSelectedTenantId(t.id)}
               >
-                <Text style={[styles.pillText, selectedTenantId === t.id && styles.pillTextActive]}>
+                <Text
+                  style={[
+                    styles.pillText,
+                    selectedTenantId === t.id && styles.pillTextActive,
+                  ]}
+                >
                   {t.name}
                 </Text>
               </TouchableOpacity>
@@ -215,9 +253,17 @@ export default function ContractsScreen() {
           </View>
 
           <Text style={styles.label}>Monthly Rent:</Text>
-          <TextInput style={styles.input} keyboardType="numeric" value={rentAmount} onChangeText={setRentAmount} />
+          <TextInput
+            style={styles.input}
+            keyboardType="numeric"
+            value={rentAmount}
+            onChangeText={setRentAmount}
+          />
 
-          <TouchableOpacity style={styles.primaryBtn} onPress={handleSaveContract}>
+          <TouchableOpacity
+            style={styles.primaryBtn}
+            onPress={handleSaveContract}
+          >
             <Text style={styles.primaryBtnText}>
               {editingId ? 'Update Contract' : 'Create Lease Contract'}
             </Text>

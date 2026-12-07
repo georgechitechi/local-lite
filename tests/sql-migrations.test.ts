@@ -51,7 +51,9 @@ describe('SQL migration generator', () => {
       'created_at',
       'updated_at',
     ]);
-    expect(schema.tables.houses.columns.move_in_date.sqlType).toBe('VARCHAR(64)');
+    expect(schema.tables.houses.columns.move_in_date.sqlType).toBe(
+      'VARCHAR(64)',
+    );
     expect(schema.tables.houses.columns.created_at.sqlType).toBe('VARCHAR(64)');
     expect(schema.tables.houses.columns.updated_at.sqlType).toBe('BIGINT');
   });
@@ -89,7 +91,9 @@ describe('SQL migration generator', () => {
       'DROP TABLE IF EXISTS `houses`;',
       'DROP TABLE IF EXISTS `properties`;',
     ]);
-    expect(fs.readFileSync(serverSchemaPath, 'utf8')).toContain('SYNCED_TABLE_COLUMNS');
+    expect(fs.readFileSync(serverSchemaPath, 'utf8')).toContain(
+      'SYNCED_TABLE_COLUMNS',
+    );
 
     // Re-running with no changes should produce no diff
     const noop = generateSqlMigration({
@@ -122,7 +126,12 @@ describe('SQL migration generator', () => {
     const pgDir = makeTempDir();
     const sqliteDir = makeTempDir();
     const schema: SchemaDictionary = {
-      properties: { id: 'string', name: 'string', metadata: 'json | null', active: 'boolean' },
+      properties: {
+        id: 'string',
+        name: 'string',
+        metadata: 'json | null',
+        active: 'boolean',
+      },
     };
 
     const pgFirst = generateSqlMigration({
@@ -134,9 +143,15 @@ describe('SQL migration generator', () => {
     expect(pgFirst.sql).toContain('CREATE TABLE IF NOT EXISTS "properties"');
     expect(pgFirst.sql).toContain('"metadata" JSONB NULL');
     expect(pgFirst.sql).toContain('"active" BOOLEAN NOT NULL DEFAULT FALSE');
-    expect(pgFirst.sql).toContain('CREATE INDEX IF NOT EXISTS "idx_properties_updated_at" ON "properties" ("updated_at");');
+    expect(pgFirst.sql).toContain(
+      'CREATE INDEX IF NOT EXISTS "idx_properties_updated_at" ON "properties" ("updated_at");',
+    );
     expect(
-      generateSqlMigration({ dictionary: schema, migrationsDir: pgDir, dialect: 'postgres' }).up,
+      generateSqlMigration({
+        dictionary: schema,
+        migrationsDir: pgDir,
+        dialect: 'postgres',
+      }).up,
     ).toEqual([]);
 
     const sqliteFirst = generateSqlMigration({
@@ -145,12 +160,20 @@ describe('SQL migration generator', () => {
       dialect: 'sqlite',
       name: 'init_sqlite',
     });
-    expect(sqliteFirst.sql).toContain('CREATE TABLE IF NOT EXISTS "properties"');
+    expect(sqliteFirst.sql).toContain(
+      'CREATE TABLE IF NOT EXISTS "properties"',
+    );
     expect(sqliteFirst.sql).toContain('"id" TEXT NOT NULL PRIMARY KEY');
     expect(sqliteFirst.sql).toContain('"active" INTEGER NOT NULL DEFAULT 0');
-    expect(sqliteFirst.sql).toContain('CREATE INDEX IF NOT EXISTS "idx_properties_updated_at" ON "properties" ("updated_at");');
+    expect(sqliteFirst.sql).toContain(
+      'CREATE INDEX IF NOT EXISTS "idx_properties_updated_at" ON "properties" ("updated_at");',
+    );
     expect(
-      generateSqlMigration({ dictionary: schema, migrationsDir: sqliteDir, dialect: 'sqlite' }).up,
+      generateSqlMigration({
+        dictionary: schema,
+        migrationsDir: sqliteDir,
+        dialect: 'sqlite',
+      }).up,
     ).toEqual([]);
   });
 });

@@ -9,7 +9,10 @@ import {
 import { compactChangeLog } from '../../src/core/changes.js';
 import { defineLens, defineLenses } from '../../src/db/lenses.js';
 import { runMigrations } from '../../src/db/migrations.js';
-import { defineProjection, defineProjections } from '../../src/db/projections.js';
+import {
+  defineProjection,
+  defineProjections,
+} from '../../src/db/projections.js';
 import { defineRules } from '../../src/db/rules.js';
 import { applySchema, normalizeSchema } from '../../src/db/schema.js';
 import { createApp } from '../../src/server.js';
@@ -37,7 +40,10 @@ function parseDbUrl(dialect: 'mysql' | 'postgres' | 'sqlite', rawUrl: string) {
   });
 }
 
-async function runEngineSuite(dialect: 'mysql' | 'postgres' | 'sqlite', rawUrl: string) {
+async function runEngineSuite(
+  dialect: 'mysql' | 'postgres' | 'sqlite',
+  rawUrl: string,
+) {
   const settings = parseDbUrl(dialect, rawUrl);
   const database = await createDatabase(settings);
   try {
@@ -60,7 +66,12 @@ async function runEngineSuite(dialect: 'mysql' | 'postgres' | 'sqlite', rawUrl: 
     const cmds: CommandRegistry = new Map([
       [
         'notes/create',
-        defineCommand<{ title: string; user_id: string; pinned?: boolean; reject?: boolean }>({
+        defineCommand<{
+          title: string;
+          user_id: string;
+          pinned?: boolean;
+          reject?: boolean;
+        }>({
           isolation: 'serializable',
           handler: async ({ db, emit }, args) => {
             if (args.reject) {

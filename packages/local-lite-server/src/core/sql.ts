@@ -27,11 +27,7 @@ export async function ensureColumn(
 }
 
 /** Clamps a user-supplied limit parameter into `[1, max]` with a fallback default. */
-export function clampLimit(
-  raw: unknown,
-  fallback = 500,
-  max = 2000,
-): number {
+export function clampLimit(raw: unknown, fallback = 500, max = 2000): number {
   const n = Math.floor(Number(raw));
   return Math.max(1, Math.min(max, Number.isFinite(n) && n > 0 ? n : fallback));
 }

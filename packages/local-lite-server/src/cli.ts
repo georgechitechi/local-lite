@@ -94,16 +94,55 @@ interface CliAction {
 const ACTIONS: CliAction[] = [
   { cmd: 'init', label: 'init', desc: 'Scaffold a new project' },
   { cmd: 'start', label: 'start', desc: 'Start the server & dashboard' },
-  { cmd: 'migrate', label: 'migrate', desc: 'Apply pending database migrations' },
-  { cmd: 'migrate', sub: 'status', label: 'migrate status', desc: 'Check core & schema migration status' },
+  {
+    cmd: 'migrate',
+    label: 'migrate',
+    desc: 'Apply pending database migrations',
+  },
+  {
+    cmd: 'migrate',
+    sub: 'status',
+    label: 'migrate status',
+    desc: 'Check core & schema migration status',
+  },
   { cmd: 'codegen', label: 'codegen', desc: 'Generate typed client SDK' },
-  { cmd: 'upgrade', label: 'upgrade', desc: 'Upgrade package, pull infra updates & check health' },
-  { cmd: 'doctor', label: 'doctor', desc: 'Run read-only project & database health checks' },
-  { cmd: 'backup', sub: 'create', label: 'backup', desc: 'Create a JSON backup of all schema tables' },
-  { cmd: 'keys', sub: 'list', label: 'keys list', desc: 'List issued API keys' },
-  { cmd: 'admin:reset', label: 'admin:reset', desc: 'Create or reset a super_admin account' },
-  { cmd: 'install-skills', label: 'install-skills', desc: 'Install agent skills into .agents/skills' },
-  { cmd: 'build:cpanel', label: 'build:cpanel', desc: 'Build standalone cPanel bundle' },
+  {
+    cmd: 'upgrade',
+    label: 'upgrade',
+    desc: 'Upgrade package, pull infra updates & check health',
+  },
+  {
+    cmd: 'doctor',
+    label: 'doctor',
+    desc: 'Run read-only project & database health checks',
+  },
+  {
+    cmd: 'backup',
+    sub: 'create',
+    label: 'backup',
+    desc: 'Create a JSON backup of all schema tables',
+  },
+  {
+    cmd: 'keys',
+    sub: 'list',
+    label: 'keys list',
+    desc: 'List issued API keys',
+  },
+  {
+    cmd: 'admin:reset',
+    label: 'admin:reset',
+    desc: 'Create or reset a super_admin account',
+  },
+  {
+    cmd: 'install-skills',
+    label: 'install-skills',
+    desc: 'Install agent skills into .agents/skills',
+  },
+  {
+    cmd: 'build:cpanel',
+    label: 'build:cpanel',
+    desc: 'Build standalone cPanel bundle',
+  },
 ];
 
 async function selectAction(): Promise<CliAction | null> {
@@ -112,7 +151,9 @@ async function selectAction(): Promise<CliAction | null> {
 
   console.log(`\nLocal Lite Server v${readPackageVersion()}`);
   console.log(`Directory: ${process.cwd()}${hasEnv ? '' : ' (no .env found)'}`);
-  console.log(`Select an action (↑/↓ + Enter, 1-${ACTIONS.length}, or q to quit):\n`);
+  console.log(
+    `Select an action (↑/↓ + Enter, 1-${ACTIONS.length}, or q to quit):\n`,
+  );
 
   const render = (first: boolean) => {
     if (!first) {
@@ -198,7 +239,9 @@ async function dispatch(cmd: string, sub?: string, interactive = false) {
   if (cmd === 'init') {
     let dirArg = process.argv.slice(3).find((a) => !a.startsWith('-'));
     if (interactive && !dirArg) {
-      dirArg = (await promptLine('Target directory (leave blank for default): ')) || undefined;
+      dirArg =
+        (await promptLine('Target directory (leave blank for default): ')) ||
+        undefined;
     }
     runInit(dirArg, process.argv.includes('--force'));
   } else if (cmd === 'start') {
@@ -249,7 +292,11 @@ async function dispatch(cmd: string, sub?: string, interactive = false) {
     const targetBase =
       dirIdx !== -1 && process.argv[dirIdx + 1]
         ? path.resolve(process.cwd(), process.argv[dirIdx + 1])
-        : path.join(isGlobal ? os.homedir() : process.cwd(), '.agents', 'skills');
+        : path.join(
+            isGlobal ? os.homedir() : process.cwd(),
+            '.agents',
+            'skills',
+          );
     const srcRoot = path.resolve(import.meta.dirname, '../skills');
     for (const rel of collectFiles(srcRoot)) {
       const dest = path.join(targetBase, rel);
@@ -268,7 +315,10 @@ async function dispatch(cmd: string, sub?: string, interactive = false) {
     }
     const res = spawnSync(
       process.execPath,
-      [path.join(pkgRoot, 'scripts/build-cpanel.mjs'), ...process.argv.slice(3)],
+      [
+        path.join(pkgRoot, 'scripts/build-cpanel.mjs'),
+        ...process.argv.slice(3),
+      ],
       { stdio: 'inherit', cwd: process.cwd() },
     );
     process.exit(res.status ?? 1);
@@ -287,18 +337,22 @@ async function dispatch(cmd: string, sub?: string, interactive = false) {
     let email = process.argv[3];
     let password = process.argv[4];
     if (interactive && !email) email = await promptLine('Admin email: ');
-    if (interactive && !password) password = await promptLine('New password (min 8 chars): ');
+    if (interactive && !password)
+      password = await promptLine('New password (min 8 chars): ');
     await runAdminCli(email, password);
   } else if (cmd === 'keys') {
     const roleIdx = process.argv.indexOf('--role');
-    const role = roleIdx !== -1 && process.argv[roleIdx + 1] === 'user' ? 'user' : 'admin';
+    const role =
+      roleIdx !== -1 && process.argv[roleIdx + 1] === 'user' ? 'user' : 'admin';
     await runKeysCli(sub, process.argv[4], role);
   } else if (cmd === '-v' || cmd === '--version') {
     console.log(readPackageVersion());
   } else {
     const isHelp = cmd === '-h' || cmd === '--help' || cmd === 'help';
-    const bold = (s: string) => (process.stdout.isTTY && !process.env.NO_COLOR ? `\x1b[1m${s}\x1b[0m` : s);
-    const cyan = (s: string) => (process.stdout.isTTY && !process.env.NO_COLOR ? `\x1b[36m${s}\x1b[0m` : s);
+    const bold = (s: string) =>
+      process.stdout.isTTY && !process.env.NO_COLOR ? `\x1b[1m${s}\x1b[0m` : s;
+    const cyan = (s: string) =>
+      process.stdout.isTTY && !process.env.NO_COLOR ? `\x1b[36m${s}\x1b[0m` : s;
     console.log(
       [
         `${bold(`Local Lite Server v${readPackageVersion()}`)}`,

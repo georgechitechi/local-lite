@@ -463,22 +463,25 @@ export function generateRealisticDataset(
   const rng = createRng(42);
   const baseTs = 1760000000000;
 
-  const projects: ProjectRow[] = Array.from({ length: projectCount }, (_, i) => {
-    const ts = baseTs + i * 60_000;
-    return {
-      id: `proj-${String(i).padStart(5, '0')}`,
-      workspace_id: `ws-${i % 5}`,
-      name: `Project ${VERBS[i % VERBS.length]} #${i + 1}`,
-      status: i % 5 === 0 ? 'archived' : 'active',
-      budget: Math.round((5000 + rng() * 95000) * 100) / 100,
-      tags: JSON.stringify([
-        LABELS[i % LABELS.length],
-        LABELS[(i + 3) % LABELS.length],
-      ]),
-      created_at: ts,
-      updated_at: ts + 1000,
-    };
-  });
+  const projects: ProjectRow[] = Array.from(
+    { length: projectCount },
+    (_, i) => {
+      const ts = baseTs + i * 60_000;
+      return {
+        id: `proj-${String(i).padStart(5, '0')}`,
+        workspace_id: `ws-${i % 5}`,
+        name: `Project ${VERBS[i % VERBS.length]} #${i + 1}`,
+        status: i % 5 === 0 ? 'archived' : 'active',
+        budget: Math.round((5000 + rng() * 95000) * 100) / 100,
+        tags: JSON.stringify([
+          LABELS[i % LABELS.length],
+          LABELS[(i + 3) % LABELS.length],
+        ]),
+        created_at: ts,
+        updated_at: ts + 1000,
+      };
+    },
+  );
 
   const tasks: TaskRow[] = Array.from({ length: taskCount }, (_, i) => {
     const ts = baseTs + i * 1000;
@@ -715,7 +718,9 @@ export function formatMarkdownReport(report: BenchmarkReport): string {
     lines.push(
       '| Benchmark | Ops | Total (ms) | Ops/sec | p50 (ms) | p95 (ms) | p99 (ms) | CV% | Notes |',
     );
-    lines.push('| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |');
+    lines.push(
+      '| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |',
+    );
     for (const e of entries) {
       const p50 = e.latency ? e.latency.p50Ms.toFixed(2) : '—';
       const p95 = e.latency ? e.latency.p95Ms.toFixed(2) : '—';

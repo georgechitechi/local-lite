@@ -22,8 +22,10 @@ const DIALECT_SPECS: Record<AppDialect, DialectSpec> = {
     boolFalse: 'TINYINT(1) NOT NULL DEFAULT 0',
     timestampCol: '`timestamp`',
     inlineIndexes: true,
-    tableOpts: ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci',
-    insertClockSql: 'INSERT IGNORE INTO _server_sync_clock (id, checkpoint) VALUES (1, 0)',
+    tableOpts:
+      ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci',
+    insertClockSql:
+      'INSERT IGNORE INTO _server_sync_clock (id, checkpoint) VALUES (1, 0)',
     migrationLock: {
       acquire: "SELECT GET_LOCK('lls_migrate', 30)",
       release: "SELECT RELEASE_LOCK('lls_migrate')",
@@ -37,7 +39,8 @@ const DIALECT_SPECS: Record<AppDialect, DialectSpec> = {
     timestampCol: '"timestamp"',
     inlineIndexes: false,
     tableOpts: '',
-    insertClockSql: 'INSERT INTO _server_sync_clock (id, checkpoint) VALUES (1, 0) ON CONFLICT (id) DO NOTHING',
+    insertClockSql:
+      'INSERT INTO _server_sync_clock (id, checkpoint) VALUES (1, 0) ON CONFLICT (id) DO NOTHING',
     migrationLock: {
       acquire: 'SELECT pg_advisory_lock(72839104)',
       release: 'SELECT pg_advisory_unlock(72839104)',
@@ -51,7 +54,8 @@ const DIALECT_SPECS: Record<AppDialect, DialectSpec> = {
     timestampCol: '"timestamp"',
     inlineIndexes: false,
     tableOpts: '',
-    insertClockSql: 'INSERT INTO _server_sync_clock (id, checkpoint) VALUES (1, 0) ON CONFLICT (id) DO NOTHING',
+    insertClockSql:
+      'INSERT INTO _server_sync_clock (id, checkpoint) VALUES (1, 0) ON CONFLICT (id) DO NOTHING',
   },
 };
 

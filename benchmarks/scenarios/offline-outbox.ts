@@ -136,7 +136,8 @@ export const offlineOutboxScenario: BenchmarkScenario = {
             await measureLatency({
               suite: SUITE,
               name: 'OutboxStore.getCounts() SQL agg',
-              description: 'SQL GROUP BY status aggregation over pending outbox',
+              description:
+                'SQL GROUP BY status aggregation over pending outbox',
               iterations: scale.latencyIterations,
               warmup: scale.warmupIterations,
               fn: async () => {

@@ -28,7 +28,12 @@ export function ConfirmDialog({
       onClose={onCancel}
       footer={
         <>
-          <button type="button" className="btn" onClick={onCancel} disabled={loading}>
+          <button
+            type="button"
+            className="btn"
+            onClick={onCancel}
+            disabled={loading}
+          >
             Cancel
           </button>
           <button

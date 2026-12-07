@@ -31,7 +31,9 @@ export function AuthKeys({
   const [createdKey, setCreatedKey] = useState('');
   const [copied, setCopied] = useState(false);
   const [search, setSearch] = useState('');
-  const [keyFilter, setKeyFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [keyFilter, setKeyFilter] = useState<'all' | 'active' | 'inactive'>(
+    'all',
+  );
   const [confirmTarget, setConfirmTarget] = useState<{
     type: 'key' | 'user';
     id: string;
@@ -86,7 +88,10 @@ export function AuthKeys({
     await load();
   };
 
-  const manageUser = async (id: string, action: 'lock' | 'unlock' | 'delete') => {
+  const manageUser = async (
+    id: string,
+    action: 'lock' | 'unlock' | 'delete',
+  ) => {
     await apiFetch('/api/auth/users', token, {
       method: 'POST',
       body: JSON.stringify({ id, action }),
@@ -105,7 +110,9 @@ export function AuthKeys({
             <select
               className="select"
               value={keyFilter}
-              onChange={(e) => setKeyFilter(e.target.value as 'all' | 'active' | 'inactive')}
+              onChange={(e) =>
+                setKeyFilter(e.target.value as 'all' | 'active' | 'inactive')
+              }
             >
               <option value="all">All keys</option>
               <option value="active">Active only</option>
@@ -137,12 +144,18 @@ export function AuthKeys({
             {
               key: 'name',
               header: 'Name',
-              render: (k) => <span className="font-medium text-[#e6edf7]">{k.name}</span>,
+              render: (k) => (
+                <span className="font-medium text-[#e6edf7]">{k.name}</span>
+              ),
             },
             {
               key: 'prefix',
               header: 'Prefix',
-              render: (k) => <span className="font-mono text-xs text-[#8a9bb5]">{k.keyPrefix}</span>,
+              render: (k) => (
+                <span className="font-mono text-xs text-[#8a9bb5]">
+                  {k.keyPrefix}
+                </span>
+              ),
             },
             {
               key: 'role',
@@ -158,7 +171,9 @@ export function AuthKeys({
               header: 'Expires',
               render: (k) => (
                 <span className="font-mono text-xs text-[#8a9bb5]">
-                  {k.expiresAt ? new Date(Number(k.expiresAt)).toLocaleDateString() : 'Never'}
+                  {k.expiresAt
+                    ? new Date(Number(k.expiresAt)).toLocaleDateString()
+                    : 'Never'}
                 </span>
               ),
             },
@@ -166,7 +181,9 @@ export function AuthKeys({
               key: 'status',
               header: 'Status',
               render: (k) => {
-                const expired = Boolean(k.expiresAt && Number(k.expiresAt) <= Date.now());
+                const expired = Boolean(
+                  k.expiresAt && Number(k.expiresAt) <= Date.now(),
+                );
                 const bad = Boolean(k.revokedAt || expired);
                 return (
                   <span
@@ -202,7 +219,11 @@ export function AuthKeys({
                       icon: <Trash2 size={13} />,
                       danger: true,
                       onClick: () =>
-                        setConfirmTarget({ type: 'key', id: String(k.id), label: String(k.name) }),
+                        setConfirmTarget({
+                          type: 'key',
+                          id: String(k.id),
+                          label: String(k.name),
+                        }),
                     },
                   ]}
                 />
@@ -242,7 +263,9 @@ export function AuthKeys({
             {
               key: 'email',
               header: 'Email',
-              render: (a) => <span className="font-mono text-xs">{a.email}</span>,
+              render: (a) => (
+                <span className="font-mono text-xs">{a.email}</span>
+              ),
             },
             {
               key: 'name',
@@ -273,7 +296,9 @@ export function AuthKeys({
               key: 'status',
               header: 'Status',
               render: (a) => {
-                const locked = Boolean(a.locked_until && Number(a.locked_until) > Date.now());
+                const locked = Boolean(
+                  a.locked_until && Number(a.locked_until) > Date.now(),
+                );
                 return (
                   <span
                     className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
@@ -301,14 +326,21 @@ export function AuthKeys({
               header: '',
               align: 'right',
               render: (a) => {
-                const locked = Boolean(a.locked_until && Number(a.locked_until) > Date.now());
+                const locked = Boolean(
+                  a.locked_until && Number(a.locked_until) > Date.now(),
+                );
                 return (
                   <ActionMenu
                     items={[
                       {
                         label: locked ? 'Unlock' : 'Lock',
-                        icon: locked ? <Unlock size={13} /> : <Lock size={13} />,
-                        onClick: () => void manageUser(a.id, locked ? 'unlock' : 'lock'),
+                        icon: locked ? (
+                          <Unlock size={13} />
+                        ) : (
+                          <Lock size={13} />
+                        ),
+                        onClick: () =>
+                          void manageUser(a.id, locked ? 'unlock' : 'lock'),
                       },
                       {
                         label: 'Delete',
@@ -337,7 +369,10 @@ export function AuthKeys({
         onClose={() => setShowCreate(false)}
         footer={
           createdKey ? (
-            <button className="btn btn-primary" onClick={() => setShowCreate(false)}>
+            <button
+              className="btn btn-primary"
+              onClick={() => setShowCreate(false)}
+            >
               Done
             </button>
           ) : (
@@ -345,7 +380,11 @@ export function AuthKeys({
               <button className="btn" onClick={() => setShowCreate(false)}>
                 Cancel
               </button>
-              <button className="btn btn-primary" disabled={!name.trim()} onClick={createKey}>
+              <button
+                className="btn btn-primary"
+                disabled={!name.trim()}
+                onClick={createKey}
+              >
                 <Plus size={14} /> Create Key
               </button>
             </>
@@ -411,7 +450,11 @@ export function AuthKeys({
 
       <ConfirmDialog
         open={confirmTarget !== null}
-        title={confirmTarget?.type === 'key' ? 'Delete API Key' : 'Delete User Account'}
+        title={
+          confirmTarget?.type === 'key'
+            ? 'Delete API Key'
+            : 'Delete User Account'
+        }
         description={`Permanently delete ${confirmTarget?.type === 'key' ? 'API key' : 'user'} "${confirmTarget?.label}"? This action cannot be undone.`}
         onCancel={() => setConfirmTarget(null)}
         onConfirm={async () => {

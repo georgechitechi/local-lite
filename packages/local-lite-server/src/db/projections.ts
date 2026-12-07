@@ -73,6 +73,8 @@ export async function loadProjectionsFile(
 ): Promise<ProjectionRegistry> {
   const mod = await loadModuleObject<
     ProjectionRegistry | Record<string, ProjectionDef>
-  >(file, 'must export default defineProjections({ ... }).', { allowMap: true });
+  >(file, 'must export default defineProjections({ ... }).', {
+    allowMap: true,
+  });
   return mod instanceof Map ? mod : defineProjections(mod);
 }

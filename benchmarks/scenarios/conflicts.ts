@@ -109,10 +109,14 @@ export const conflictsScenario: BenchmarkScenario = {
         },
       });
 
-      const env = await createBenchClient(storageMode, 'conflicts-field-merge', {
-        tables: ['tasks'],
-        conflictResolver: fieldMerge,
-      });
+      const env = await createBenchClient(
+        storageMode,
+        'conflicts-field-merge',
+        {
+          tables: ['tasks'],
+          conflictResolver: fieldMerge,
+        },
+      );
       try {
         await createRealisticSchema(env.db.adapter);
 
@@ -176,9 +180,13 @@ export const conflictsScenario: BenchmarkScenario = {
     // 2b. Manual ConflictQueueManager record + flush + resolve workflow
     {
       const manualCount = Math.min(100, conflictCount);
-      const env = await createBenchClient(storageMode, 'conflicts-manual-queue', {
-        tables: ['tasks'],
-      });
+      const env = await createBenchClient(
+        storageMode,
+        'conflicts-manual-queue',
+        {
+          tables: ['tasks'],
+        },
+      );
       try {
         await createRealisticSchema(env.db.adapter);
         const queue = new ConflictQueueManager(env.db.adapter);

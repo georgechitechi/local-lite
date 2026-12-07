@@ -17,7 +17,9 @@ describe('AbortSignal Propagation & SQLiteServerSyncStorage', () => {
         capturedSignal = init?.signal ?? undefined;
         return new Promise((_resolve, reject) => {
           init?.signal?.addEventListener('abort', () => {
-            reject(new DOMException('The operation was aborted.', 'AbortError'));
+            reject(
+              new DOMException('The operation was aborted.', 'AbortError'),
+            );
           });
         });
       };
@@ -59,7 +61,9 @@ describe('AbortSignal Propagation & SQLiteServerSyncStorage', () => {
         capturedSignal = init?.signal ?? undefined;
         return new Promise((_resolve, reject) => {
           init?.signal?.addEventListener('abort', () => {
-            reject(new DOMException('The operation was aborted.', 'AbortError'));
+            reject(
+              new DOMException('The operation was aborted.', 'AbortError'),
+            );
           });
         });
       };

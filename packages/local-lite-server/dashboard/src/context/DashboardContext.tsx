@@ -20,10 +20,13 @@ export interface DashboardContextValue {
   setSelectedTable: (table?: string) => void;
 }
 
-export const DashboardContext = createContext<DashboardContextValue | null>(null);
+export const DashboardContext = createContext<DashboardContextValue | null>(
+  null,
+);
 
 export function useDashboard(): DashboardContextValue {
   const ctx = useContext(DashboardContext);
-  if (!ctx) throw new Error('useDashboard must be used inside DashboardContext');
+  if (!ctx)
+    throw new Error('useDashboard must be used inside DashboardContext');
   return ctx;
 }

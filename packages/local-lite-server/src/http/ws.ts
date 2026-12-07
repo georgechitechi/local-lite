@@ -1,7 +1,11 @@
 import crypto from 'node:crypto';
 import type http from 'node:http';
 import type { Duplex } from 'node:stream';
-import type { SqlExecutor, SyncChangeEvent, SyncEventBroker } from 'local-lite/server';
+import type {
+  SqlExecutor,
+  SyncChangeEvent,
+  SyncEventBroker,
+} from 'local-lite/server';
 import type { CommandRuntime } from '../commands/index.js';
 import {
   getLensDeltas,
@@ -87,9 +91,12 @@ export function createWsUpgradeHandler(deps: {
     // Attempt header/query auth upfront; also allow explicit `{ type: 'auth', token }` frame.
     let connAuth: ResolvedAuth | null = await authCtx
       .resolveAuth(
-        new Request(`http://${req.headers.host ?? 'localhost'}${req.url ?? '/ws'}`, {
-          headers: req.headers as Record<string, string>,
-        }),
+        new Request(
+          `http://${req.headers.host ?? 'localhost'}${req.url ?? '/ws'}`,
+          {
+            headers: req.headers as Record<string, string>,
+          },
+        ),
         true,
       )
       .catch(() => null);
@@ -194,8 +201,7 @@ export function createWsUpgradeHandler(deps: {
           });
           return;
         }
-        const args =
-          msg.args && typeof msg.args === 'object' ? msg.args : {};
+        const args = msg.args && typeof msg.args === 'object' ? msg.args : {};
         const since = Number(msg.since ?? 0);
         const filterCols = lens.where
           ? Object.keys(await lens.where({ auth: connAuth }, args))
@@ -241,8 +247,7 @@ export function createWsUpgradeHandler(deps: {
       if (type === 'call') {
         const reqId = msg.reqId;
         const cmd = String(msg.cmd ?? '');
-        const args =
-          msg.args && typeof msg.args === 'object' ? msg.args : {};
+        const args = msg.args && typeof msg.args === 'object' ? msg.args : {};
         const idempotencyKey =
           typeof msg.idempotencyKey === 'string'
             ? msg.idempotencyKey

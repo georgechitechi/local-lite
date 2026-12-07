@@ -49,10 +49,7 @@ export async function loadCommandsDir(
         (val as any).__kind === 'command' &&
         typeof (val as any).handler === 'function'
       ) {
-        registry.set(
-          `${modName}/${expName}`,
-          val as CommandDef<any, any>,
-        );
+        registry.set(`${modName}/${expName}`, val as CommandDef<any, any>);
       }
     }
   }

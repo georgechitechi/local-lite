@@ -78,7 +78,9 @@ const NAV_GROUPS = [
 
 export const Route = createRootRoute({
   component: RootLayout,
-  errorComponent: ({ error, reset }) => <ErrorPage error={error} onReset={reset} />,
+  errorComponent: ({ error, reset }) => (
+    <ErrorPage error={error} onReset={reset} />
+  ),
   notFoundComponent: NotFoundPage,
 });
 
@@ -87,7 +89,9 @@ function RootLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   const [token, setToken] = useState<string>(getStoredToken);
-  const [authenticated, setAuthenticated] = useState<boolean>(() => Boolean(getStoredToken()));
+  const [authenticated, setAuthenticated] = useState<boolean>(() =>
+    Boolean(getStoredToken()),
+  );
   const [stats, setStats] = useState<StatsPayload | null>(null);
   const [error, setError] = useState<string>('');
   const [autoRefresh, setAutoRefresh] = useState<boolean>(true);
@@ -107,13 +111,17 @@ function RootLayout() {
     }
   };
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
-  const [projects, setProjects] = useState<Array<{ slug: string; dialect: string }>>([]);
+  const [projects, setProjects] = useState<
+    Array<{ slug: string; dialect: string }>
+  >([]);
   const [project, setProject] = useState<string>(getActiveProject);
   const [showCreateProject, setShowCreateProject] = useState<boolean>(false);
   const [newProjectSlug, setNewProjectSlug] = useState<string>('');
   const [toast, setToast] = useState<string>('');
   const [paletteOpen, setPaletteOpen] = useState<boolean>(false);
-  const [selectedTable, setSelectedTable] = useState<string | undefined>(undefined);
+  const [selectedTable, setSelectedTable] = useState<string | undefined>(
+    undefined,
+  );
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
   const [config, setConfig] = useState<DashboardConfig>(defaultDashboardConfig);
 
@@ -150,10 +158,9 @@ function RootLayout() {
 
   const loadProjects = useCallback(async () => {
     try {
-      const res = await apiFetch<{ projects: Array<{ slug: string; dialect: string }> }>(
-        '/api/projects',
-        token,
-      );
+      const res = await apiFetch<{
+        projects: Array<{ slug: string; dialect: string }>;
+      }>('/api/projects', token);
       if (Array.isArray(res.projects)) {
         setProjects(res.projects);
         if (!getActiveProject() && res.projects.length > 0) {
@@ -324,11 +331,16 @@ function RootLayout() {
             >
               {mobileNavOpen ? <X size={16} /> : <Menu size={16} />}
             </button>
-            <Link to="/" className="flex items-center gap-2.5 text-[#e6edf7] no-underline">
+            <Link
+              to="/"
+              className="flex items-center gap-2.5 text-[#e6edf7] no-underline"
+            >
               <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-[#0284c7] to-[#38bdf8] text-[#061320]">
                 <Zap size={16} />
               </div>
-              <span className="truncate font-bold tracking-tight">Local Lite Server</span>
+              <span className="truncate font-bold tracking-tight">
+                Local Lite Server
+              </span>
             </Link>
           </div>
 
@@ -381,7 +393,9 @@ function RootLayout() {
               title="Toggle 15s auto-refresh"
             >
               {autoRefresh ? <Pause size={13} /> : <Play size={13} />}
-              <span className="max-sm:hidden">{autoRefresh ? 'Live' : 'Paused'}</span>
+              <span className="max-sm:hidden">
+                {autoRefresh ? 'Live' : 'Paused'}
+              </span>
             </button>
             <button
               className={`btn btn-sm ${pathname === '/profile' ? 'border-[#38bdf8] text-[#38bdf8]' : ''}`}
@@ -403,7 +417,9 @@ function RootLayout() {
           )}
           <aside
             className={`sticky top-[58px] flex h-[calc(100vh-58px)] w-[236px] shrink-0 flex-col gap-1 border-r border-[#1f2b40] bg-[#0c121e] px-3 pt-4 pb-3 max-[860px]:fixed max-[860px]:inset-y-0 max-[860px]:top-[58px] max-[860px]:left-0 max-[860px]:z-40 max-[860px]:w-64 max-[860px]:shadow-2xl max-[860px]:transition-transform ${
-              mobileNavOpen ? 'max-[860px]:translate-x-0' : 'max-[860px]:-translate-x-full'
+              mobileNavOpen
+                ? 'max-[860px]:translate-x-0'
+                : 'max-[860px]:-translate-x-full'
             }`}
           >
             <div className="flex flex-1 flex-col gap-3 overflow-y-auto">
@@ -465,7 +481,9 @@ function RootLayout() {
               </div>
             )}
 
-            {(stats || pathname === '/settings' || pathname === '/profile') && <Outlet />}
+            {(stats || pathname === '/settings' || pathname === '/profile') && (
+              <Outlet />
+            )}
           </main>
         </div>
 
@@ -476,7 +494,10 @@ function RootLayout() {
           onClose={() => setShowCreateProject(false)}
           footer={
             <>
-              <button className="btn" onClick={() => setShowCreateProject(false)}>
+              <button
+                className="btn"
+                onClick={() => setShowCreateProject(false)}
+              >
                 Cancel
               </button>
               <button
@@ -486,10 +507,14 @@ function RootLayout() {
                   const slug = newProjectSlug.trim().toLowerCase();
                   if (!slug) return;
                   try {
-                    const res = await apiFetch<{ project: { slug: string } }>('/api/projects', token, {
-                      method: 'POST',
-                      body: JSON.stringify({ slug }),
-                    });
+                    const res = await apiFetch<{ project: { slug: string } }>(
+                      '/api/projects',
+                      token,
+                      {
+                        method: 'POST',
+                        body: JSON.stringify({ slug }),
+                      },
+                    );
                     setActiveProject(res.project.slug);
                     setProject(res.project.slug);
                     setShowCreateProject(false);
@@ -506,7 +531,9 @@ function RootLayout() {
           }
         >
           <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
-            <span className="kpi-sub">Project Slug (lowercase a-z, 0-9, -)</span>
+            <span className="kpi-sub">
+              Project Slug (lowercase a-z, 0-9, -)
+            </span>
             <input
               className="input"
               autoFocus

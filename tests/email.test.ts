@@ -431,16 +431,18 @@ describe('Unified Email Module (Nodemailer & HTTP Providers)', () => {
         jsonTransport: true,
       });
 
-      await expect(createSyncClient({
-        database: db,
-        inMemoryRemote: true,
-        email: {
-          transport: testTransporter,
-          defaults: {
-            from: '"Auto App" <auto@example.com>',
+      await expect(
+        createSyncClient({
+          database: db,
+          inMemoryRemote: true,
+          email: {
+            transport: testTransporter,
+            defaults: {
+              from: '"Auto App" <auto@example.com>',
+            },
           },
-        },
-      })).rejects.toThrow('Nodemailer email delivery is server-only');
+        }),
+      ).rejects.toThrow('Nodemailer email delivery is server-only');
     });
 
     it('automatically wires HTTP provider (e.g. Resend) via createSyncClient', async () => {
