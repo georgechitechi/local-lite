@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import path from 'node:path';
 import { createCloudControlPlane } from './control-plane.js';
 
 async function readBody(request: IncomingMessage): Promise<Buffer | undefined> {
@@ -38,10 +39,15 @@ async function handleRequest(
 export async function startCloudServer(): Promise<void> {
   const serverModule = (await import('local-lite-server')) as any;
   const { createDatabase, loadSettings } = serverModule;
+  const databasePath = path.resolve(
+    process.env.LOCAL_LITE_CLOUD_DB_PATH ||
+      process.env.DB_PATH ||
+      './local-lite-cloud.sqlite',
+  );
   const settings = loadSettings({
     ...process.env,
     DB_DIALECT: process.env.DB_DIALECT || 'sqlite',
-    DB_PATH: process.env.DB_PATH || './local-lite-cloud.sqlite',
+    DB_PATH: databasePath,
     SERVER_API_KEY: process.env.SERVER_API_KEY || process.env.LOCAL_LITE_CLOUD_ADMIN_TOKEN || 'local-cloud-bootstrap-token',
   });
   const adminToken = process.env.LOCAL_LITE_CLOUD_ADMIN_TOKEN || settings.apiKey;
@@ -68,6 +74,7 @@ export async function startCloudServer(): Promise<void> {
     server.once('error', reject);
     server.listen(port, host, () => resolve());
   });
+  console.log(`[local-lite-cloud] database: ${databasePath}`);
   console.log(`[local-lite-cloud] listening on http://${host}:${port}`);
 
   const shutdown = async () => {

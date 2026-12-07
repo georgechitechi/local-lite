@@ -18,7 +18,7 @@
   "bin": {
     "local-lite-cloud": "dist/cli.js"
   },
-  "files": ["dist", "bin", "README.md", "LICENSE"],
+  "files": ["dist", "bin", "dashboard/dist", "README.md", "LICENSE"],
   "dependencies": {
     "local-lite": "^4.0.0",
     "local-lite-server": "^0.2.0"
@@ -27,8 +27,10 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
+    "build:dashboard": "npm --prefix dashboard run build",
+    "dev:dashboard": "npm --prefix dashboard run dev",
     "prestart": "npm run build",
-    "start": "node dist/cli.js start"
+    "start": "node --env-file-if-exists=.env dist/cli.js start"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

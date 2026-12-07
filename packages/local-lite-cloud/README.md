@@ -23,6 +23,14 @@ await cloud.initialize();
 const response = await cloud.fetch(request);
 ```
 
+For the local CLI, set one stable absolute database path so every restart uses
+the same SQLite file:
+
+```powershell
+$env:LOCAL_LITE_CLOUD_DB_PATH = "$pwd\.local-lite\cloud.sqlite"
+npm.cmd start --workspace local-lite-cloud
+```
+
 Available routes:
 
 - `GET /v1/health`
@@ -36,3 +44,15 @@ Available routes:
 All control-plane routes except health require an `Authorization: Bearer …`
 header. Application data authorization remains the responsibility of the
 configured `local-lite-server` rules and scope-aware lenses.
+
+## Local dashboard
+
+Run the API and dashboard in separate terminals:
+
+```powershell
+npm.cmd start --workspace local-lite-cloud
+npm.cmd run dev:dashboard --workspace local-lite-cloud
+```
+
+Open [http://localhost:5173](http://localhost:5173). The Vite development
+server proxies `/v1` to the cloud API on port `8787`.
