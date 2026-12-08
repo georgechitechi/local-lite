@@ -3,6 +3,9 @@ import { BlobRecord, BlobUploadStatus, ListBlobsOptions } from './types.js';
 
 export const DEFAULT_BLOBS_TABLE = '_local_blobs';
 
+const BLOB_COLUMNS =
+  'id, key, bucket, name, mime_type, size, local_path, remote_url, status, sha256, metadata, created_at, updated_at';
+
 export function mapBlobRow(r: any): BlobRecord {
   let meta: Record<string, any> | undefined;
   if (r.metadata) {
@@ -117,7 +120,7 @@ export class BlobStore {
     key: string,
   ): Promise<BlobRecord | null> {
     const rows = await db.execute(
-      `SELECT * FROM ${tableName} WHERE key = ? LIMIT 1;`,
+      `SELECT ${BLOB_COLUMNS} FROM ${tableName} WHERE key = ? LIMIT 1;`,
       [key],
     );
     if (!rows || rows.length === 0) return null;
@@ -130,7 +133,7 @@ export class BlobStore {
     id: string,
   ): Promise<BlobRecord | null> {
     const rows = await db.execute(
-      `SELECT * FROM ${tableName} WHERE id = ? LIMIT 1;`,
+      `SELECT ${BLOB_COLUMNS} FROM ${tableName} WHERE id = ? LIMIT 1;`,
       [id],
     );
     if (!rows || rows.length === 0) return null;
@@ -156,7 +159,7 @@ export class BlobStore {
     }
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')} ` : '';
     const rows = await db.execute(
-      `SELECT * FROM ${tableName} ${where}ORDER BY created_at DESC;`,
+      `SELECT ${BLOB_COLUMNS} FROM ${tableName} ${where}ORDER BY created_at DESC;`,
       params,
     );
     return (rows || []).map(mapBlobRow);

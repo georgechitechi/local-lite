@@ -876,8 +876,22 @@ export class LocalFirstClient {
     const actionNetwork = config.actions?.network ?? config.network;
     this.keys = new ApiKeyManager(this.db, config.keys);
     this.kvStore = new KVStoreManager(this.db, this.events, config.kvStore);
-    this.search = new SearchManager(this.db, this.events, (table, id) =>
-      this.findById(table, id),
+    this.search = new SearchManager(
+      this.db,
+      this.events,
+      (table, id) => this.findById(table, id),
+      async (table, ids, select) => {
+        if (ids.length === 0) return [];
+        if (select && select.length > 0) {
+          const cols = Array.from(new Set([this.primaryKey, ...select]));
+          return await this.from(table)
+            .select(cols)
+            .where(this.primaryKey, 'in', ids)
+            .execute();
+        }
+        return await this.findByIds(table, ids);
+      },
+      this.primaryKey,
     );
     let storageUploader = config.storage?.uploader;
     if (!storageUploader && config.storage) {

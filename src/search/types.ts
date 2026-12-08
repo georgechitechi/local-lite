@@ -48,6 +48,11 @@ export interface SearchQueryOptions {
    * Default: true
    */
   hydrateRow?: boolean;
+
+  /**
+   * Optional list of columns to select when hydrating matched rows (avoids `SELECT *`).
+   */
+  select?: string[];
 }
 
 export interface SearchResult<T = Record<string, unknown>> {

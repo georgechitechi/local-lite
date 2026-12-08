@@ -28,6 +28,10 @@ export function createSqlCronStore(
 
   const tbl = quoteIdent(schedulesTable, executor.dialect);
   const runsTbl = quoteIdent(runsTable, executor.dialect);
+  const SCHEDULE_COLUMNS =
+    'job_key, label, description, cron_expr, timezone, enabled, built_in, last_run_at, locked_until, consecutive_failures, last_status, last_summary, last_duration_ms, updated_at';
+  const RUN_COLUMNS =
+    'id, job_key, started_at, finished_at, duration_ms, status, summary, attempt, manual';
   let schemaEnsured = false;
 
   const mapRow = (r: any): Omit<CronJobRecord, 'nextRunAt'> => ({
@@ -98,13 +102,13 @@ export function createSqlCronStore(
     },
     async list() {
       const rows = await executor.query(
-        `SELECT * FROM ${tbl} ORDER BY built_in DESC, label ASC`,
+        `SELECT ${SCHEDULE_COLUMNS} FROM ${tbl} ORDER BY built_in DESC, label ASC`,
       );
       return rows.map(mapRow);
     },
     async get(jobKey) {
       const rows = await executor.query(
-        `SELECT * FROM ${tbl} WHERE job_key = ? LIMIT 1`,
+        `SELECT ${SCHEDULE_COLUMNS} FROM ${tbl} WHERE job_key = ? LIMIT 1`,
         [jobKey],
       );
       return rows[0] ? mapRow(rows[0]) : null;
@@ -234,11 +238,11 @@ export function createSqlCronStore(
       const safeLimit = Math.min(Math.max(Math.trunc(limit), 1), 200);
       const rows = jobKey
         ? await executor.query(
-            `SELECT * FROM ${runsTbl} WHERE job_key = ? ORDER BY started_at DESC LIMIT ?`,
+            `SELECT ${RUN_COLUMNS} FROM ${runsTbl} WHERE job_key = ? ORDER BY started_at DESC LIMIT ?`,
             [jobKey, safeLimit],
           )
         : await executor.query(
-            `SELECT * FROM ${runsTbl} ORDER BY started_at DESC LIMIT ?`,
+            `SELECT ${RUN_COLUMNS} FROM ${runsTbl} ORDER BY started_at DESC LIMIT ?`,
             [safeLimit],
           );
       return rows.map(mapRun);

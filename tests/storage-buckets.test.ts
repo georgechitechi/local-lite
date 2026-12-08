@@ -101,11 +101,11 @@ function createMockBlobDb() {
         });
         return [];
       }
-      if (s.startsWith('SELECT * FROM') && s.includes('WHERE key = ?')) {
+      if (s.startsWith('SELECT ') && s.includes('WHERE key = ?')) {
         const row = rows.get(params[0]);
         return row ? [row] : [];
       }
-      if (s.startsWith('SELECT * FROM')) {
+      if (s.startsWith('SELECT ') && s.includes('FROM ')) {
         let list = [...rows.values()];
         if (s.includes('status = ?') && s.includes('bucket = ?')) {
           list = list.filter(

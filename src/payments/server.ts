@@ -111,6 +111,8 @@ export function createSqlPaymentStore(
     `${tableName}_action_id_uq`,
     executor.dialect,
   );
+  const PAYMENT_COLUMNS =
+    'action_id, user_id, provider, currency, phone, email, amount, callback_hash, status, checkout_id, customer_message, error';
   const mapRow = (row: any): PaymentReservationRecord | null => {
     if (!row) return null;
     return {
@@ -158,21 +160,21 @@ export function createSqlPaymentStore(
     },
     async findByActionId(actionId) {
       const rows = await executor.query(
-        `SELECT * FROM ${table} WHERE action_id = ? LIMIT 1`,
+        `SELECT ${PAYMENT_COLUMNS} FROM ${table} WHERE action_id = ? LIMIT 1`,
         [actionId],
       );
       return mapRow(rows[0]);
     },
     async findByCallbackHash(callbackHash) {
       const rows = await executor.query(
-        `SELECT * FROM ${table} WHERE callback_hash = ? LIMIT 1`,
+        `SELECT ${PAYMENT_COLUMNS} FROM ${table} WHERE callback_hash = ? LIMIT 1`,
         [callbackHash],
       );
       return mapRow(rows[0]);
     },
     async findByProviderRef(providerRef) {
       const rows = await executor.query(
-        `SELECT * FROM ${table} WHERE checkout_id = ? OR action_id = ? LIMIT 1`,
+        `SELECT ${PAYMENT_COLUMNS} FROM ${table} WHERE checkout_id = ? OR action_id = ? LIMIT 1`,
         [providerRef, providerRef],
       );
       return mapRow(rows[0]);

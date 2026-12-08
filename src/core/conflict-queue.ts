@@ -45,6 +45,9 @@ export interface ConflictResolutionClientLike {
 export type ManualConflictChoice =
   'local' | 'remote' | { merged: Record<string, unknown> };
 
+const CONFLICT_COLUMNS =
+  'id, table_name, row_id, local_operation, remote_operation, local_row_json, local_payload_json, remote_payload_json, local_timestamp, remote_timestamp, status, resolution_choice, created_at, resolved_at';
+
 function parseJsonSafe(raw: unknown): Record<string, unknown> | null {
   if (raw === null || raw === undefined) return null;
   if (typeof raw === 'object') return raw as Record<string, unknown>;
@@ -213,7 +216,7 @@ export class ConflictQueueManager {
         ? `LIMIT ${Math.floor(options.limit)}`
         : '';
     const rows = await this.db.execute(
-      `SELECT * FROM _sync_conflicts ${whereSql} ORDER BY created_at DESC ${limitSql}`,
+      `SELECT ${CONFLICT_COLUMNS} FROM _sync_conflicts ${whereSql} ORDER BY created_at DESC ${limitSql}`,
       params,
     );
     return (rows ?? []).map(mapConflictRow);
@@ -223,7 +226,7 @@ export class ConflictQueueManager {
     await this.flush();
     await this.initialize();
     const rows = await this.db.execute(
-      `SELECT * FROM _sync_conflicts WHERE id = ? LIMIT 1`,
+      `SELECT ${CONFLICT_COLUMNS} FROM _sync_conflicts WHERE id = ? LIMIT 1`,
       [id],
     );
     return rows?.[0] ? mapConflictRow(rows[0]) : null;
@@ -296,9 +299,13 @@ export class ConflictQueueManager {
   }
 
   async dismissConflict(id: string): Promise<boolean> {
+    await this.flush();
     await this.initialize();
-    const existing = await this.getConflict(id);
-    if (!existing) return false;
+    const existing = await this.db.execute(
+      `SELECT id FROM _sync_conflicts WHERE id = ? LIMIT 1`,
+      [id],
+    );
+    if (!existing || existing.length === 0) return false;
     await this.db.execute(
       `UPDATE _sync_conflicts SET status = 'DISMISSED', resolved_at = ? WHERE id = ?`,
       [Date.now(), id],

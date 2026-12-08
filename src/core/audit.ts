@@ -31,6 +31,9 @@ export interface AuditClientLike {
   delete(tableName: string, rowId: string, options?: any): Promise<any>;
 }
 
+const AUDIT_COLUMNS =
+  'id, table_name, row_id, operation, before_json, after_json, actor, created_at, undone';
+
 /**
  * Local row-level audit log and undo/redo manager backed by `_audit_log`.
  */
@@ -131,7 +134,7 @@ export class AuditManager {
         ? `LIMIT ${Math.max(1, options.limit)}`
         : '';
     const rows = await this.db.execute(
-      `SELECT * FROM _audit_log ${whereSql} ORDER BY created_at DESC, rowid DESC ${limitSql}`,
+      `SELECT ${AUDIT_COLUMNS} FROM _audit_log ${whereSql} ORDER BY created_at DESC, rowid DESC ${limitSql}`,
       params,
     );
 
@@ -179,7 +182,7 @@ export class AuditManager {
   async redo(client: AuditClientLike): Promise<AuditEntry | null> {
     await this.initialize();
     const rows = await this.db.execute(
-      `SELECT * FROM _audit_log WHERE undone = 1 ORDER BY created_at ASC, rowid ASC LIMIT 1`,
+      `SELECT id, table_name, row_id, operation, after_json, actor, created_at FROM _audit_log WHERE undone = 1 ORDER BY created_at ASC, rowid ASC LIMIT 1`,
     );
     if (!rows || rows.length === 0) return null;
     const r = rows[0];
@@ -188,7 +191,7 @@ export class AuditManager {
       tableName: String(r.table_name),
       rowId: String(r.row_id),
       operation: r.operation as SyncOp,
-      before: r.before_json ? JSON.parse(String(r.before_json)) : null,
+      before: null,
       after: r.after_json ? JSON.parse(String(r.after_json)) : null,
       actor: r.actor ? String(r.actor) : null,
       createdAt: Number(r.created_at),

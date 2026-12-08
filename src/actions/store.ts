@@ -8,6 +8,9 @@ import {
 
 export const DEFAULT_ACTIONS_TABLE = '_local_actions';
 
+const ACTION_COLUMNS =
+  'id, action, payload, idempotency_key, status, created_at, expires_at, executed_at, retry_count, max_retries, last_error, result';
+
 /**
  * Maps raw database row into a typed ActionRecord.
  */
@@ -128,7 +131,7 @@ export class ActionStore {
     id: string,
   ): Promise<ActionRecord | null> {
     const rows = await db.execute(
-      `SELECT * FROM ${tableName} WHERE id = ? LIMIT 1;`,
+      `SELECT ${ACTION_COLUMNS} FROM ${tableName} WHERE id = ? LIMIT 1;`,
       [id],
     );
     if (!rows || rows.length === 0) return null;
@@ -144,7 +147,7 @@ export class ActionStore {
     key: string,
   ): Promise<ActionRecord | null> {
     const rows = await db.execute(
-      `SELECT * FROM ${tableName} WHERE idempotency_key = ? LIMIT 1;`,
+      `SELECT ${ACTION_COLUMNS} FROM ${tableName} WHERE idempotency_key = ? LIMIT 1;`,
       [key],
     );
     if (!rows || rows.length === 0) return null;
@@ -160,7 +163,7 @@ export class ActionStore {
     limit: number = 50,
   ): Promise<ActionRecord[]> {
     const rows = await db.execute(
-      `SELECT * FROM ${tableName} WHERE status = 'PENDING' ORDER BY created_at ASC LIMIT ?;`,
+      `SELECT ${ACTION_COLUMNS} FROM ${tableName} WHERE status = 'PENDING' ORDER BY created_at ASC LIMIT ?;`,
       [limit],
     );
     return (rows || []).map(mapActionRow);
@@ -260,7 +263,7 @@ export class ActionStore {
     }
 
     const rows = await db.execute(
-      `SELECT * FROM ${tableName}${whereClause} ORDER BY created_at DESC${limitClause};`,
+      `SELECT ${ACTION_COLUMNS} FROM ${tableName}${whereClause} ORDER BY created_at DESC${limitClause};`,
       params,
     );
     return (rows || []).map(mapActionRow);
@@ -278,9 +281,11 @@ export class ActionStore {
       `UPDATE ${tableName} SET status = 'CANCELLED' WHERE id = ? AND status = 'PENDING';`,
       [id],
     );
-    // In drivers that return affected rows or execute successfully
-    const record = await this.findById(db, tableName, id);
-    return record?.status === 'CANCELLED';
+    const rows = await db.execute(
+      `SELECT status FROM ${tableName} WHERE id = ? LIMIT 1;`,
+      [id],
+    );
+    return rows?.[0]?.status === 'CANCELLED';
   }
 
   /**

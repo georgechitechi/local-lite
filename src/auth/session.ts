@@ -6,6 +6,9 @@ import { generateUUID } from '../utils/uuid.js';
 export const DEFAULT_SESSIONS_TABLE = '_local_sessions';
 export const DEFAULT_OFFLINE_DURATION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
+const SESSION_COLUMNS =
+  'id, user_id, user_data, token, refresh_token, provider, created_at, last_active_at, expires_at, offline_access_until, metadata, is_active';
+
 export interface SessionRecord<TUser = Record<string, unknown>> {
   id: string;
   userId: string;
@@ -234,7 +237,7 @@ export class SessionManager {
    */
   async getActiveSession<TUser = any>(): Promise<SessionRecord<TUser> | null> {
     const rows = await this.db.execute(
-      `SELECT * FROM ${this.sqlTableName} WHERE is_active = ? LIMIT 1;`,
+      `SELECT ${SESSION_COLUMNS} FROM ${this.sqlTableName} WHERE is_active = ? LIMIT 1;`,
       [1],
     );
 
@@ -282,7 +285,7 @@ export class SessionManager {
     userId: string,
   ): Promise<SessionRecord<TUser> | null> {
     const rows = await this.db.execute(
-      `SELECT * FROM ${this.sqlTableName} WHERE user_id = ? LIMIT 1;`,
+      `SELECT ${SESSION_COLUMNS} FROM ${this.sqlTableName} WHERE user_id = ? LIMIT 1;`,
       [userId],
     );
     if (!rows || rows.length === 0) return null;
@@ -392,7 +395,7 @@ export class SessionManager {
    */
   async listSessions<TUser = any>(): Promise<SessionRecord<TUser>[]> {
     const rows = await this.db.execute(
-      `SELECT * FROM ${this.sqlTableName} ORDER BY last_active_at DESC;`,
+      `SELECT ${SESSION_COLUMNS} FROM ${this.sqlTableName} ORDER BY last_active_at DESC;`,
     );
     return (rows || []).map((r) => mapSessionRow<TUser>(r));
   }
@@ -404,7 +407,7 @@ export class SessionManager {
     sessionIdOrUserId: string,
   ): Promise<SessionRecord<TUser> | null> {
     const rows = await this.db.execute(
-      `SELECT * FROM ${this.sqlTableName} WHERE id = ? OR user_id = ? LIMIT 1;`,
+      `SELECT ${SESSION_COLUMNS} FROM ${this.sqlTableName} WHERE id = ? OR user_id = ? LIMIT 1;`,
       [sessionIdOrUserId, sessionIdOrUserId],
     );
 

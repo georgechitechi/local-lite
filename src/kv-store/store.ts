@@ -3,6 +3,8 @@ import { KVStoreRecord } from './types.js';
 
 export const DEFAULT_KV_STORE_TABLE = '_local_kv_store';
 
+const KV_COLUMNS = 'key, value, type, created_at, updated_at, expires_at';
+
 export function mapKVStoreRow(r: any): KVStoreRecord {
   let val = r.value;
   const type = r.type;
@@ -77,7 +79,7 @@ export class KVStore {
     key: string,
   ): Promise<KVStoreRecord | null> {
     const rows = await db.execute(
-      `SELECT * FROM ${tableName} WHERE key = ? LIMIT 1;`,
+      `SELECT ${KV_COLUMNS} FROM ${tableName} WHERE key = ? LIMIT 1;`,
       [key],
     );
     if (!rows || rows.length === 0) return null;

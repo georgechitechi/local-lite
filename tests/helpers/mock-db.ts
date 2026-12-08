@@ -283,9 +283,9 @@ export class MockDB implements LocalDBAdapter {
       }));
     }
 
-    // Outbox listing: SELECT * FROM sync_outbox [WHERE status = ?] ORDER BY timestamp DESC [LIMIT ? OFFSET ?]
+    // Outbox listing: SELECT ... FROM sync_outbox [WHERE status = ?] ORDER BY timestamp DESC [LIMIT ? OFFSET ?]
     if (
-      /^SELECT \* FROM sync_outbox(?: WHERE status = \?)? ORDER BY timestamp DESC/i.test(
+      /^SELECT (?:[\w",\s]+|\*) FROM sync_outbox(?: WHERE status = \?)? ORDER BY timestamp DESC/i.test(
         normQ,
       )
     ) {
@@ -378,7 +378,7 @@ export class MockDB implements LocalDBAdapter {
 
     // Select single row or filter by column (with optional LIMIT 1)
     const selectRowMatch = normQ.match(
-      /^SELECT \* FROM "?(\w+)"? WHERE "?(\w+)"? = \?(?:\s+LIMIT \d+)?;?$/i,
+      /^SELECT (?:[\w",\s]+|\*) FROM "?(\w+)"? WHERE "?(\w+)"? = \?(?:\s+LIMIT \d+)?;?$/i,
     );
     if (selectRowMatch && selectRowMatch[1] !== 'sync_outbox') {
       const table = selectRowMatch[1];
@@ -393,7 +393,7 @@ export class MockDB implements LocalDBAdapter {
 
     // Select multiple rows by column IN (...)
     const selectInMatch = normQ.match(
-      /^SELECT \* FROM "?(\w+)"? WHERE "?(\w+)"? IN \([^)]+\)$/i,
+      /^SELECT (?:[\w",\s]+|\*) FROM "?(\w+)"? WHERE "?(\w+)"? IN \([^)]+\);?$/i,
     );
     if (selectInMatch && selectInMatch[1] !== 'sync_outbox') {
       const table = selectInMatch[1];

@@ -4,6 +4,11 @@ import { JobRecord, JobRunRecord } from './types.js';
 export const DEFAULT_JOBS_TABLE = '_local_scheduled_jobs';
 export const DEFAULT_JOB_RUNS_TABLE = '_local_job_runs';
 
+const JOB_COLUMNS =
+  'id, name, schedule, interval_ms, last_run_at, next_run_at, enabled, payload, created_at';
+const JOB_RUN_COLUMNS =
+  'id, job_id, status, started_at, finished_at, duration_ms, error';
+
 export function mapJobRow(r: any): JobRecord {
   let payload: any = undefined;
   if (r.payload) {
@@ -119,7 +124,7 @@ export class JobStore {
     id: string,
   ): Promise<JobRecord | null> {
     const rows = await db.execute(
-      `SELECT * FROM ${jobsTable} WHERE id = ? LIMIT 1;`,
+      `SELECT ${JOB_COLUMNS} FROM ${jobsTable} WHERE id = ? LIMIT 1;`,
       [id],
     );
     if (!rows || rows.length === 0) return null;
@@ -131,7 +136,7 @@ export class JobStore {
     jobsTable: string = DEFAULT_JOBS_TABLE,
   ): Promise<JobRecord[]> {
     const rows = await db.execute(
-      `SELECT * FROM ${jobsTable} ORDER BY next_run_at ASC;`,
+      `SELECT ${JOB_COLUMNS} FROM ${jobsTable} ORDER BY next_run_at ASC;`,
     );
     return (rows || []).map(mapJobRow);
   }
@@ -142,7 +147,7 @@ export class JobStore {
     now: number = Date.now(),
   ): Promise<JobRecord[]> {
     const rows = await db.execute(
-      `SELECT * FROM ${jobsTable} WHERE enabled = 1 AND next_run_at <= ? ORDER BY next_run_at ASC;`,
+      `SELECT ${JOB_COLUMNS} FROM ${jobsTable} WHERE enabled = 1 AND next_run_at <= ? ORDER BY next_run_at ASC;`,
       [now],
     );
     return (rows || []).map(mapJobRow);
@@ -219,12 +224,12 @@ export class JobStore {
     let rows: any[];
     if (jobId) {
       rows = await db.execute(
-        `SELECT * FROM ${runsTable} WHERE job_id = ? ORDER BY started_at DESC LIMIT ?;`,
+        `SELECT ${JOB_RUN_COLUMNS} FROM ${runsTable} WHERE job_id = ? ORDER BY started_at DESC LIMIT ?;`,
         [jobId, limit],
       );
     } else {
       rows = await db.execute(
-        `SELECT * FROM ${runsTable} ORDER BY started_at DESC LIMIT ?;`,
+        `SELECT ${JOB_RUN_COLUMNS} FROM ${runsTable} ORDER BY started_at DESC LIMIT ?;`,
         [limit],
       );
     }

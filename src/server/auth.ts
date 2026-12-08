@@ -78,6 +78,11 @@ export interface ServerAuthStorage {
   pruneExpiredOtps?(now: number): Promise<void>;
 }
 
+const SERVER_USER_COLUMNS =
+  'id, email, display_name, password_hash, salt, iterations, algorithm, failed_login_attempts, locked_until, token_version, created_at, updated_at';
+const SERVER_OTP_COLUMNS =
+  'id, user_id, email, otp_hash, attempts, expires_at, used_at, created_at';
+
 /**
  * Persistent SQLite-backed ServerAuthStorage using any LocalDBAdapter.
  */
@@ -147,7 +152,7 @@ export class SQLiteServerAuthStorage implements ServerAuthStorage {
   async findUserByEmail(email: string): Promise<ServerAuthUserRecord | null> {
     await this.initialize();
     const rows = await this.db.execute(
-      `SELECT * FROM _local_auth_accounts WHERE email = ? LIMIT 1;`,
+      `SELECT ${SERVER_USER_COLUMNS} FROM _local_auth_accounts WHERE email = ? LIMIT 1;`,
       [email],
     );
     const r = rows?.[0];
@@ -262,7 +267,7 @@ export class SQLiteServerAuthStorage implements ServerAuthStorage {
   ): Promise<ServerAuthOtpRecord | null> {
     await this.initialize();
     const rows = await this.db.execute(
-      `SELECT * FROM _local_auth_reset_otps WHERE email = ? AND used_at IS NULL ORDER BY created_at DESC LIMIT 1;`,
+      `SELECT ${SERVER_OTP_COLUMNS} FROM _local_auth_reset_otps WHERE email = ? AND used_at IS NULL ORDER BY created_at DESC LIMIT 1;`,
       [email],
     );
     const r = rows?.[0];

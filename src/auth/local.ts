@@ -15,6 +15,10 @@ import {
 
 export const DEFAULT_USERS_TABLE = '_local_users';
 export const DEFAULT_USER_TOKENS_TABLE = '_local_user_tokens';
+
+const PUBLIC_USER_COLUMNS =
+  'id, email, username, display_name, role, metadata, status, failed_login_attempts, locked_until, email_verified, created_at, updated_at, last_login_at';
+const AUTH_USER_COLUMNS = `${PUBLIC_USER_COLUMNS}, password_hash, salt, iterations, algorithm`;
 export const DEFAULT_PASSWORD_ALGORITHM = 'PBKDF2-SHA256';
 export const DEFAULT_PASSWORD_ITERATIONS = 1_000;
 export const DEFAULT_SALT_BYTES = 16;
@@ -755,7 +759,7 @@ export class LocalAuthEngine {
     }
 
     const rows = await this.db.execute(
-      `SELECT * FROM ${this.sqlUsersTable} WHERE lower(email) = ? OR lower(username) = ? LIMIT 1;`,
+      `SELECT ${AUTH_USER_COLUMNS} FROM ${this.sqlUsersTable} WHERE lower(email) = ? OR lower(username) = ? LIMIT 1;`,
       [identifier, identifier],
     );
 
@@ -920,7 +924,7 @@ export class LocalAuthEngine {
     id: string,
   ): Promise<LocalUser<TMetadata> | null> {
     const rows = await this.db.execute(
-      `SELECT * FROM ${this.sqlUsersTable} WHERE id = ? LIMIT 1;`,
+      `SELECT ${PUBLIC_USER_COLUMNS} FROM ${this.sqlUsersTable} WHERE id = ? LIMIT 1;`,
       [id],
     );
     if (!rows || rows.length === 0) return null;
@@ -934,7 +938,7 @@ export class LocalAuthEngine {
     email: string,
   ): Promise<LocalUser<TMetadata> | null> {
     const rows = await this.db.execute(
-      `SELECT * FROM ${this.sqlUsersTable} WHERE lower(email) = ? LIMIT 1;`,
+      `SELECT ${PUBLIC_USER_COLUMNS} FROM ${this.sqlUsersTable} WHERE lower(email) = ? LIMIT 1;`,
       [email.trim().toLowerCase()],
     );
     if (!rows || rows.length === 0) return null;
@@ -948,7 +952,7 @@ export class LocalAuthEngine {
     username: string,
   ): Promise<LocalUser<TMetadata> | null> {
     const rows = await this.db.execute(
-      `SELECT * FROM ${this.sqlUsersTable} WHERE lower(username) = ? LIMIT 1;`,
+      `SELECT ${PUBLIC_USER_COLUMNS} FROM ${this.sqlUsersTable} WHERE lower(username) = ? LIMIT 1;`,
       [username.trim().toLowerCase()],
     );
     if (!rows || rows.length === 0) return null;
@@ -960,7 +964,7 @@ export class LocalAuthEngine {
    */
   async changePassword(options: ChangePasswordOptions): Promise<void> {
     const rows = await this.db.execute(
-      `SELECT * FROM ${this.sqlUsersTable} WHERE id = ? LIMIT 1;`,
+      `SELECT password_hash, salt, iterations FROM ${this.sqlUsersTable} WHERE id = ? LIMIT 1;`,
       [options.userId],
     );
 
@@ -1099,7 +1103,7 @@ export class LocalAuthEngine {
       }
       const targetUserId = String(userRows[0].id);
       const rows = await this.db.execute(
-        `SELECT * FROM ${this.sqlTokensTable} WHERE user_id = ? AND type = 'reset_password' AND used_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1;`,
+        `SELECT id, user_id, token_hash, attempts, max_attempts FROM ${this.sqlTokensTable} WHERE user_id = ? AND type = 'reset_password' AND used_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1;`,
         [targetUserId, now],
       );
       if (!rows || rows.length === 0) {
@@ -1130,7 +1134,7 @@ export class LocalAuthEngine {
       tokenRow = candidate;
     } else {
       const rows = await this.db.execute(
-        `SELECT * FROM ${this.sqlTokensTable} WHERE token_hash = ? AND type = 'reset_password' AND used_at IS NULL AND expires_at > ? LIMIT 1;`,
+        `SELECT id, user_id FROM ${this.sqlTokensTable} WHERE token_hash = ? AND type = 'reset_password' AND used_at IS NULL AND expires_at > ? LIMIT 1;`,
         [tokenHash, now],
       );
       if (!rows || rows.length === 0) {
@@ -1344,7 +1348,7 @@ export class LocalAuthEngine {
     const offset = options.offset ?? 0;
 
     const rows = await this.db.execute(
-      `SELECT * FROM ${this.sqlUsersTable} ${whereClause} ORDER BY created_at DESC LIMIT ? OFFSET ?;`,
+      `SELECT ${PUBLIC_USER_COLUMNS} FROM ${this.sqlUsersTable} ${whereClause} ORDER BY created_at DESC LIMIT ? OFFSET ?;`,
       [...params, limit, offset],
     );
 

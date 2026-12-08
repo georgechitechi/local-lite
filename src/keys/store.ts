@@ -3,6 +3,9 @@ import { ApiKeyRecord } from './types.js';
 
 export const DEFAULT_KEYS_TABLE = '_local_api_keys';
 
+const KEY_COLUMNS =
+  'id, name, prefix, display, key_hash, metadata, created_at, expires_at, last_used_at, revoked, revoked_at';
+
 export function mapKeyRow(r: any): ApiKeyRecord {
   return {
     id: r.id,
@@ -86,7 +89,7 @@ export class KeyStore {
     hash: string,
   ): Promise<ApiKeyRecord | null> {
     const rows = await db.execute(
-      `SELECT * FROM ${tableName} WHERE key_hash = ? LIMIT 1;`,
+      `SELECT ${KEY_COLUMNS} FROM ${tableName} WHERE key_hash = ? LIMIT 1;`,
       [hash],
     );
     if (!rows || rows.length === 0) return null;
@@ -99,7 +102,7 @@ export class KeyStore {
     id: string,
   ): Promise<ApiKeyRecord | null> {
     const rows = await db.execute(
-      `SELECT * FROM ${tableName} WHERE id = ? LIMIT 1;`,
+      `SELECT ${KEY_COLUMNS} FROM ${tableName} WHERE id = ? LIMIT 1;`,
       [id],
     );
     if (!rows || rows.length === 0) return null;
@@ -128,8 +131,11 @@ export class KeyStore {
       `UPDATE ${tableName} SET revoked = 1, revoked_at = ? WHERE id = ? AND revoked = 0;`,
       [now, id],
     );
-    const updated = await this.findById(db, tableName, id);
-    return updated?.revoked === true;
+    const rows = await db.execute(
+      `SELECT revoked FROM ${tableName} WHERE id = ? LIMIT 1;`,
+      [id],
+    );
+    return Boolean(Number(rows?.[0]?.revoked || 0));
   }
 
   static async list(
@@ -153,7 +159,7 @@ export class KeyStore {
     const whereClause =
       conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : '';
     const rows = await db.execute(
-      `SELECT * FROM ${tableName}${whereClause} ORDER BY created_at DESC;`,
+      `SELECT ${KEY_COLUMNS} FROM ${tableName}${whereClause} ORDER BY created_at DESC;`,
       params,
     );
     return (rows || []).map(mapKeyRow);

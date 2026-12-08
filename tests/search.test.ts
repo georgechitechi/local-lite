@@ -123,10 +123,12 @@ describe('SearchManager & FTS Full-Text Search', () => {
     await client.insert('articles', 'a-1', {
       title: 'Zero-Copy SQLite Pushdown',
       body: 'Rebuilds FTS5 directly in C without hydrating rows in JS',
+      large_blob: 'x'.repeat(2048),
     });
     await client.insert('articles', 'a-2', {
       title: 'Soft Deleted Draft',
       body: 'Should not appear in Pushdown search index',
+      large_blob: 'y'.repeat(2048),
     });
     await client.delete('articles', 'a-2', { soft: true });
 
@@ -136,9 +138,15 @@ describe('SearchManager & FTS Full-Text Search', () => {
     });
     await client.search.rebuildIndex('articles');
 
-    const matches = await client.search.query('articles', 'Pushdown');
+    const matches = await client.search.query('articles', 'Pushdown', {
+      select: ['title'],
+    });
     expect(matches).toHaveLength(1);
     expect(matches[0].rowId).toBe('a-1');
+    expect(matches[0].data).toEqual({
+      id: 'a-1',
+      title: 'Zero-Copy SQLite Pushdown',
+    });
 
     await client.close();
   });

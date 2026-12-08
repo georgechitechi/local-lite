@@ -18,6 +18,12 @@ export class SearchManager {
     private db: DBExecutable,
     private events?: EventEmitter,
     private getRowById?: (table: string, id: string) => Promise<any | null>,
+    private getRowsByIds?: (
+      table: string,
+      ids: string[],
+      select?: string[],
+    ) => Promise<any[]>,
+    private primaryKey: string = 'id',
   ) {}
 
   /**
@@ -102,8 +108,13 @@ export class SearchManager {
         );
         return;
       }
+      const projectedCols = Array.from(
+        new Set([primaryKey, 'deleted', ...config.columns]),
+      )
+        .map(escapeIdentifier)
+        .join(', ');
       const rows = (await exec.execute(
-        `SELECT * FROM ${escapeIdentifier(table)};`,
+        `SELECT ${projectedCols} FROM ${escapeIdentifier(table)};`,
       )) as Array<Record<string, unknown>>;
       const normalized = (rows || [])
         .filter((r) => r && r[primaryKey] !== undefined && !r.deleted)
@@ -141,36 +152,57 @@ export class SearchManager {
       options,
     );
     const shouldHydrate = options.hydrateRow !== false;
+    const hydratedById = new Map<string, T>();
 
-    const results: SearchResult<T>[] = [];
-
-    for (const match of matches) {
-      let data: T | null = null;
-      if (shouldHydrate) {
-        if (this.getRowById) {
-          data = await this.getRowById(table, match.rowId);
-        } else {
-          try {
-            const rows = await this.db.execute(
-              `SELECT * FROM ${table} WHERE id = ? LIMIT 1`,
-              [match.rowId],
-            );
-            data = rows && rows.length > 0 ? rows[0] : null;
-          } catch {
-            data = null;
+    if (shouldHydrate && matches.length > 0) {
+      const uniqueIds = Array.from(new Set(matches.map((m) => m.rowId)));
+      const pk = this.primaryKey;
+      if (this.getRowsByIds) {
+        const rows = await this.getRowsByIds(table, uniqueIds, options.select);
+        for (const row of rows || []) {
+          if (row && row[pk] !== undefined) {
+            hydratedById.set(String(row[pk]), row as T);
           }
         }
+      } else if (this.getRowById) {
+        const rows = await Promise.all(
+          uniqueIds.map((id) => this.getRowById!(table, id)),
+        );
+        for (let i = 0; i < uniqueIds.length; i++) {
+          if (rows[i]) hydratedById.set(uniqueIds[i], rows[i] as T);
+        }
+      } else {
+        try {
+          const safeTable = escapeIdentifier(table);
+          const safePk = escapeIdentifier(pk);
+          const projection =
+            options.select && options.select.length > 0
+              ? Array.from(new Set([pk, ...options.select]))
+                  .map(escapeIdentifier)
+                  .join(', ')
+              : '*';
+          const placeholders = uniqueIds.map(() => '?').join(', ');
+          const rows = await this.db.execute(
+            `SELECT ${projection} FROM ${safeTable} WHERE ${safePk} IN (${placeholders})`,
+            uniqueIds,
+          );
+          for (const row of rows || []) {
+            if (row && row[pk] !== undefined) {
+              hydratedById.set(String(row[pk]), row as T);
+            }
+          }
+        } catch {
+          // Base table may not exist when FTS index is populated standalone
+        }
       }
-
-      results.push({
-        rowId: match.rowId,
-        rank: match.rank,
-        snippet: match.snippet,
-        data,
-      });
     }
 
-    return results;
+    return matches.map((match) => ({
+      rowId: match.rowId,
+      rank: match.rank,
+      snippet: match.snippet,
+      data: shouldHydrate ? (hydratedById.get(match.rowId) ?? null) : null,
+    }));
   }
 
   /**

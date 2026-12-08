@@ -11,6 +11,8 @@ export interface OutboxDeleteClause {
 }
 
 const SQLITE_IN_CHUNK_SIZE = 500;
+const OUTBOX_COLUMNS =
+  'id, table_name, row_id, operation, payload, timestamp, status, retry_count, last_error';
 
 function chunkArray<T>(items: T[], size: number = SQLITE_IN_CHUNK_SIZE): T[][] {
   if (items.length <= size) return [items];
@@ -155,10 +157,10 @@ export class OutboxStore {
   ): Promise<OutboxRecord[]> {
     const isInfinite = !Number.isFinite(maxRetries) || maxRetries === -1;
     const query = isInfinite
-      ? `SELECT * FROM sync_outbox 
+      ? `SELECT ${OUTBOX_COLUMNS} FROM sync_outbox 
          WHERE status = 'PENDING' OR status = 'FAILED' 
          ORDER BY timestamp ASC, rowid ASC LIMIT ?`
-      : `SELECT * FROM sync_outbox 
+      : `SELECT ${OUTBOX_COLUMNS} FROM sync_outbox 
          WHERE status = 'PENDING' OR (status = 'FAILED' AND retry_count < ?) 
          ORDER BY timestamp ASC, rowid ASC LIMIT ?`;
     const params = isInfinite ? [limit] : [maxRetries, limit];
@@ -179,7 +181,7 @@ export class OutboxStore {
     rowId: string,
   ): Promise<OutboxRecord | undefined> {
     const rows = await tx.execute(
-      `SELECT * FROM sync_outbox 
+      `SELECT ${OUTBOX_COLUMNS} FROM sync_outbox 
        WHERE table_name = ? AND row_id = ? AND status != 'FAILED' 
        ORDER BY timestamp DESC LIMIT 1`,
       [tableName, rowId],
@@ -207,7 +209,7 @@ export class OutboxStore {
         for (const chunk of chunkArray(uniqueRowIds)) {
           const placeholders = chunk.map(() => '?').join(',');
           const chunkRows = await tx.execute(
-            `SELECT * FROM sync_outbox WHERE status != 'FAILED' AND row_id IN (${placeholders}) ORDER BY timestamp DESC`,
+            `SELECT ${OUTBOX_COLUMNS} FROM sync_outbox WHERE status != 'FAILED' AND row_id IN (${placeholders}) ORDER BY timestamp DESC`,
             chunk,
           );
           if (chunkRows?.length) rows.push(...chunkRows);
@@ -215,7 +217,7 @@ export class OutboxStore {
         rows.sort((a, b) => Number(b.timestamp) - Number(a.timestamp));
       } else {
         const allRows = await tx.execute(
-          `SELECT * FROM sync_outbox WHERE status != 'FAILED' ORDER BY timestamp DESC`,
+          `SELECT ${OUTBOX_COLUMNS} FROM sync_outbox WHERE status != 'FAILED' ORDER BY timestamp DESC`,
         );
         if (allRows?.length) rows.push(...allRows);
       }
@@ -511,7 +513,7 @@ export class OutboxStore {
     try {
       // Filter, order and paginate in SQLite so only the requested page is parsed.
       const params: any[] = [];
-      let query = `SELECT * FROM sync_outbox`;
+      let query = `SELECT ${OUTBOX_COLUMNS} FROM sync_outbox`;
       if (options?.status) {
         query += ` WHERE status = ?`;
         params.push(options.status);
