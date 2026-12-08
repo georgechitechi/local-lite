@@ -209,7 +209,7 @@ describe('Cloud Backup - Auth Integration & React Patterns', () => {
     // Attempt restore with wrong passphrase -> must fail
     await expect(
       restoreDatabase(db, storage, fileName, { passphrase: 'wrong-password' }),
-    ).rejects.toThrow('decryption failed');
+    ).rejects.toThrow(/Incorrect passphrase or corrupted database backup/);
 
     // Restore with correct passphrase
     await restoreDatabase(db, storage, fileName, {

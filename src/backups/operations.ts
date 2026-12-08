@@ -41,6 +41,9 @@ export interface CloudBackupClient extends BackupStorage {
 
 export interface BackupDatabaseOptions {
   fileName?: string;
+  /** If true, triggers an immediate sync push before creating the backup.
+   * Only available when database is a LocalFirstClient instance. */
+  forceSync?: boolean;
 }
 
 export type ResolvableBackupDatabase =
@@ -94,6 +97,22 @@ export async function backupDatabase(
   options: BackupDatabaseOptions & Partial<EncryptedBackupOptions> = {},
 ): Promise<string> {
   const resolved = resolveBackupDatabase(database);
+
+  // Force sync before backup if requested and available
+  if (
+    options.forceSync &&
+    typeof database === 'object' &&
+    database !== null &&
+    'syncWorker' in database
+  ) {
+    const client = database as {
+      syncWorker: { pushLocalChanges: () => Promise<void> };
+    };
+    if (typeof client.syncWorker?.pushLocalChanges === 'function') {
+      await client.syncWorker.pushLocalChanges();
+    }
+  }
+
   if (options.passphrase && options.passphrase.trim()) {
     return createEncryptedDatabaseBackup(resolved, storage, {
       passphrase: options.passphrase,

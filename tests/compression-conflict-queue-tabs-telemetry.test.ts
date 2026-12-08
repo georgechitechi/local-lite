@@ -28,11 +28,19 @@ import {
 import { gzipEncode } from '../src/utils/compression.js';
 
 describe('Gzip Compression, ConflictQueue, TabCoordinator & Slow-Query Telemetry', () => {
-  it('P1: decryptBackupData rejects out-of-range PBKDF2 iteration headers (CPU DoS protection)', async () => {
+  it('P1: encryptBackupData and decryptBackupData reject out-of-range PBKDF2 iteration headers (CPU DoS & weak-KDF protection)', async () => {
+    await expect(
+      encryptBackupData(
+        new TextEncoder().encode('hello backup'),
+        'strong-passphrase',
+        { iterations: 1000 },
+      ),
+    ).rejects.toThrow(/Unsupported backup key derivation iterations/);
+
     const encrypted = await encryptBackupData(
       new TextEncoder().encode('hello backup'),
       'strong-passphrase',
-      { iterations: 1000 },
+      { iterations: 100_000 },
     );
     // Tamper big-endian uint32 iterations at byte offset 6 to 0xFFFFFFFF
     const tampered = new Uint8Array(encrypted);

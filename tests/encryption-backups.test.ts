@@ -14,7 +14,7 @@ describe('encrypted database backups', () => {
     'SQLite format 3\x00 table records demo',
   );
   const testPassphrase = 'super-secret-user-passphrase-2026';
-  const fastIterations = 100; // For fast test runs
+  const fastIterations = 100_000; // Minimum allowed by encryption module
 
   it('encrypts and decrypts arbitrary byte arrays with AES-256-GCM', async () => {
     const encrypted = await encryptBackupData(sampleData, testPassphrase, {

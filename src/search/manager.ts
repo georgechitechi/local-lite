@@ -7,6 +7,7 @@ import {
   SearchResult,
 } from './types.js';
 import { SearchStore } from './store.js';
+import { escapeIdentifier } from '../utils/sql.js';
 
 export class SearchManager {
   private indices: Map<string, SearchIndexConfig> = new Map();
@@ -69,11 +70,13 @@ export class SearchManager {
   }
 
   /**
-   * Rebuilds the search index for a table from an array of existing records.
+   * Rebuilds the search index for a table in a single atomic transaction.
+   * When `records` is omitted on a SQLite adapter, rebuilds directly via SQL pushdown (`INSERT INTO ... SELECT`).
    */
   async rebuildIndex(
     table: string,
-    records: Array<{ id: string } & Record<string, unknown>>,
+    records?: Array<{ id: string } & Record<string, unknown>>,
+    primaryKey: string = 'id',
   ): Promise<void> {
     const config = this.indices.get(table);
     if (!config) {
@@ -82,17 +85,31 @@ export class SearchManager {
       );
     }
 
+    const supportsSqlPushdown = Boolean((this.db as any).supportsSqlPushdown);
+
     const runRebuild = async (exec: DBExecutable) => {
-      await SearchStore.clearFts(exec, table);
-      for (const record of records) {
-        await SearchStore.insertRow(
+      if (records !== undefined) {
+        await SearchStore.clearFts(exec, table);
+        await SearchStore.insertRows(exec, table, config.columns, records);
+        return;
+      }
+      if (supportsSqlPushdown) {
+        await SearchStore.rebuildFromTable(
           exec,
           table,
-          record.id,
           config.columns,
-          record,
+          primaryKey,
         );
+        return;
       }
+      const rows = (await exec.execute(
+        `SELECT * FROM ${escapeIdentifier(table)};`,
+      )) as Array<Record<string, unknown>>;
+      const normalized = (rows || [])
+        .filter((r) => r && r[primaryKey] !== undefined && !r.deleted)
+        .map((r) => ({ ...r, id: String(r[primaryKey]) }));
+      await SearchStore.clearFts(exec, table);
+      await SearchStore.insertRows(exec, table, config.columns, normalized);
     };
 
     const transactionalDb = this.db as DBExecutable & {

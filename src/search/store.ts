@@ -110,6 +110,90 @@ export class SearchStore {
   }
 
   /**
+   * Bulk-inserts records into the FTS table using multi-row SQL chunks (falling back to single-row inserts for mock drivers).
+   */
+  static async insertRows(
+    db: DBExecutable,
+    table: string,
+    columns: string[],
+    records: Array<{ id: string } & Record<string, unknown>>,
+  ): Promise<void> {
+    if (records.length === 0) return;
+    const ftsTable = getFtsTableName(table);
+    const cols = ['row_id', ...columns];
+    const rowPlaceholder = `(${cols.map(() => '?').join(', ')})`;
+    const chunkSize = Math.max(1, Math.floor(900 / cols.length));
+
+    for (let i = 0; i < records.length; i += chunkSize) {
+      const chunk = records.slice(i, i + chunkSize);
+      const valueClauses: string[] = [];
+      const params: unknown[] = [];
+
+      for (const record of chunk) {
+        valueClauses.push(rowPlaceholder);
+        params.push(
+          String(record.id),
+          ...columns.map((c) => {
+            const val = record[c];
+            if (val === null || val === undefined) return '';
+            if (typeof val === 'object') return JSON.stringify(val);
+            return String(val);
+          }),
+        );
+      }
+
+      try {
+        await db.execute(
+          `INSERT INTO ${ftsTable} (${cols.join(', ')}) VALUES ${valueClauses.join(', ')};`,
+          params,
+        );
+      } catch {
+        for (const record of chunk) {
+          await SearchStore.insertRow(
+            db,
+            table,
+            String(record.id),
+            columns,
+            record,
+          );
+        }
+      }
+    }
+  }
+
+  /**
+   * Rebuilds the FTS5 index directly inside SQLite from the source table with zero JS row hydration.
+   */
+  static async rebuildFromTable(
+    db: DBExecutable,
+    table: string,
+    columns: string[],
+    primaryKey: string = 'id',
+  ): Promise<void> {
+    const ftsTable = escapeIdentifier(getFtsTableName(table));
+    const sourceTable = escapeIdentifier(table);
+    const ftsCols = ['row_id', ...columns.map(escapeIdentifier)].join(', ');
+    const selectCols = [
+      `CAST(${escapeIdentifier(primaryKey)} AS TEXT)`,
+      ...columns.map(
+        (c) => `COALESCE(CAST(${escapeIdentifier(c)} AS TEXT), '')`,
+      ),
+    ].join(', ');
+
+    await db.execute(`DELETE FROM ${ftsTable};`);
+    try {
+      await db.execute(
+        `INSERT INTO ${ftsTable} (${ftsCols}) SELECT ${selectCols} FROM ${sourceTable} WHERE COALESCE(deleted, 0) = 0;`,
+      );
+    } catch {
+      // Source table does not have a `deleted` soft-delete column
+      await db.execute(
+        `INSERT INTO ${ftsTable} (${ftsCols}) SELECT ${selectCols} FROM ${sourceTable};`,
+      );
+    }
+  }
+
+  /**
    * Executes a full-text search match query against the FTS5 table.
    */
   static async search(

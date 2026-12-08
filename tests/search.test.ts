@@ -103,4 +103,43 @@ describe('SearchManager & FTS Full-Text Search', () => {
 
     client.stop();
   });
+
+  it('rebuilds FTS5 index directly inside SQLite via SQL pushdown when records argument is omitted', async () => {
+    const { DatabaseSync } = await import('node:sqlite');
+    const { NodeSQLiteAdapter } = await import(
+      '../src/adapters/local/node-sqlite.js'
+    );
+    const sqliteDb = new NodeSQLiteAdapter(new DatabaseSync(':memory:'));
+    const client = new LocalFirstClient({
+      local: sqliteDb,
+      remote: new MemoryDemoRemoteAdapter(0),
+      network: new DefaultNetworkStatusProvider(true),
+      tables: ['articles'],
+      autoSchema: true,
+      autoStart: false,
+    });
+    await client.initialize();
+
+    await client.insert('articles', 'a-1', {
+      title: 'Zero-Copy SQLite Pushdown',
+      body: 'Rebuilds FTS5 directly in C without hydrating rows in JS',
+    });
+    await client.insert('articles', 'a-2', {
+      title: 'Soft Deleted Draft',
+      body: 'Should not appear in Pushdown search index',
+    });
+    await client.delete('articles', 'a-2', { soft: true });
+
+    await client.search.createIndex({
+      table: 'articles',
+      columns: ['title', 'body'],
+    });
+    await client.search.rebuildIndex('articles');
+
+    const matches = await client.search.query('articles', 'Pushdown');
+    expect(matches).toHaveLength(1);
+    expect(matches[0].rowId).toBe('a-1');
+
+    await client.close();
+  });
 });

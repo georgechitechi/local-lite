@@ -41,6 +41,16 @@ export class MockDB implements LocalDBAdapter {
       return [];
     }
 
+    // Handle sqlite_master queries
+    if (lowerQ.includes('from sqlite_master') || lowerQ.includes('from "sqlite_master"')) {
+      const tables = Array.from(this.tables.keys());
+      return tables.map(name => ({
+        name,
+        type: 'table',
+        tbl_name: name,
+      }));
+    }
+
     // KVStore: keys listing (SELECT key FROM _local_kv_store WHERE expires_at IS NULL OR expires_at > ?)
     if (
       lowerQ.includes('from _local_kv_store') &&

@@ -75,6 +75,9 @@ export class AuditManager {
     await this.initialize();
     const id = generateUUID();
     const createdAt = params.createdAt ?? Date.now();
+    const beforeJson = params.before ? JSON.stringify(params.before) : null;
+    const afterJson = params.after ? JSON.stringify(params.after) : null;
+
     await this.db.execute(
       `INSERT INTO _audit_log (id, table_name, row_id, operation, before_json, after_json, actor, created_at, undone)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`,
@@ -83,8 +86,8 @@ export class AuditManager {
         params.tableName,
         params.rowId,
         params.operation,
-        params.before ? JSON.stringify(params.before) : null,
-        params.after ? JSON.stringify(params.after) : null,
+        beforeJson,
+        afterJson,
         params.actor ?? null,
         createdAt,
       ],
@@ -131,7 +134,8 @@ export class AuditManager {
       `SELECT * FROM _audit_log ${whereSql} ORDER BY created_at DESC, rowid DESC ${limitSql}`,
       params,
     );
-    return rows.map((r) => ({
+
+    return (rows || []).map((r: any) => ({
       id: String(r.id),
       tableName: String(r.table_name),
       rowId: String(r.row_id),
@@ -180,13 +184,13 @@ export class AuditManager {
     if (!rows || rows.length === 0) return null;
     const r = rows[0];
     const entry: AuditEntry = {
-      id: r.id,
-      tableName: r.table_name,
-      rowId: r.row_id,
+      id: String(r.id),
+      tableName: String(r.table_name),
+      rowId: String(r.row_id),
       operation: r.operation as SyncOp,
-      before: r.before_json ? JSON.parse(r.before_json) : null,
-      after: r.after_json ? JSON.parse(r.after_json) : null,
-      actor: r.actor ?? null,
+      before: r.before_json ? JSON.parse(String(r.before_json)) : null,
+      after: r.after_json ? JSON.parse(String(r.after_json)) : null,
+      actor: r.actor ? String(r.actor) : null,
       createdAt: Number(r.created_at),
       undone: true,
     };
