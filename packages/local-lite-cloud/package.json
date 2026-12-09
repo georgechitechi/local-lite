@@ -1,6 +1,7 @@
 {
   "name": "local-lite-cloud",
   "version": "0.1.0",
+  "private": true,
   "description": "Provider-neutral hosted control-plane contracts for local-lite projects and scopes.",
   "license": "MIT",
   "author": "George Chitechi",
