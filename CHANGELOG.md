@@ -32,6 +32,9 @@ All notable changes to `local-lite` are documented in this file.
   - `EventEmitter.enableCrossTab()` removed → use built-in `multiTab` on `LocalFirstClient`.
   - `createSyncEventsHandler()` requires `?scopeId=` by default (pass `allowGlobalStream: true` to opt in).
 
+### Added
+- Optional `select?: string[]` column projection on `findById()` and `findByIds()` (`LocalFirstClient` and `TransactionalClient`), plus single-column reads in `subscribeLiveField()` and `useLiveField()` to avoid unnecessary `SELECT *` hydration on scalar subscriptions.
+
 ### Internal Architecture Cleanups
 - Extracted shared `AsyncWriteQueue` (`src/adapters/local/queue.ts`) used across `ExpoSQLiteAdapter`, `SyncSQLiteAdapterBase` (`NodeSQLiteAdapter` + `BetterSQLite3Adapter`), `OpSQLiteAdapter`, and `SqliteWasmAdapter`.
 - Added universal pure-`Uint8Array` `base64Encode` / `base64Decode` in `src/utils/crypto.ts`, eliminating duplicated `Buffer`/`btoa`/`atob` shims across `field-encryption.ts`, `storage/expo.ts`, and `auth/apple.ts`.

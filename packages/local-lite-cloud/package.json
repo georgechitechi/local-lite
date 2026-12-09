@@ -3,6 +3,23 @@
   "version": "0.1.0",
   "description": "Provider-neutral hosted control-plane contracts for local-lite projects and scopes.",
   "license": "MIT",
+  "author": "George Chitechi",
+  "homepage": "https://georgechitechi.github.io/local-lite/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/georgechitechi/local-lite.git",
+    "directory": "packages/local-lite-cloud"
+  },
+  "bugs": {
+    "url": "https://github.com/georgechitechi/local-lite/issues"
+  },
+  "keywords": [
+    "local-first",
+    "offline-first",
+    "sync",
+    "control-plane",
+    "local-lite"
+  ],
   "type": "module",
   "engines": {
     "node": ">=24.0.0"
@@ -18,7 +35,7 @@
   "bin": {
     "local-lite-cloud": "dist/cli.js"
   },
-  "files": ["dist", "bin", "dashboard/dist", "README.md", "LICENSE"],
+  "files": ["dist", "dashboard/dist", "README.md", "LICENSE"],
   "dependencies": {
     "local-lite": "^4.0.0",
     "local-lite-server": "^0.2.0"

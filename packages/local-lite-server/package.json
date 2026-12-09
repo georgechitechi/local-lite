@@ -3,6 +3,27 @@
   "version": "0.2.0",
   "description": "Local-first SQL sync & command engine for SQLite, MySQL, and PostgreSQL. Zero Docker.",
   "license": "MIT",
+  "author": "George Chitechi",
+  "homepage": "https://georgechitechi.github.io/local-lite/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/georgechitechi/local-lite.git",
+    "directory": "packages/local-lite-server"
+  },
+  "bugs": {
+    "url": "https://github.com/georgechitechi/local-lite/issues"
+  },
+  "keywords": [
+    "local-first",
+    "offline-first",
+    "sync",
+    "sqlite",
+    "mysql",
+    "postgresql",
+    "local-lite",
+    "websocket",
+    "sse"
+  ],
   "type": "module",
   "engines": {
     "node": ">=24.0.0"
@@ -25,7 +46,8 @@
     "skills",
     "templates",
     "docs",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && npm --prefix dashboard run build",
