@@ -22,6 +22,8 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: npm
       - run: npm ci
+      - run: npm --prefix packages/local-lite-server/dashboard ci
+      - run: npm --prefix packages/local-lite-cloud/dashboard ci
       - run: npm run build:all
       - run: npm run typecheck:all
       - run: npm run lint
