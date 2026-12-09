@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createEmailEndpoint } from '../src/server/email.js';
 import { createServer, defineServerConfig } from '../src/server/index.js';
-import { ActionManager } from '../src/actions/manager.js';
+import { ActionManager } from '../src/actions/index.js';
 import { MockDB } from './helpers/mock-db.js';
 import { EventEmitter } from '../src/reactive/event-emitter.js';
 import {

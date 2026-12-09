@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { LocalFirstClient } from '../core/client.js';
-import { SearchQueryOptions, SearchResult } from '../search/types.js';
+import { SearchQueryOptions, SearchResult } from '../search/index.js';
 
 export interface UseSearchOptions extends SearchQueryOptions {
   /**

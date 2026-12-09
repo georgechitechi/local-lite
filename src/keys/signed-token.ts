@@ -1,58 +1,36 @@
 import { hmac } from '@noble/hashes/hmac.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { utf8ToBytes } from '@noble/hashes/utils.js';
-import { base64UrlEncode } from '../utils/crypto.js';
-import { generateUUID } from '../utils/uuid.js';
-import { timingSafeEqual } from './generator.js';
 import {
-  CreateSignedTokenOptions,
-  RenewSignedTokenOptions,
-  VerifySignedTokenResult,
-} from './types.js';
+  base64Decode,
+  base64UrlEncode,
+  timingSafeEqual,
+} from '../utils/crypto.js';
+import { generateUUID } from '../utils/uuid.js';
 
-export { base64UrlEncode };
+export { base64UrlEncode, base64Decode as base64UrlDecode };
 
-const B64URL_ALPHABET =
-  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-
-const B64URL_LOOKUP = new Uint8Array(256);
-for (let i = 0; i < B64URL_ALPHABET.length; i++) {
-  B64URL_LOOKUP[B64URL_ALPHABET.charCodeAt(i)] = i;
+export interface CreateSignedTokenOptions<T = Record<string, any>> {
+  payload: T;
+  secret: string;
+  expiresInMs?: number;
+  expiresAt?: number;
+  tokenId?: string;
 }
 
-export function base64UrlDecode(str: string): Uint8Array {
-  // Normalize base64url padding
-  let clean = str.replace(/[^A-Za-z0-9\-_]/g, '');
-  const remainder = clean.length % 4;
-  if (remainder === 2) clean += '==';
-  else if (remainder === 3) clean += '=';
+export interface VerifySignedTokenResult<T = Record<string, any>> {
+  valid: boolean;
+  expired?: boolean;
+  payload?: T;
+  expiresAt?: number | null;
+  tokenId?: string;
+  error?: string;
+}
 
-  const len = clean.length;
-  let byteLen = (len * 3) / 4;
-  if (clean.endsWith('==')) byteLen -= 2;
-  else if (clean.endsWith('=')) byteLen -= 1;
-
-  const bytes = new Uint8Array(byteLen);
-  let byteIndex = 0;
-
-  for (let i = 0; i < len; i += 4) {
-    const c0 = B64URL_LOOKUP[clean.charCodeAt(i)];
-    const c1 = B64URL_LOOKUP[clean.charCodeAt(i + 1)];
-    const c2 =
-      clean[i + 2] === '=' ? 0 : B64URL_LOOKUP[clean.charCodeAt(i + 2)];
-    const c3 =
-      clean[i + 3] === '=' ? 0 : B64URL_LOOKUP[clean.charCodeAt(i + 3)];
-
-    bytes[byteIndex++] = (c0 << 2) | (c1 >> 4);
-    if (clean[i + 2] !== '=' && byteIndex < byteLen) {
-      bytes[byteIndex++] = ((c1 & 15) << 4) | (c2 >> 2);
-    }
-    if (clean[i + 3] !== '=' && byteIndex < byteLen) {
-      bytes[byteIndex++] = ((c2 & 3) << 6) | c3;
-    }
-  }
-
-  return bytes;
+export interface RenewSignedTokenOptions {
+  extendMs?: number;
+  newExpiresAt?: number;
+  secret?: string;
 }
 
 function computeHmacSignature(content: string, secret: string): string {
@@ -134,7 +112,7 @@ export function verifySignedToken<T = Record<string, any>>(
   // 2. Decode Payload
   let parsedPayload: any;
   try {
-    const jsonStr = new TextDecoder().decode(base64UrlDecode(payloadB64));
+    const jsonStr = new TextDecoder().decode(base64Decode(payloadB64));
     parsedPayload = JSON.parse(jsonStr);
   } catch (err: any) {
     return {

@@ -5,8 +5,7 @@ import { DBExecutable } from '../core/schema-manager.js';
 import { EventEmitter } from '../reactive/event-emitter.js';
 import { generateUUID } from '../utils/uuid.js';
 import { escapeIdentifier } from '../utils/sql.js';
-import { getRandomBytes } from '../utils/crypto.js';
-import { timingSafeEqual } from '../keys/generator.js';
+import { getRandomBytes, timingSafeEqual } from '../utils/crypto.js';
 import {
   SessionManager,
   SessionRecord,

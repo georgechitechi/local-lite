@@ -1,4 +1,9 @@
-import type { SqlExecutor, SyncEventBroker } from 'local-lite/server';
+import {
+  nextCronExpressionTime,
+  parseCronExpression as coreParseCronExpression,
+  type SqlExecutor,
+  type SyncEventBroker,
+} from 'local-lite/server';
 import type { CommandRuntime } from '../commands/index.js';
 import type { MailMessage } from '../core/http.js';
 import { loadModuleObject, resolveProjectFile } from '../core/resolve.js';
@@ -28,89 +33,42 @@ export interface CronDef {
 
 export type CronRegistry = Map<string, CronDef>;
 
-const SHORTHANDS: Record<string, string> = {
-  '@hourly': '0 * * * *',
-  '@daily': '0 0 * * *',
-  '@weekly': '0 0 * * 0',
-  '@monthly': '0 0 1 * *',
-};
-
-function parseCronField(
-  expr: string,
-  min: number,
-  max: number,
-  wrapSevenToZero = false,
-): Set<number> {
-  const out = new Set<number>();
-  for (const part of expr.split(',')) {
-    const [rangePart, stepRaw] = part.split('/');
-    const step = stepRaw !== undefined ? Number(stepRaw) : 1;
-    if (!Number.isInteger(step) || step <= 0) {
-      throw new Error(`Invalid cron step "${part}".`);
-    }
-    let start: number;
-    let end: number;
-    if (rangePart === '*') {
-      start = min;
-      end = max;
-    } else if (rangePart.includes('-')) {
-      const [a, b] = rangePart.split('-').map(Number);
-      start = a;
-      end = b;
-    } else {
-      start = Number(rangePart);
-      end = Number(rangePart);
-    }
-    if (
-      !Number.isInteger(start) ||
-      !Number.isInteger(end) ||
-      start < min ||
-      end > max ||
-      start > end
-    ) {
-      throw new Error(`Invalid cron range "${part}" (expected ${min}-${max}).`);
-    }
-    for (let v = start; v <= end; v += step) {
-      out.add(wrapSevenToZero && v === 7 ? 0 : v);
-    }
+function normalizeServerCron(expr: string): string {
+  const trimmed = expr.trim();
+  if (/^@?monthly$/i.test(trimmed)) return '0 0 1 * *';
+  const parts = trimmed.split(/\s+/);
+  if (parts.length === 5 && parts[4].includes('7')) {
+    parts[4] = parts[4]
+      .replace(/\b7-7\b/g, '0')
+      .replace(/([0-6])-7\b/g, '$1-6,0')
+      .replace(/\b7\b/g, '0');
+    return parts.join(' ');
   }
-  return out;
+  return trimmed;
 }
 
-export function parseCronExpression(raw: string) {
-  const normalized = SHORTHANDS[raw.trim().toLowerCase()] ?? raw.trim();
-  const parts = normalized.split(/\s+/);
-  if (parts.length !== 5) {
-    throw new Error(`Cron expression "${raw}" must have 5 fields.`);
+export function parseCronExpression(raw: string): {
+  minutes: Set<number>;
+  hours: Set<number>;
+  daysOfMonth: Set<number>;
+  months: Set<number>;
+  daysOfWeek: Set<number>;
+} {
+  try {
+    return coreParseCronExpression(normalizeServerCron(raw));
+  } catch (err: any) {
+    const msg = String(err?.message ?? err);
+    if (msg.includes('Invalid cron field')) {
+      throw new Error(msg.replace('Invalid cron field', 'Invalid cron range'));
+    }
+    throw err;
   }
-  return {
-    minutes: parseCronField(parts[0], 0, 59),
-    hours: parseCronField(parts[1], 0, 23),
-    dom: parseCronField(parts[2], 1, 31),
-    months: parseCronField(parts[3], 1, 12),
-    dow: parseCronField(parts[4], 0, 7, true),
-  };
 }
 
 /** Computes the next UTC timestamp (ms) matching a 5-field cron expression after `fromMs`. */
 export function nextCronTime(expr: string, fromMs = Date.now()): number {
-  const parsed = parseCronExpression(expr);
-  let cursor = Math.floor(fromMs / 60_000) * 60_000 + 60_000;
-  const maxSteps = 525_960; // ~1 year of minutes
-  for (let i = 0; i < maxSteps; i++) {
-    const d = new Date(cursor);
-    if (
-      parsed.minutes.has(d.getUTCMinutes()) &&
-      parsed.hours.has(d.getUTCHours()) &&
-      parsed.dom.has(d.getUTCDate()) &&
-      parsed.months.has(d.getUTCMonth() + 1) &&
-      parsed.dow.has(d.getUTCDay())
-    ) {
-      return cursor;
-    }
-    cursor += 60_000;
-  }
-  throw new Error(`Could not find next run within 1 year for "${expr}".`);
+  const nextMinute = Math.floor(fromMs / 60_000) * 60_000 + 60_000;
+  return nextCronExpressionTime(normalizeServerCron(expr), nextMinute, 'UTC');
 }
 
 export function computeNextRun(def: CronDef, fromMs = Date.now()): number {

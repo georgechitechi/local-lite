@@ -80,7 +80,12 @@ export function getZonedParts(
   return { year, month, day, hour, minute, dayOfWeek };
 }
 
-function parseField(field: string, min: number, max: number): Set<number> {
+function parseField(
+  field: string,
+  min: number,
+  max: number,
+  wrapSevenToZero = false,
+): Set<number> {
   const values = new Set<number>();
   for (const rawPart of field.split(',')) {
     const part = rawPart.trim();
@@ -109,10 +114,12 @@ function parseField(field: string, min: number, max: number): Set<number> {
       end > max ||
       start > end
     ) {
-      throw new Error(`Invalid cron field "${field}"`);
+      throw new Error(
+        `Invalid cron range "${part}" (expected ${min}-${max}) in field "${field}".`,
+      );
     }
     for (let v = start; v <= end; v += step) {
-      values.add(v);
+      values.add(wrapSevenToZero && v === 7 ? 0 : v);
     }
   }
   if (values.size === 0) {
@@ -126,6 +133,7 @@ export function normalizeCronExpression(expr: string): string {
   if (lower === 'hourly' || lower === '@hourly') return '0 * * * *';
   if (lower === 'daily' || lower === '@daily') return '0 0 * * *';
   if (lower === 'weekly' || lower === '@weekly') return '0 0 * * 0';
+  if (lower === 'monthly' || lower === '@monthly') return '0 0 1 * *';
   const minMatch = /^every\s+(\d+)\s+minutes?$/.exec(lower);
   if (minMatch) return `*/${Math.max(Number(minMatch[1]), 1)} * * * *`;
   const hrMatch = /^every\s+(\d+)\s+hours?$/.exec(lower);
@@ -146,7 +154,7 @@ export function parseCronExpression(expr: string): ParsedCron {
     hours: parseField(fields[1], 0, 23),
     daysOfMonth: parseField(fields[2], 1, 31),
     months: parseField(fields[3], 1, 12),
-    daysOfWeek: parseField(fields[4], 0, 6),
+    daysOfWeek: parseField(fields[4], 0, 7, true),
   };
 }
 

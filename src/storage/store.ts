@@ -1,4 +1,5 @@
 import { DBExecutable } from '../core/schema-manager.js';
+import { parseJsonSafe } from '../utils/sql.js';
 import { BlobRecord, BlobUploadStatus, ListBlobsOptions } from './types.js';
 
 export const DEFAULT_BLOBS_TABLE = '_local_blobs';
@@ -7,15 +8,10 @@ const BLOB_COLUMNS =
   'id, key, bucket, name, mime_type, size, local_path, remote_url, status, sha256, metadata, created_at, updated_at';
 
 export function mapBlobRow(r: any): BlobRecord {
-  let meta: Record<string, any> | undefined;
-  if (r.metadata) {
-    try {
-      meta =
-        typeof r.metadata === 'string' ? JSON.parse(r.metadata) : r.metadata;
-    } catch {
-      meta = undefined;
-    }
-  }
+  const meta = parseJsonSafe<Record<string, any> | undefined>(
+    r.metadata,
+    undefined,
+  );
 
   return {
     id: r.id,

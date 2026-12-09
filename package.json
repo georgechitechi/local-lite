@@ -282,18 +282,19 @@
     }
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/nodemailer": "^8.0.2",
-    "@types/react": "^19.3.0",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@types/react": "^19.3.3",
+    "@vitest/coverage-v8": "^5.1.2",
     "node-code-cleaner": "^1.0.1",
-    "nodemailer": "^10.6.1",
+    "nodemailer": "^10.6.5",
     "publint": "^0.3.25",
     "react": "^19.3.1",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@noble/hashes": "^2.4.0"
+    "@noble/hashes": "^2.5.0",
+    "local-lite": "^4.0.0"
   }
 }

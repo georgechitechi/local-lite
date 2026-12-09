@@ -43,7 +43,7 @@ import {
   WhereFilter,
 } from './types.js';
 import { generateUUID } from '../utils/uuid.js';
-import { escapeIdentifier, isInternalTable } from '../utils/sql.js';
+import { chunkArray, escapeIdentifier, isInternalTable } from '../utils/sql.js';
 import { isDeletedRecord, applyQueryOptions } from './query.js';
 import {
   QueryBuilder,
@@ -298,11 +298,9 @@ async function executeFindByIds<T>(
   if (!ids || ids.length === 0) return [];
   const safeTable = escapeIdentifier(tableName);
   const safePk = escapeIdentifier(primaryKey);
-  const CHUNK_SIZE = 500;
   try {
     const allRows: any[] = [];
-    for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
-      const chunk = ids.slice(i, i + CHUNK_SIZE);
+    for (const chunk of chunkArray(ids, 500)) {
       const placeholders = chunk.map(() => '?').join(', ');
       const rows = await db.execute(
         `SELECT * FROM ${safeTable} WHERE ${safePk} IN (${placeholders})`,

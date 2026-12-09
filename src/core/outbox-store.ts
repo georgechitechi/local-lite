@@ -1,4 +1,5 @@
 import { LocalDBAdapter, LocalTransaction } from '../adapters/local/index.js';
+import { chunkArray, parseJsonSafe } from '../utils/sql.js';
 import { OutboxRecord, OutboxStatus, SyncOp, SyncOperation } from './types.js';
 
 export type OutboxFilterValue = string | number | boolean | null;
@@ -10,41 +11,19 @@ export interface OutboxDeleteClause {
   payloadIn?: Record<string, OutboxFilterValue[]>;
 }
 
-const SQLITE_IN_CHUNK_SIZE = 500;
 const OUTBOX_COLUMNS =
   'id, table_name, row_id, operation, payload, timestamp, status, retry_count, last_error';
-
-function chunkArray<T>(items: T[], size: number = SQLITE_IN_CHUNK_SIZE): T[][] {
-  if (items.length <= size) return [items];
-  const chunks: T[][] = [];
-  for (let i = 0; i < items.length; i += size) {
-    chunks.push(items.slice(i, i + size));
-  }
-  return chunks;
-}
 
 /**
  * Maps a raw sync_outbox row into an OutboxRecord.
  */
 function mapOutboxRow(r: any): OutboxRecord {
-  let payload: Record<string, any> | null = null;
-  if (r.payload) {
-    if (typeof r.payload === 'string') {
-      try {
-        payload = JSON.parse(r.payload);
-      } catch {
-        payload = null;
-      }
-    } else {
-      payload = r.payload;
-    }
-  }
   return {
     id: r.id,
     tableName: r.table_name,
     rowId: r.row_id,
     operation: r.operation,
-    payload,
+    payload: parseJsonSafe<Record<string, any> | null>(r.payload, null),
     timestamp: Number(r.timestamp),
     status: r.status,
     retryCount: Number(r.retry_count || 0),

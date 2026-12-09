@@ -7,53 +7,13 @@ import type {
 } from '../core/maintenance.js';
 import { BatchMutation, MutateOptions, QueryOptions } from '../core/types.js';
 import { useCoalescedRunner } from './runner.js';
-import { reconcileRows } from '../reactive/live-query.js';
+import { reconcileRows, shallowEqualRow } from '../reactive/live-query.js';
 
 export type LiveQueryFn<T> = (client: LocalFirstClient) => Promise<T[]> | T[];
 
-function areRowsEqual<T>(a: T, b: T): boolean {
-  if (a === b) return true;
-  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
-
-  const aObj = a as Record<string, any>;
-  const bObj = b as Record<string, any>;
-
-  if (aObj.id !== undefined && bObj.id !== undefined && aObj.id !== bObj.id) {
-    return false;
-  }
-
-  const aTs = aObj.updated_at ?? aObj.updatedAt;
-  const bTs = bObj.updated_at ?? bObj.updatedAt;
-  if (
-    aObj.id !== undefined &&
-    bObj.id !== undefined &&
-    aObj.id === bObj.id &&
-    aTs !== undefined &&
-    bTs !== undefined
-  ) {
-    return aTs === bTs;
-  }
-
-  const aKeys = Object.keys(aObj);
-  const bKeys = Object.keys(bObj);
-  if (aKeys.length !== bKeys.length) return false;
-
-  for (let i = 0; i < aKeys.length; i++) {
-    const k = aKeys[i];
-    const aVal = aObj[k];
-    const bVal = bObj[k];
-    if (aVal === bVal) continue;
-
-    if (aVal && bVal && typeof aVal === 'object' && typeof bVal === 'object') {
-      if (Array.isArray(aVal) !== Array.isArray(bVal)) return false;
-      if (JSON.stringify(aVal) !== JSON.stringify(bVal)) return false;
-      continue;
-    }
-
-    return false;
-  }
-
-  return true;
+function isMissingSchemaError(err: unknown): boolean {
+  const msg = String((err as any)?.message || err || '');
+  return msg.includes('no such column') || msg.includes('no such table');
 }
 
 const MAX_QUERY_CACHE_SIZE = 100;
@@ -270,8 +230,7 @@ export function useLiveQuery<T = Record<string, unknown>>(
         return reconciled;
       });
     } catch (err: any) {
-      const msg = String(err?.message || err || '');
-      if (msg.includes('no such column') || msg.includes('no such table')) {
+      if (isMissingSchemaError(err)) {
         // Table or columns have not been populated yet on fresh database; default to empty list
         setData((prev) => (prev.length === 0 ? prev : []));
       } else {
@@ -337,58 +296,52 @@ interface NormalizedQueryItem {
 
 function normalizeMultiQueries(input: MultiQueryInput): NormalizedQueryItem[] {
   const items: NormalizedQueryItem[] = [];
+  const pushSpec = (
+    key: string,
+    defaultTable: string,
+    spec: MultiQuerySpec,
+  ) => {
+    if (typeof spec === 'string') {
+      items.push({
+        key,
+        table: spec,
+        queryKey: 'all',
+        cacheKey: `${spec}:all`,
+      });
+    } else if (typeof spec === 'function') {
+      items.push({
+        key,
+        table: defaultTable,
+        queryKey: 'custom',
+        cacheKey: `${defaultTable}:custom`,
+        fn: spec,
+      });
+    } else if (typeof spec === 'object' && spec !== null) {
+      const table = spec.table || defaultTable;
+      const options: QueryOptions = { ...spec };
+      delete (options as any).table;
+      const qKey = JSON.stringify(options);
+      items.push({
+        key,
+        table,
+        queryKey: qKey,
+        cacheKey: `${table}:${qKey}`,
+        options,
+      });
+    }
+  };
 
   if (Array.isArray(input)) {
     for (const item of input) {
       if (typeof item === 'string') {
-        items.push({
-          key: item,
-          table: item,
-          queryKey: 'all',
-          cacheKey: `${item}:all`,
-        });
+        pushSpec(item, item, item);
       } else if (typeof item === 'object' && item !== null && item.table) {
-        const { table, ...options } = item;
-        const qKey = JSON.stringify(options);
-        items.push({
-          key: table,
-          table,
-          queryKey: qKey,
-          cacheKey: `${table}:${qKey}`,
-          options,
-        });
+        pushSpec(item.table, item.table, item);
       }
     }
   } else if (typeof input === 'object' && input !== null) {
     for (const [key, spec] of Object.entries(input)) {
-      if (typeof spec === 'string') {
-        items.push({
-          key,
-          table: spec,
-          queryKey: 'all',
-          cacheKey: `${spec}:all`,
-        });
-      } else if (typeof spec === 'function') {
-        items.push({
-          key,
-          table: key,
-          queryKey: 'custom',
-          cacheKey: `${key}:custom`,
-          fn: spec,
-        });
-      } else if (typeof spec === 'object' && spec !== null) {
-        const table = (spec as any).table || key;
-        const options: QueryOptions = { ...(spec as any) };
-        delete (options as any).table;
-        const qKey = JSON.stringify(options);
-        items.push({
-          key,
-          table,
-          queryKey: qKey,
-          cacheKey: `${table}:${qKey}`,
-          options,
-        });
-      }
+      pushSpec(key, key, spec);
     }
   }
 
@@ -476,14 +429,9 @@ export function useLiveQueries<
             queryCache.set(scopedCacheKey, rows);
             return { key: item.key, rows };
           } catch (err: any) {
-            const msg = String(err?.message || err || '');
-            if (
-              msg.includes('no such column') ||
-              msg.includes('no such table')
-            ) {
-              return { key: item.key, rows: [] };
+            if (!isMissingSchemaError(err)) {
+              console.error(`Error in useLiveQueries("${item.table}"):`, err);
             }
-            console.error(`Error in useLiveQueries("${item.table}"):`, err);
             return { key: item.key, rows: [] };
           }
         }),
@@ -580,10 +528,9 @@ export function useLiveRow<T = Record<string, unknown>>(
       } else {
         queryCache.delete(cacheKey);
       }
-      setData((prev) => (areRowsEqual(prev, row) ? prev : row));
+      setData((prev) => (shallowEqualRow(prev, row) ? prev : row));
     } catch (err: any) {
-      const msg = String(err?.message || err || '');
-      if (msg.includes('no such column') || msg.includes('no such table')) {
+      if (isMissingSchemaError(err)) {
         setData(null);
       } else {
         console.error(`Error in useLiveRow("${tableName}", "${rowId}"):`, err);
@@ -663,8 +610,7 @@ export function useLiveField<
       const nextVal = row ? row[field] : undefined;
       setValue((prev) => (Object.is(prev, nextVal) ? prev : nextVal));
     } catch (err: any) {
-      const msg = String(err?.message || err || '');
-      if (msg.includes('no such column') || msg.includes('no such table')) {
+      if (isMissingSchemaError(err)) {
         setValue(undefined);
       } else {
         console.error(
@@ -781,8 +727,7 @@ export function useLiveInfiniteQuery<T = Record<string, unknown>>(
           setData(rows);
         }
       } catch (err: any) {
-        const msg = String(err?.message || err || '');
-        if (msg.includes('no such column') || msg.includes('no such table')) {
+        if (isMissingSchemaError(err)) {
           setData([]);
           setHasNextPage(false);
         } else {

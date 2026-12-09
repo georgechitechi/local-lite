@@ -9,7 +9,7 @@ import {
   verifyDummyPassword,
   verifyPassword,
 } from '../auth/local.js';
-import { timingSafeEqual } from '../keys/generator.js';
+import { timingSafeEqual } from '../utils/crypto.js';
 import { createSignedToken, verifySignedToken } from '../keys/signed-token.js';
 import { jsonError } from '../utils/http.js';
 import { generateUUID } from '../utils/uuid.js';

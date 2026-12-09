@@ -1,8 +1,8 @@
 import { describe, expectTypeOf, it } from 'vitest';
-import type { ActionRecord } from '../src/actions/types.js';
+import type { ActionRecord } from '../src/actions/index.js';
 import type { PreparedQuery, QueryBuilder } from '../src/core/query-builder.js';
-import type { KVStoreRecord } from '../src/kv-store/types.js';
-import type { SearchResult } from '../src/search/types.js';
+import type { KVStoreRecord } from '../src/kv-store/index.js';
+import type { SearchResult } from '../src/search/index.js';
 
 describe('public API type defaults', () => {
   it('uses unknown for untyped data returned by generic APIs', () => {

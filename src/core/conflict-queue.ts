@@ -5,6 +5,7 @@ import type {
   ConflictResolver,
   SyncOp,
 } from './types.js';
+import { parseJsonSafe } from '../utils/sql.js';
 import { generateUUID } from '../utils/uuid.js';
 
 export type ConflictQueueStatus = 'PENDING' | 'RESOLVED' | 'DISMISSED';
@@ -48,16 +49,6 @@ export type ManualConflictChoice =
 const CONFLICT_COLUMNS =
   'id, table_name, row_id, local_operation, remote_operation, local_row_json, local_payload_json, remote_payload_json, local_timestamp, remote_timestamp, status, resolution_choice, created_at, resolved_at';
 
-function parseJsonSafe(raw: unknown): Record<string, unknown> | null {
-  if (raw === null || raw === undefined) return null;
-  if (typeof raw === 'object') return raw as Record<string, unknown>;
-  try {
-    return JSON.parse(String(raw)) as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-}
-
 function mapConflictRow(r: Record<string, any>): ConflictQueueRecord {
   return {
     id: String(r.id),
@@ -65,9 +56,9 @@ function mapConflictRow(r: Record<string, any>): ConflictQueueRecord {
     rowId: String(r.row_id),
     localOperation: r.local_operation ? (r.local_operation as SyncOp) : null,
     remoteOperation: r.remote_operation as SyncOp,
-    localRow: parseJsonSafe(r.local_row_json),
-    localPayload: parseJsonSafe(r.local_payload_json),
-    remotePayload: parseJsonSafe(r.remote_payload_json),
+    localRow: parseJsonSafe(r.local_row_json, null),
+    localPayload: parseJsonSafe(r.local_payload_json, null),
+    remotePayload: parseJsonSafe(r.remote_payload_json, null),
     localTimestamp:
       r.local_timestamp != null ? Number(r.local_timestamp) : null,
     remoteTimestamp:

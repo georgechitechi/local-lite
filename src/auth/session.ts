@@ -1,6 +1,6 @@
 import { DBExecutable } from '../core/schema-manager.js';
 import { EventEmitter } from '../reactive/event-emitter.js';
-import { escapeIdentifier } from '../utils/sql.js';
+import { escapeIdentifier, parseJsonSafe } from '../utils/sql.js';
 import { generateUUID } from '../utils/uuid.js';
 
 export const DEFAULT_SESSIONS_TABLE = '_local_sessions';
@@ -52,23 +52,8 @@ export interface SessionManagerOptions {
 }
 
 export function mapSessionRow<TUser = any>(r: any): SessionRecord<TUser> {
-  let userData: TUser;
-  try {
-    userData =
-      typeof r.user_data === 'string' ? JSON.parse(r.user_data) : r.user_data;
-  } catch {
-    userData = r.user_data as TUser;
-  }
-
-  let metadata: Record<string, any> | null = null;
-  if (r.metadata) {
-    try {
-      metadata =
-        typeof r.metadata === 'string' ? JSON.parse(r.metadata) : r.metadata;
-    } catch {
-      metadata = null;
-    }
-  }
+  const userData = parseJsonSafe<TUser>(r.user_data, r.user_data as TUser);
+  const metadata = parseJsonSafe<Record<string, any> | null>(r.metadata, null);
 
   return {
     id: String(r.id),

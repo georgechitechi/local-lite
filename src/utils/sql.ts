@@ -48,3 +48,25 @@ export function extractDocumentId(
   }
   return String(id);
 }
+
+/** Splits an array into fixed-size chunks (useful for staying under SQLite's bind-parameter limit). */
+export function chunkArray<T>(items: T[], size = 500): T[][] {
+  if (!items || items.length === 0) return [];
+  if (items.length <= size) return [items];
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
+/** Parses a JSON string safely, passing through non-string objects or returning `fallback` on invalid input. */
+export function parseJsonSafe<T = any>(raw: unknown, fallback: T): T {
+  if (raw === null || raw === undefined || raw === '') return fallback;
+  if (typeof raw !== 'string') return raw as T;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}

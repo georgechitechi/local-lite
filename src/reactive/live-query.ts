@@ -19,7 +19,11 @@ export interface LiveFieldState<V> {
   error: Error | null;
 }
 
-function shallowEqualRow(a: unknown, b: unknown): boolean {
+/**
+ * Structural equality helper for two row objects, returning true if both have identical keys and Object.is values
+ * (and identical serialized values for nested objects/arrays).
+ */
+export function shallowEqualRow(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
   const objA = a as Record<string, unknown>;
@@ -29,14 +33,53 @@ function shallowEqualRow(a: unknown, b: unknown): boolean {
   if (keysA.length !== keysB.length) return false;
   for (let i = 0; i < keysA.length; i++) {
     const k = keysA[i];
-    if (
-      !Object.prototype.hasOwnProperty.call(objB, k) ||
-      !Object.is(objA[k], objB[k])
-    ) {
-      return false;
+    if (!Object.prototype.hasOwnProperty.call(objB, k)) return false;
+    const va = objA[k];
+    const vb = objB[k];
+    if (Object.is(va, vb)) continue;
+    if (va && vb && typeof va === 'object' && typeof vb === 'object') {
+      if (Array.isArray(va) !== Array.isArray(vb)) return false;
+      if (JSON.stringify(va) === JSON.stringify(vb)) continue;
     }
+    return false;
   }
   return true;
+}
+
+/**
+ * Coalesces bursts of change events into a single async refresh per microtask,
+ * with single-flight trailing re-execution.
+ */
+function createMicrotaskScheduler(
+  run: () => Promise<void>,
+  isActive: () => boolean,
+): () => void {
+  let scheduled = false;
+  let running = false;
+  let rerun = false;
+
+  return () => {
+    if (!isActive()) return;
+    if (running) {
+      rerun = true;
+      return;
+    }
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(async () => {
+      scheduled = false;
+      if (!isActive()) return;
+      running = true;
+      try {
+        do {
+          rerun = false;
+          await run();
+        } while (rerun && isActive());
+      } finally {
+        running = false;
+      }
+    });
+  };
 }
 
 /**
@@ -82,9 +125,6 @@ type Subscriber<T> = (state: LiveQueryState<T>) => void;
 interface SharedLiveQuery {
   state: LiveQueryState<unknown>;
   subscribers: Set<Subscriber<unknown>>;
-  scheduled: boolean;
-  running: boolean;
-  rerun: boolean;
   refresh: () => Promise<void>;
   schedule: () => void;
   dispose: () => void;
@@ -155,9 +195,6 @@ function createSharedQuery(
   const shared: SharedLiveQuery = {
     state: { data: [], loading: true, error: null },
     subscribers: new Set(),
-    scheduled: false,
-    running: false,
-    rerun: false,
     refresh: async () => {
       try {
         const rows = await client
@@ -187,32 +224,17 @@ function createSharedQuery(
       }
       for (const subscriber of shared.subscribers) subscriber(shared.state);
     },
-    schedule: () => {
-      if (shared.running || shared.scheduled) {
-        if (shared.running) shared.rerun = true;
-        return;
-      }
-      shared.scheduled = true;
-      queueMicrotask(async () => {
-        shared.scheduled = false;
-        if (shared.subscribers.size === 0) return;
-        shared.running = true;
-        try {
-          do {
-            shared.rerun = false;
-            await shared.refresh();
-          } while (shared.rerun && shared.subscribers.size > 0);
-        } finally {
-          shared.running = false;
-        }
-      });
-    },
+    schedule: () => {},
     dispose: () => {
       shared.unsubscribeTable?.();
       shared.unsubscribeReset?.();
       registry.delete(key);
     },
   };
+  shared.schedule = createMicrotaskScheduler(
+    shared.refresh,
+    () => shared.subscribers.size > 0,
+  );
 
   shared.unsubscribeTable = client.events.on(tableName, shared.schedule);
   shared.unsubscribeReset = client.events.on('reset', shared.schedule);
@@ -268,9 +290,6 @@ export function subscribeLiveQuery<T = Record<string, unknown>>(
 
   let active = true;
   let current: LiveQueryState<T> = { data: [], loading: true, error: null };
-  let scheduled = false;
-  let running = false;
-  let rerun = false;
 
   const refresh = async () => {
     try {
@@ -304,32 +323,7 @@ export function subscribeLiveQuery<T = Record<string, unknown>>(
     }
   };
 
-  /**
-   * Coalesces bursts of row-level change events (e.g. from applyDeltasLocally or insertMany)
-   * into a single SQLite refresh per microtask, with single-flight trailing re-execution.
-   */
-  const scheduleRefresh = () => {
-    if (!active) return;
-    if (running) {
-      rerun = true;
-      return;
-    }
-    if (scheduled) return;
-    scheduled = true;
-    queueMicrotask(async () => {
-      scheduled = false;
-      if (!active) return;
-      running = true;
-      try {
-        do {
-          rerun = false;
-          await refresh();
-        } while (rerun && active);
-      } finally {
-        running = false;
-      }
-    });
-  };
+  const scheduleRefresh = createMicrotaskScheduler(refresh, () => active);
 
   void refresh();
   const unsubTable = client.events.on(tableName, () => {
@@ -393,9 +387,6 @@ export function subscribeLiveRow<T = Record<string, unknown>>(
 ): { refresh: () => Promise<void>; dispose: () => void } {
   let active = true;
   let current: LiveRowState<T> = { data: null, loading: true, error: null };
-  let scheduled = false;
-  let running = false;
-  let rerun = false;
 
   const refresh = async () => {
     try {
@@ -421,28 +412,7 @@ export function subscribeLiveRow<T = Record<string, unknown>>(
     }
   };
 
-  const schedule = () => {
-    if (!active) return;
-    if (running) {
-      rerun = true;
-      return;
-    }
-    if (scheduled) return;
-    scheduled = true;
-    queueMicrotask(async () => {
-      scheduled = false;
-      if (!active) return;
-      running = true;
-      try {
-        do {
-          rerun = false;
-          await refresh();
-        } while (rerun && active);
-      } finally {
-        running = false;
-      }
-    });
-  };
+  const schedule = createMicrotaskScheduler(refresh, () => active);
 
   void refresh();
   const unsubRow = client.events.onRow(tableName, rowId, schedule);
@@ -479,9 +449,6 @@ export function subscribeLiveField<
     loading: true,
     error: null,
   };
-  let scheduled = false;
-  let running = false;
-  let rerun = false;
 
   const refresh = async () => {
     try {
@@ -508,28 +475,7 @@ export function subscribeLiveField<
     }
   };
 
-  const schedule = () => {
-    if (!active) return;
-    if (running) {
-      rerun = true;
-      return;
-    }
-    if (scheduled) return;
-    scheduled = true;
-    queueMicrotask(async () => {
-      scheduled = false;
-      if (!active) return;
-      running = true;
-      try {
-        do {
-          rerun = false;
-          await refresh();
-        } while (rerun && active);
-      } finally {
-        running = false;
-      }
-    });
-  };
+  const schedule = createMicrotaskScheduler(refresh, () => active);
 
   void refresh();
   const fieldName = String(field);
