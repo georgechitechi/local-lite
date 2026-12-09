@@ -26,7 +26,7 @@ describe('Client SDK codegen', () => {
     expect(code).toContain('body: string | null;');
     expect(code).toContain('tags: string[] | null;');
     expect(code).toContain('notes: {');
-    expect(code).toContain('create: <T = unknown>');
+    expect(code).toContain('create<T = unknown>(');
     expect(code).toContain('runCommand<T>("notes/create"');
     expect(code).toContain('lenses: {');
     expect(code).toContain('userNotes: {');

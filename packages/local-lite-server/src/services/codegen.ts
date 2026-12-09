@@ -153,7 +153,7 @@ export function generateClientCode(
     lines.push(`    ${mod}: {`);
     for (const c of cmds) {
       lines.push(
-        `      ${c}: <T = unknown>(args: Record<string, unknown> = {}, cmdOpts?: CommandRunOptions) => runCommand<T>("${mod}/${c}", args, cmdOpts),`,
+        `      ${c}<T = unknown>(args: Record<string, unknown> = {}, cmdOpts?: CommandRunOptions) { return runCommand<T>("${mod}/${c}", args, cmdOpts); },`,
       );
     }
     lines.push('    },');
@@ -164,13 +164,13 @@ export function generateClientCode(
     for (const [name] of lenses) {
       lines.push(`      ${name}: {`);
       lines.push(
-        `        pull: <T = Record<string, unknown>>(args: Record<string, unknown> = {}, since = 0) => pullLens<T>("${name}", args, since),`,
+        `        pull<T = Record<string, unknown>>(args: Record<string, unknown> = {}, since = 0) { return pullLens<T>("${name}", args, since); },`,
       );
       lines.push(
-        `        snapshot: <T = Record<string, unknown>>(args: Record<string, unknown> = {}) => snapshotLens<T>("${name}", args),`,
+        `        snapshot<T = Record<string, unknown>>(args: Record<string, unknown> = {}) { return snapshotLens<T>("${name}", args); },`,
       );
       lines.push(
-        `        subscribe: <T = unknown>(args: Record<string, unknown>, onDeltas: (data: T) => void, onError?: (err: unknown) => void, since = 0) => subscribeLens<T>("${name}", args, onDeltas, onError, since),`,
+        `        subscribe<T = unknown>(args: Record<string, unknown>, onDeltas: (data: T) => void, onError?: (err: unknown) => void, since = 0) { return subscribeLens<T>("${name}", args, onDeltas, onError, since); },`,
       );
       lines.push('      },');
     }
