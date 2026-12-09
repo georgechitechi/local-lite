@@ -145,7 +145,7 @@ function toGoogleUserId(info: any): string | null {
 export async function verifyOAuthToken(
   token: string,
 ): Promise<{ id: string } | null> {
-  if (!token || token.length < 16) return null;
+  if (!token || token.length < 16 || token.startsWith('lls_')) return null;
   const cached = tokenCache.get(token);
   if (cached && cached.expiresAt > Date.now()) return { id: cached.userId };
 

@@ -169,4 +169,85 @@ describe('Fine-grained row/field reactivity & structural sharing', () => {
     subList.dispose();
     await client.close();
   });
+
+  it('findById, findByIds, and subscribeLiveField project only selected columns while respecting soft deletes', async () => {
+    const db = new NodeSQLiteAdapter(new DatabaseSync(':memory:'));
+    const client = new LocalFirstClient({
+      local: db,
+      remote: new MemoryDemoRemoteAdapter(0),
+      network: new DefaultNetworkStatusProvider(false),
+      tables: ['items'],
+      autoSchema: true,
+      autoStart: false,
+      logger: false,
+    });
+    await client.initialize();
+
+    await client.insert('items', {
+      id: 'i-1',
+      title: 'Visible Item',
+      secret_blob: 'huge-unwanted-payload',
+      deleted: 0,
+    });
+    await client.insert('items', {
+      id: 'i-2',
+      title: 'Deleted Item',
+      secret_blob: 'deleted-payload',
+      deleted: 1,
+    });
+
+    const single = await client.findById<Record<string, unknown>>(
+      'items',
+      'i-1',
+      { select: ['title'] },
+    );
+    expect(single).toEqual({ title: 'Visible Item' });
+
+    const softDeletedHidden = await client.findById('items', 'i-2', {
+      select: ['title'],
+    });
+    expect(softDeletedHidden).toBeNull();
+
+    const softDeletedShown = await client.findById('items', 'i-2', {
+      includeDeleted: true,
+      select: ['title'],
+    });
+    expect(softDeletedShown).toEqual({ title: 'Deleted Item' });
+
+    const many = await client.findByIds<Record<string, unknown>>(
+      'items',
+      ['i-1', 'i-2'],
+      { select: ['id', 'title'] },
+    );
+    expect(many).toEqual([{ id: 'i-1', title: 'Visible Item' }]);
+
+    // Tables without a `deleted` column fall back cleanly when `select` is provided
+    await db.execute(
+      `CREATE TABLE plain_notes (id TEXT PRIMARY KEY, body TEXT, extra TEXT);`,
+    );
+    await db.execute(
+      `INSERT INTO plain_notes (id, body, extra) VALUES ('n-1', 'Hello', 'Secret');`,
+    );
+    expect(
+      await client.findById('plain_notes', 'n-1', { select: ['body'] }),
+    ).toEqual({ body: 'Hello' });
+    expect(
+      await client.findByIds('plain_notes', ['n-1'], { select: ['id', 'body'] }),
+    ).toEqual([{ id: 'n-1', body: 'Hello' }]);
+
+    const findByIdSpy = vi.spyOn(client, 'findById');
+    const seen: any[] = [];
+    const sub = subscribeLiveField(client, 'items', 'i-1', 'title', (s) => {
+      if (!s.loading) seen.push(s.value);
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(seen).toEqual(['Visible Item']);
+    expect(findByIdSpy).toHaveBeenCalledWith('items', 'i-1', {
+      select: ['title'],
+    });
+    findByIdSpy.mockRestore();
+
+    sub.dispose();
+    await client.close();
+  });
 });

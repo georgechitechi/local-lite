@@ -450,9 +450,14 @@ export function subscribeLiveField<
     error: null,
   };
 
+  const fieldName = String(field);
+
   const refresh = async () => {
     try {
-      const row = await client.findById<T>(tableName, rowId, options);
+      const row = await client.findById<T>(tableName, rowId, {
+        ...options,
+        select: [fieldName],
+      });
       if (!active) return;
       const nextVal = row ? row[field] : undefined;
       if (
@@ -478,7 +483,6 @@ export function subscribeLiveField<
   const schedule = createMicrotaskScheduler(refresh, () => active);
 
   void refresh();
-  const fieldName = String(field);
   const unsubField = client.events.onField(
     tableName,
     rowId,

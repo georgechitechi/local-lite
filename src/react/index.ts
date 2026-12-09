@@ -601,11 +601,17 @@ export function useLiveField<
       return;
     }
     try {
-      const row = await client.findById<T>(tableName, rowId, options);
-      if (row) {
-        queryCache.set(cacheKey, [row]);
-      } else {
+      const row = await client.findById<T>(tableName, rowId, {
+        ...options,
+        select: [fieldName],
+      });
+      if (!row) {
         queryCache.delete(cacheKey);
+      } else {
+        const cached = queryCache.get(cacheKey);
+        if (cached && cached.length > 0 && cached[0]) {
+          queryCache.set(cacheKey, [{ ...cached[0], [fieldName]: row[field] }]);
+        }
       }
       const nextVal = row ? row[field] : undefined;
       setValue((prev) => (Object.is(prev, nextVal) ? prev : nextVal));

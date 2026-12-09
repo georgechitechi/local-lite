@@ -63,8 +63,14 @@ to discard failed writes belong to the caller. The core does not inspect backend
 error codes to delete failed mutations. Conflict resolution and retry settings
 remain configurable; the existing default conflict strategy is last-write-wins.
 
-For an application-level upgrade checklist or AI-assisted code review (including `v3.0.0` breaking changes), see the
+For an application-level upgrade checklist or AI-assisted code review (including `v3.0.0` and `v4.0.0` breaking changes), see the
 [Breaking Changes and AI Code-Review Guide](./docs/breaking-changes.md).
+
+### What's new in 4.0.0
+
+- **Clean v4.0 API Revamp:** Consolidated overlapping APIs (`backupDatabase()` / `restoreDatabase()`, `useCloudBackup()`, `createSelfHostedStorage()`), dropped duplicate method/type aliases (`maxAgeMs`, `uuidv4`, `getAllTableNames`, `deleteBackup`, legacy PBKDF2-SHA512 shims), and removed legacy driver fallbacks in `ExpoSQLiteAdapter`, `LibSQLAdapter`, and `OpSQLiteAdapter`.
+- **SQL Pushdown & Projection Performance:** Explicit column projections across internal stores and auth lookups, optional `select` projection on `findById()`, `findByIds()`, and `search.query()`, single-column queries in `useLiveField()` / `subscribeLiveField()`, batched `IN (...)` search hydration, and zero-copy SQLite pushdown in `client.search.rebuildIndex(table)`.
+- **Lean Architecture & Security Hardening:** Shared `AsyncWriteQueue`, universal pure-`Uint8Array` Base64 (`crypto.ts`), symmetric PBKDF2 bounds (`100k–2M`) in `encryptBackupData()` / `decryptBackupData()`, fixed `useSyncStatus()` stale outbox clearing, and consolidated module layout (`kv-store`, `search`, `scheduler`, `keys`, `actions`).
 
 ### What's new in 3.4.0
 
