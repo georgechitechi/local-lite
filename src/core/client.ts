@@ -261,76 +261,6 @@ function shouldUseClientSideQuery(options?: QueryOptions): boolean {
   return hasFunctionFilter(options?.where);
 }
 
-function buildFindProjection(select?: string[], includeDeleted?: boolean) {
-  const requested = select ? Array.from(new Set(select.filter(Boolean))) : [];
-  if (requested.length === 0) {
-    return {
-      columnsSql: '*',
-      fallbackColumnsSql: null as string | null,
-      stripDeleted: false,
-    };
-  }
-  const requestedSql = requested.map(escapeIdentifier).join(', ');
-  const stripDeleted = !includeDeleted && !requested.includes('deleted');
-  return {
-    columnsSql: stripDeleted
-      ? `${requestedSql}, ${escapeIdentifier('deleted')}`
-      : requestedSql,
-    fallbackColumnsSql: stripDeleted ? requestedSql : null,
-    stripDeleted,
-  };
-}
-
-function stripSyntheticDeleted<T>(row: T, stripDeleted: boolean): T {
-  if (!stripDeleted || !row || typeof row !== 'object') return row;
-  const copy = { ...(row as Record<string, any>) };
-  delete copy.deleted;
-  return copy as T;
-}
-
-async function executeFindById<T>(
-  db: DBExecutable,
-  tableName: string,
-  id: string,
-  primaryKey: string,
-  hydrateRow: (t: string, r: any) => T,
-  options?: { includeDeleted?: boolean; select?: string[] },
-): Promise<T | null> {
-  const safeTable = escapeIdentifier(tableName);
-  const safePk = escapeIdentifier(primaryKey);
-  const includeDeleted = options?.includeDeleted;
-  const proj = buildFindProjection(options?.select, includeDeleted);
-  const runSelect = async (colsSql: string) =>
-    await db.execute(
-      `SELECT ${colsSql} FROM ${safeTable} WHERE ${safePk} = ? LIMIT 1`,
-      [id],
-    );
-  try {
-    let rows: any[];
-    try {
-      rows = await runSelect(proj.columnsSql);
-    } catch (err: any) {
-      if (
-        proj.fallbackColumnsSql &&
-        String(err?.message || err || '').includes('no such column')
-      ) {
-        rows = await runSelect(proj.fallbackColumnsSql);
-      } else {
-        throw err;
-      }
-    }
-    if (!rows || rows.length === 0) return null;
-    const row = hydrateRow(tableName, rows[0]);
-    if (!includeDeleted && isDeletedRecord(row)) return null;
-    return stripSyntheticDeleted(row, proj.stripDeleted);
-  } catch (err: any) {
-    const msg = String(err?.message || err || '');
-    if (msg.includes('no such table') || msg.includes('no such column'))
-      return null;
-    throw err;
-  }
-}
-
 async function executeFindByIds<T>(
   db: DBExecutable,
   tableName: string,
@@ -343,31 +273,41 @@ async function executeFindByIds<T>(
   const safeTable = escapeIdentifier(tableName);
   const safePk = escapeIdentifier(primaryKey);
   const includeDeleted = options?.includeDeleted;
-  const proj = buildFindProjection(options?.select, includeDeleted);
+  const requested = options?.select
+    ? Array.from(new Set(options.select.filter(Boolean)))
+    : [];
+  const requestedSql =
+    requested.length > 0 ? requested.map(escapeIdentifier).join(', ') : '*';
+  const stripDeleted =
+    requested.length > 0 && !includeDeleted && !requested.includes('deleted');
+  const columnsSql = stripDeleted
+    ? `${requestedSql}, ${escapeIdentifier('deleted')}`
+    : requestedSql;
   const runQuery = async (colsSql: string) => {
     const allRows: any[] = [];
     for (const chunk of chunkArray(ids, 500)) {
-      const placeholders = chunk.map(() => '?').join(', ');
+      const whereSql =
+        chunk.length === 1
+          ? `${safePk} = ? LIMIT 1`
+          : `${safePk} IN (${chunk.map(() => '?').join(', ')})`;
       const rows = await db.execute(
-        `SELECT ${colsSql} FROM ${safeTable} WHERE ${safePk} IN (${placeholders})`,
+        `SELECT ${colsSql} FROM ${safeTable} WHERE ${whereSql}`,
         chunk,
       );
-      if (rows && rows.length > 0) {
-        allRows.push(...rows);
-      }
+      if (rows && rows.length > 0) allRows.push(...rows);
     }
     return allRows;
   };
   try {
     let allRows: any[];
     try {
-      allRows = await runQuery(proj.columnsSql);
+      allRows = await runQuery(columnsSql);
     } catch (err: any) {
       if (
-        proj.fallbackColumnsSql &&
+        stripDeleted &&
         String(err?.message || err || '').includes('no such column')
       ) {
-        allRows = await runQuery(proj.fallbackColumnsSql);
+        allRows = await runQuery(requestedSql);
       } else {
         throw err;
       }
@@ -377,15 +317,38 @@ async function executeFindByIds<T>(
     const filtered = !includeDeleted
       ? hydrated.filter((r) => !isDeletedRecord(r))
       : hydrated;
-    return proj.stripDeleted
-      ? filtered.map((r) => stripSyntheticDeleted(r, true))
-      : filtered;
+    if (!stripDeleted) return filtered;
+    return filtered.map((r) => {
+      if (!r || typeof r !== 'object') return r;
+      const copy = { ...(r as Record<string, any>) };
+      delete copy.deleted;
+      return copy as T;
+    });
   } catch (err: any) {
     const msg = String(err?.message || err || '');
     if (msg.includes('no such table') || msg.includes('no such column'))
       return [];
     throw err;
   }
+}
+
+async function executeFindById<T>(
+  db: DBExecutable,
+  tableName: string,
+  id: string,
+  primaryKey: string,
+  hydrateRow: (t: string, r: any) => T,
+  options?: { includeDeleted?: boolean; select?: string[] },
+): Promise<T | null> {
+  const rows = await executeFindByIds<T>(
+    db,
+    tableName,
+    [id],
+    primaryKey,
+    hydrateRow,
+    options,
+  );
+  return rows[0] ?? null;
 }
 
 export class TransactionalClient {

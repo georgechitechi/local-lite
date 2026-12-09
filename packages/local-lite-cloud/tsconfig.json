@@ -14,13 +14,7 @@
       "node"
     ],
     "paths": {
-      "local-lite": ["../../dist/index.d.ts"],
-      "local-lite/auth": ["../../dist/auth/index.d.ts"],
-      "local-lite/auth/local": ["../../dist/auth/local/index.d.ts"],
-      "local-lite/keys": ["../../dist/keys/index.d.ts"],
-      "local-lite/schema/migrations": ["../../dist/schema/sqlMigrations.d.ts"],
-      "local-lite/server": ["../../dist/server/index.d.ts"],
-      "local-lite/*": ["../../dist/*/index.d.ts"]
+      "local-lite/server": ["../../dist/server/index.d.ts"]
     }
   },
   "include": [
