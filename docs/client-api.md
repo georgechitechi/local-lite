@@ -370,6 +370,10 @@ const lastSyncedAt = await client.getLastSyncedAt();
 await client.resetSyncCursor(); // Forces next pull to re-fetch all cloud data
 ```
 
+For retry and clear, omitting IDs selects all failed records; an empty ID array
+selects none. Their return values count records actually changed. Outbox deletion
+filters with an empty `rowIds` or `payloadIn` array match no records.
+
 ---
 
 ## 11. Action Outbox & Email Queue (`client.actions`)

@@ -1,6 +1,6 @@
 /// <reference types="node" />
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
 import { LocalFirstClient } from '../src/core/client.js';
 import { OutboxStore } from '../src/core/outbox-store.js';
@@ -147,6 +147,120 @@ describe('Real SQLite performance paths (node:sqlite)', () => {
 
     const counts = await OutboxStore.getCounts(db);
     expect(counts).toEqual({ pending: 3, failed: 2, processing: 0, total: 5 });
+  });
+
+  it('does not broaden outbox deletion when a filter is empty or invalid', async () => {
+    await client.insert('todos', { id: 'a', title: 'A' });
+    await client.insert('todos', { id: 'b', title: 'B' });
+    await client.deleteOutboxRecords([{ tableName: 'todos', rowIds: [] }]);
+    await client.deleteOutboxRecords([
+      { tableName: 'todos', payloadIn: { title: [] } },
+    ]);
+    await client.deleteOutboxRecords([{ tableName: '', operation: 'INSERT' }]);
+    await client.deleteOutboxRecords([{ tableName: 'todos', operation: '' }]);
+    await expect(
+      client.deleteOutboxRecords([
+        { tableName: 'todos', payloadIn: { 'invalid.field': ['A'] } },
+      ]),
+    ).rejects.toThrow('Invalid outbox payload field');
+    expect(await client.getOutboxRecords()).toHaveLength(2);
+    await client.deleteOutboxRecords([
+      { tableName: 'todos', rowIds: [], operation: 'INSERT' },
+      { tableName: 'todos', rowIds: ['a'] },
+    ]);
+    expect((await client.getOutboxRecords()).map((r) => r.rowId)).toEqual(['b']);
+  });
+
+  it('counts only failed outbox records actually retried or cleared', async () => {
+    await client.insert('todos', { id: 'a', title: 'A' });
+    await client.insert('todos', { id: 'b', title: 'B' });
+    await client.insert('todos', { id: 'c', title: 'C' });
+    const records = await client.getOutboxRecords();
+    const byRow = new Map(records.map((record) => [record.rowId, record.id]));
+    const a = byRow.get('a')!;
+    const b = byRow.get('b')!;
+    const c = byRow.get('c')!;
+    await OutboxStore.markFailed(db, [a, b], 'failed');
+
+    expect(await client.retryFailedMutations([])).toBe(0);
+    expect(await client.retryFailedMutations([a, a, c, 'missing'])).toBe(1);
+    expect(await client.clearFailedMutations([])).toBe(0);
+    expect(await client.clearFailedMutations([a, b, b, 'missing'])).toBe(1);
+    expect((await client.getOutboxRecords()).map((r) => r.rowId).sort()).toEqual([
+      'a',
+      'c',
+    ]);
+  });
+
+  it('propagates conflict lookup errors', async () => {
+    await expect(
+      OutboxStore.getActivePendingMap(
+        { execute: async () => { throw new Error('disk I/O error'); } },
+        ['a'],
+      ),
+    ).rejects.toThrow('disk I/O error');
+  });
+
+  it('rolls back a pull when the conflict lookup fails', async () => {
+    await client.insert('todos', { id: 'a', title: 'local' });
+    const prepare = raw.prepare.bind(raw);
+    const spy = vi.spyOn(raw, 'prepare').mockImplementation((sql) => {
+      if (sql.includes("FROM sync_outbox WHERE status != 'FAILED' AND row_id IN")) {
+        throw new Error('conflict lookup failed');
+      }
+      return prepare(sql);
+    });
+    try {
+      await expect(
+        client.syncWorker.applyDeltasLocally({
+          timestamp: 5000,
+          changes: [{
+            tableName: 'todos',
+            rowId: 'a',
+            operation: 'UPDATE',
+            payload: { title: 'remote' },
+          }],
+        }),
+      ).rejects.toThrow('conflict lookup failed');
+      expect(await client.findById('todos', 'a')).toMatchObject({ title: 'local' });
+      expect(await client.getLastSyncedAt()).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('isolates outside reads and CTE writes from a rolling-back transaction', async () => {
+    await db.execute('CREATE TABLE isolation_test (value TEXT)');
+    let start!: () => void;
+    let release!: () => void;
+    const started = new Promise<void>((resolve) => { start = resolve; });
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const transaction = db.transaction(async (tx) => {
+      await tx.execute("INSERT INTO isolation_test VALUES ('temporary')");
+      start();
+      await gate;
+      throw new Error('rollback');
+    });
+    const rolledBack = expect(transaction).rejects.toThrow('rollback');
+    await started;
+    let readFinished = false;
+    let writeFinished = false;
+    const read = db.execute('SELECT value FROM isolation_test').then((rows) => {
+      readFinished = true;
+      return rows;
+    });
+    const write = db.execute(
+      "WITH source(value) AS (SELECT 'persisted') INSERT INTO isolation_test SELECT value FROM source",
+    ).then(() => { writeFinished = true; });
+    await Promise.resolve();
+    expect(readFinished).toBe(false);
+    expect(writeFinished).toBe(false);
+    release();
+    await rolledBack;
+    expect(await read).toEqual([]);
+    await write;
+    expect(await db.execute('WITH x AS (SELECT value FROM isolation_test) SELECT * FROM x'))
+      .toEqual([{ value: 'persisted' }]);
   });
 
   it('getAllRecords filters, orders and paginates in SQL', async () => {

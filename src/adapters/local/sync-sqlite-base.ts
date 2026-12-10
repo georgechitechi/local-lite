@@ -1,6 +1,6 @@
 import { LocalDBAdapter, LocalTransaction } from './index.js';
 import { AsyncWriteQueue } from './queue.js';
-import { isReadQuery } from '../../utils/sql.js';
+import { isConcurrentReadQuery, isReadQuery } from '../../utils/sql.js';
 
 export interface SyncSqliteStatement {
   reader?: boolean;
@@ -16,7 +16,7 @@ export interface SyncSqliteDatabase<TStmt extends SyncSqliteStatement> {
 
 /**
  * Shared base adapter for synchronous SQLite drivers (`node:sqlite` and `better-sqlite3`):
- * provides a 250-entry LRU prepared-statement cache, lock-free read fast path,
+ * provides a 250-entry LRU prepared-statement cache, idle read fast path,
  * idle-queue synchronous write fast path, and serialized write/transaction queue.
  */
 export abstract class SyncSQLiteAdapterBase<
@@ -61,18 +61,20 @@ export abstract class SyncSQLiteAdapterBase<
   async execute(query: string, params: any[] = []): Promise<any[]> {
     const trimmed = query.trim();
 
-    if (isReadQuery(trimmed)) {
+    if (this.writeQueue.isIdle && isConcurrentReadQuery(trimmed)) {
       return this.getStatement(trimmed).all(...params);
     }
 
-    if (this.writeQueue.isIdle) {
+    if (this.writeQueue.isIdle && !isReadQuery(trimmed)) {
       const stmt = this.getStatement(trimmed);
       return stmt.reader ? stmt.all(...params) : [stmt.run(...params)];
     }
 
     return this.writeQueue.enqueue(async () => {
       const stmt = this.getStatement(trimmed);
-      return stmt.reader ? stmt.all(...params) : [stmt.run(...params)];
+      return stmt.reader || (stmt.reader === undefined && isReadQuery(trimmed))
+        ? stmt.all(...params)
+        : [stmt.run(...params)];
     });
   }
 
@@ -86,7 +88,8 @@ export abstract class SyncSQLiteAdapterBase<
           execute: async (q, p = []) => {
             const trimmed = q.trim();
             const stmt = this.getStatement(trimmed);
-            return stmt.reader || isReadQuery(trimmed)
+            return stmt.reader ||
+              (stmt.reader === undefined && isReadQuery(trimmed))
               ? stmt.all(...p)
               : [stmt.run(...p)];
           },

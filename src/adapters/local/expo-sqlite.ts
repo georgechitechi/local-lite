@@ -15,7 +15,7 @@ export interface ExpoDatabase {
 
 /**
  * Adapter for modern Expo SQLite (SDK 58+).
- * Reads bypass the write queue; writes and transactions serialize via AsyncWriteQueue.
+ * Reads, writes, and transactions serialize via AsyncWriteQueue.
  */
 export class ExpoSQLiteAdapter implements LocalDBAdapter {
   readonly supportsSqlPushdown = true;
@@ -41,11 +41,10 @@ export class ExpoSQLiteAdapter implements LocalDBAdapter {
 
   async execute(query: string, params: any[] = []): Promise<any[]> {
     const trimmed = query.trim();
-    if (isReadQuery(trimmed)) {
-      return this.db.getAllAsync(trimmed, params);
-    }
     return this.writeQueue.enqueue(() =>
-      this.runWrite(this.db, trimmed, params),
+      isReadQuery(trimmed)
+        ? this.db.getAllAsync(trimmed, params)
+        : this.runWrite(this.db, trimmed, params),
     );
   }
 

@@ -1,6 +1,6 @@
 import { LocalDBAdapter, LocalTransaction } from './index.js';
 import { AsyncWriteQueue } from './queue.js';
-import { isReadQuery } from '../../utils/sql.js';
+import { isConcurrentReadQuery } from '../../utils/sql.js';
 
 export interface SqlJsStatement {
   bind(values?: any[]): boolean;
@@ -34,7 +34,9 @@ export class SqlJsAdapter implements LocalDBAdapter {
 
   async execute(query: string, params: any[] = []): Promise<any[]> {
     const trimmed = query.trim();
-    if (isReadQuery(trimmed)) return this.executeDirect(trimmed, params);
+    if (this.writeQueue.isIdle && isConcurrentReadQuery(trimmed)) {
+      return this.executeDirect(trimmed, params);
+    }
     return this.writeQueue.enqueue(async () =>
       this.executeDirect(trimmed, params),
     );

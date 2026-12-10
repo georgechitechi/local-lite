@@ -8,6 +8,10 @@ Pruning uses a transaction to read SQLite's deleted-row count. When calling the
 low-level store methods with an execute-only object, use a transaction connection
 and avoid interleaving other writes on that connection.
 
+For the Node, better-sqlite3, sql.js, SQLite WASM, and Expo adapters, operations
+issued through the adapter wait for an active transaction. Inside a transaction
+callback, use its provided transaction object rather than the adapter itself.
+
 ---
 
 ## 1. Expo SQLite (`expo-sqlite`)

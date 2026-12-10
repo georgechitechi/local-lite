@@ -60,6 +60,11 @@ export function isReadQuery(sql: string): boolean {
   return READ_ONLY_PRAGMA_REGEX.test(sql) && !MUTATING_PRAGMA_REGEX.test(sql);
 }
 
+/** WITH statements can contain writes and must not bypass the write queue. */
+export function isConcurrentReadQuery(sql: string): boolean {
+  return isReadQuery(sql) && !/^WITH\b/i.test(sql);
+}
+
 /**
  * Extracts a required document/row ID from a record using primaryKey, an optional fallback ID, or `id`.
  */

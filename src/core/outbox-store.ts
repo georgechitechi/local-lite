@@ -181,39 +181,35 @@ export class OutboxStore {
   ): Promise<Map<string, OutboxRecord>> {
     const map = new Map<string, OutboxRecord>();
     if (rowIds && rowIds.length === 0) return map;
-    try {
-      const rows: any[] = [];
-      if (rowIds && rowIds.length > 0) {
-        const uniqueRowIds = Array.from(new Set(rowIds));
-        for (const chunk of chunkArray(uniqueRowIds)) {
-          const placeholders = chunk.map(() => '?').join(',');
-          const chunkRows = await tx.execute(
-            `SELECT ${OUTBOX_COLUMNS} FROM sync_outbox WHERE status != 'FAILED' AND row_id IN (${placeholders}) ORDER BY timestamp DESC`,
-            chunk,
-          );
-          if (chunkRows?.length) rows.push(...chunkRows);
-        }
-        rows.sort((a, b) => Number(b.timestamp) - Number(a.timestamp));
-      } else {
-        const allRows = await tx.execute(
-          `SELECT ${OUTBOX_COLUMNS} FROM sync_outbox WHERE status != 'FAILED' ORDER BY timestamp DESC`,
+    const rows: any[] = [];
+    if (rowIds && rowIds.length > 0) {
+      const uniqueRowIds = Array.from(new Set(rowIds));
+      for (const chunk of chunkArray(uniqueRowIds)) {
+        const placeholders = chunk.map(() => '?').join(',');
+        const chunkRows = await tx.execute(
+          `SELECT ${OUTBOX_COLUMNS} FROM sync_outbox WHERE status != 'FAILED' AND row_id IN (${placeholders}) ORDER BY timestamp DESC`,
+          chunk,
         );
-        if (allRows?.length) rows.push(...allRows);
+        if (chunkRows?.length) rows.push(...chunkRows);
       }
-      if (rows.length === 0) return map;
-
-      for (const r of rows) {
-        const record = mapOutboxRow(r);
-        const key = `${record.tableName}:${record.rowId}`;
-        // Preserve the latest record for each table_name:row_id
-        if (!map.has(key)) {
-          map.set(key, record);
-        }
-      }
-      return map;
-    } catch {
-      return map;
+      rows.sort((a, b) => Number(b.timestamp) - Number(a.timestamp));
+    } else {
+      const allRows = await tx.execute(
+        `SELECT ${OUTBOX_COLUMNS} FROM sync_outbox WHERE status != 'FAILED' ORDER BY timestamp DESC`,
+      );
+      if (allRows?.length) rows.push(...allRows);
     }
+    if (rows.length === 0) return map;
+
+    for (const r of rows) {
+      const record = mapOutboxRow(r);
+      const key = `${record.tableName}:${record.rowId}`;
+      // Preserve the latest record for each table_name:row_id
+      if (!map.has(key)) {
+        map.set(key, record);
+      }
+    }
+    return map;
   }
 
   /**
@@ -273,12 +269,25 @@ export class OutboxStore {
     const params: unknown[] = [];
 
     for (const clause of clauses) {
+      for (const field of Object.keys(clause.payloadIn ?? {})) {
+        if (!/^[A-Za-z0-9_]+$/.test(field)) {
+          throw new Error(`Invalid outbox payload field: ${field}`);
+        }
+      }
+      if (
+        (clause.rowIds && clause.rowIds.length === 0) ||
+        Object.values(clause.payloadIn ?? {}).some(
+          (values) => values.length === 0,
+        )
+      ) {
+        continue;
+      }
       const conditions: string[] = [];
-      if (clause.tableName) {
+      if (clause.tableName !== undefined) {
         conditions.push('table_name = ?');
         params.push(clause.tableName);
       }
-      if (clause.operation) {
+      if (clause.operation !== undefined) {
         conditions.push('operation = ?');
         params.push(clause.operation);
       }
@@ -289,7 +298,6 @@ export class OutboxStore {
         params.push(...clause.rowIds);
       }
       for (const [field, values] of Object.entries(clause.payloadIn ?? {})) {
-        if (!/^[A-Za-z0-9_]+$/.test(field) || values.length === 0) continue;
         conditions.push(
           `json_extract(CASE WHEN json_valid(payload) THEN payload ELSE '{}' END, ?) IN (${values.map(() => '?').join(',')})`,
         );
@@ -417,35 +425,7 @@ export class OutboxStore {
     db: LocalDBAdapter,
     ids?: string[],
   ): Promise<number> {
-    try {
-      if (ids && ids.length > 0) {
-        for (const chunk of chunkArray(ids)) {
-          const placeholders = chunk.map(() => '?').join(',');
-          await db.execute(
-            `UPDATE sync_outbox 
-             SET status = 'PENDING', retry_count = 0, last_error = NULL 
-             WHERE status = 'FAILED' AND id IN (${placeholders})`,
-            chunk,
-          );
-        }
-        return ids.length;
-      } else {
-        const rows = await db.execute(
-          `SELECT COUNT(*) AS count FROM sync_outbox WHERE status = 'FAILED'`,
-        );
-        const count = Number(
-          rows?.[0]?.count ?? (Array.isArray(rows) ? rows.length : 0),
-        );
-        if (count > 0) {
-          await db.execute(
-            `UPDATE sync_outbox SET status = 'PENDING', retry_count = 0, last_error = NULL WHERE status = 'FAILED'`,
-          );
-        }
-        return count;
-      }
-    } catch {
-      return 0;
-    }
+    return this.modifyFailed(db, ids, 'retry');
   }
 
   /**
@@ -455,31 +435,49 @@ export class OutboxStore {
     db: LocalDBAdapter,
     ids?: string[],
   ): Promise<number> {
-    try {
-      if (ids && ids.length > 0) {
-        for (const chunk of chunkArray(ids)) {
-          const placeholders = chunk.map(() => '?').join(',');
-          await db.execute(
-            `DELETE FROM sync_outbox WHERE status = 'FAILED' AND id IN (${placeholders})`,
-            chunk,
+    return this.modifyFailed(db, ids, 'clear');
+  }
+
+  private static async modifyFailed(
+    db: LocalDBAdapter,
+    ids: string[] | undefined,
+    operation: 'retry' | 'clear',
+  ): Promise<number> {
+    if (ids && ids.length === 0) return 0;
+    const chunks: Array<string[] | undefined> = ids
+      ? chunkArray([...new Set(ids)])
+      : [undefined];
+    return db.transaction(async (tx) => {
+      let count = 0;
+      for (const chunk of chunks) {
+        const filter = chunk
+          ? ` AND id IN (${chunk.map(() => '?').join(',')})`
+          : '';
+        const params = chunk ?? [];
+        const rows = await tx.execute(
+          `SELECT COUNT(*) AS count FROM sync_outbox WHERE status = 'FAILED'${filter}`,
+          params,
+        );
+        const rawCount = rows[0]?.count;
+        const matched = Number(rawCount);
+        if (rawCount == null || !Number.isSafeInteger(matched) || matched < 0) {
+          throw new Error(
+            'Unable to determine the number of failed outbox records.',
           );
         }
-        return ids.length;
-      } else {
-        const rows = await db.execute(
-          `SELECT COUNT(*) AS count FROM sync_outbox WHERE status = 'FAILED'`,
+        if (matched === 0) continue;
+        const statement =
+          operation === 'retry'
+            ? `UPDATE sync_outbox SET status = 'PENDING', retry_count = 0, last_error = NULL`
+            : `DELETE FROM sync_outbox`;
+        await tx.execute(
+          `${statement} WHERE status = 'FAILED'${filter}`,
+          params,
         );
-        const count = Number(
-          rows?.[0]?.count ?? (Array.isArray(rows) ? rows.length : 0),
-        );
-        if (count > 0) {
-          await db.execute(`DELETE FROM sync_outbox WHERE status = 'FAILED'`);
-        }
-        return count;
+        count += matched;
       }
-    } catch {
-      return 0;
-    }
+      return count;
+    });
   }
 
   /**

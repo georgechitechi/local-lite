@@ -1,3 +1,5 @@
+/// <reference types="node" />
+
 import { describe, it, expect, vi } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
 import {
@@ -8,11 +10,102 @@ import {
   NodeSQLiteAdapter,
   ExpoSQLiteAdapter,
   SqliteWasmAdapter,
+  type SqliteWasmExecOptions,
 } from '../src/adapters/local/index.js';
 import { detectSQLiteType } from '../src/core/schema-manager.js';
 import { KVStore } from '../src/kv-store/index.js';
 
 describe('Multi-Driver SQLite Adapters', () => {
+  it.each(['better-sqlite3', 'sql.js', 'sqlite-wasm', 'expo'])(
+    '%s serializes reads and CTE writes behind transactions',
+    async (driver) => {
+      const raw = new DatabaseSync(':memory:');
+      raw.exec('CREATE TABLE isolation_test (value TEXT)');
+      const all = (sql: string, params: any[] = []) =>
+        raw.prepare(sql).all(...params);
+      const adapter = driver === 'better-sqlite3'
+        ? new BetterSQLite3Adapter({
+            prepare: (sql: string) => {
+              const statement = raw.prepare(sql);
+              const reader = statement.columns().length > 0;
+              return {
+                reader,
+                all: (...params: any[]) => {
+                  if (!reader) throw new Error('Statement does not return rows');
+                  return statement.all(...params);
+                },
+                run: (...params: any[]) => statement.run(...params),
+              };
+            },
+          })
+        : driver === 'sql.js'
+          ? new SqlJsAdapter({
+              exec: (sql: string) => {
+                const rows = all(sql);
+                return rows.length
+                  ? [{ columns: Object.keys(rows[0]), values: rows.map(Object.values) }]
+                  : [];
+              },
+              run: (sql: string) => raw.exec(sql),
+            })
+          : driver === 'sqlite-wasm'
+            ? new SqliteWasmAdapter({
+                exec: (options: string | SqliteWasmExecOptions) =>
+                  typeof options === 'string'
+                    ? all(options)
+                    : all(options.sql, options.bind),
+              })
+            : new ExpoSQLiteAdapter({
+                getAllAsync: async (sql: string, params: any[]) => all(sql, params),
+                runAsync: async (sql: string, params: any[]) =>
+                  raw.prepare(sql).run(...params),
+                execAsync: async (sql: string) => raw.exec(sql),
+                withTransactionAsync: async (action: () => Promise<void>) => {
+                  raw.exec('BEGIN');
+                  try {
+                    await action();
+                    raw.exec('COMMIT');
+                  } catch (error) {
+                    raw.exec('ROLLBACK');
+                    throw error;
+                  }
+                },
+              });
+
+      let start!: () => void;
+      let release!: () => void;
+      const started = new Promise<void>((resolve) => { start = resolve; });
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      const transaction = adapter.transaction(async (tx) => {
+        await tx.execute("INSERT INTO isolation_test VALUES ('temporary')");
+        start();
+        await gate;
+        throw new Error('rollback');
+      });
+      const rolledBack = expect(transaction).rejects.toThrow('rollback');
+      try {
+        await started;
+        let finished = false;
+        const read = adapter.execute('SELECT value FROM isolation_test')
+          .then((rows) => { finished = true; return rows; });
+        const write = adapter.execute(
+          "WITH source(value) AS (SELECT 'persisted') INSERT INTO isolation_test SELECT value FROM source",
+        );
+        await Promise.resolve();
+        expect(finished).toBe(false);
+        release();
+        await rolledBack;
+        expect(await read).toEqual([]);
+        await write;
+        expect(await adapter.execute('SELECT value FROM isolation_test'))
+          .toEqual([{ value: 'persisted' }]);
+      } finally {
+        release();
+        raw.close();
+      }
+    },
+  );
+
   it.each(['sql.js', 'sqlite-wasm'])(
     '%s serializes pruning with other writes and transactions',
     async (driver) => {
@@ -48,8 +141,10 @@ describe('Multi-Driver SQLite Adapters', () => {
             run: (sql: string) => { raw.exec(sql); },
           })
         : new SqliteWasmAdapter({
-            exec: ({ sql, bind }: { sql: string; bind?: any[] }) =>
-              execute(sql, bind),
+            exec: (options: string | SqliteWasmExecOptions) =>
+              typeof options === 'string'
+                ? execute(options)
+                : execute(options.sql, options.bind),
           });
 
       try {

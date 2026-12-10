@@ -534,7 +534,11 @@ export class MockDB implements LocalDBAdapter {
       lowerQ.includes("status = 'failed'")
     ) {
       const rows = Array.from(this.getTable('sync_outbox').values());
-      const count = rows.filter((r) => r.status === 'FAILED').length;
+      const count = rows.filter(
+        (r) =>
+          r.status === 'FAILED' &&
+          (!lowerQ.includes('id in (') || params.includes(r.id)),
+      ).length;
       return [{ count }];
     }
 
@@ -567,7 +571,7 @@ export class MockDB implements LocalDBAdapter {
       const rows = Array.from(this.getTable('sync_outbox').values());
       for (const r of rows) {
         if (params && params.length > 0) {
-          if (params.includes(r.id)) {
+          if (r.status === 'FAILED' && params.includes(r.id)) {
             r.status = 'PENDING';
             r.retry_count = 0;
             r.last_error = null;
@@ -588,7 +592,9 @@ export class MockDB implements LocalDBAdapter {
     ) {
       if (params && params.length > 0) {
         for (const id of params) {
-          this.getTable('sync_outbox').delete(id);
+          if (this.getTable('sync_outbox').get(id)?.status === 'FAILED') {
+            this.getTable('sync_outbox').delete(id);
+          }
         }
       } else {
         const rows = Array.from(this.getTable('sync_outbox').values());
