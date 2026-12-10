@@ -1,5 +1,7 @@
 import { useRef, useCallback } from 'react';
 
+const MIN_RUN_INTERVAL_MS = 400;
+
 /**
  * Returns a stable trigger that coalesces bursts of calls into a single run of `fn`.
  * - Calls in the same tick collapse into one run scheduled on the next macrotask.
@@ -13,6 +15,7 @@ export function useCoalescedRunner(fn: () => Promise<void>): () => void {
     scheduled: false,
     running: false,
     rerun: false,
+    lastRunStartedAt: 0,
   });
 
   return useCallback(() => {
@@ -23,17 +26,28 @@ export function useCoalescedRunner(fn: () => Promise<void>): () => void {
     }
     if (s.scheduled) return;
     s.scheduled = true;
+    const wait = Math.max(
+      0,
+      s.lastRunStartedAt + MIN_RUN_INTERVAL_MS - Date.now(),
+    );
     setTimeout(async () => {
       s.scheduled = false;
       s.running = true;
       try {
         do {
           s.rerun = false;
+          s.lastRunStartedAt = Date.now();
           await fnRef.current();
+          if (s.rerun) {
+            const gap = s.lastRunStartedAt + MIN_RUN_INTERVAL_MS - Date.now();
+            if (gap > 0) {
+              await new Promise<void>((resolve) => setTimeout(resolve, gap));
+            }
+          }
         } while (s.rerun);
       } finally {
         s.running = false;
       }
-    }, 0);
+    }, wait);
   }, []);
 }

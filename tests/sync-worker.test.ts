@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { LocalFirstClient } from '../src/core/client.js';
 import { MemoryDemoRemoteAdapter } from '../src/adapters/remote/demo.js';
 import { DefaultNetworkStatusProvider } from '../src/adapters/network/index.js';
@@ -165,5 +165,63 @@ describe('SyncWorker & Conflict Resolution', () => {
     await new Promise((resolve) => setTimeout(resolve, 150));
     outbox = db.getAll('sync_outbox');
     expect(outbox).toHaveLength(0);
+  });
+});
+
+describe('pull pagination', () => {
+  let remote: MemoryDemoRemoteAdapter;
+  let client: LocalFirstClient;
+
+  beforeEach(async () => {
+    remote = new MemoryDemoRemoteAdapter(0);
+    client = new LocalFirstClient({
+      local: new MockDB(),
+      remote,
+      network: new DefaultNetworkStatusProvider(true),
+      autoStart: false,
+    });
+    await client.initialize();
+  });
+
+  afterEach(() => {
+    client.stop();
+  });
+
+  it('continues past an empty page when the cursor advances', async () => {
+    const fetch = vi
+      .spyOn(remote, 'fetchChanges')
+      .mockResolvedValueOnce({ timestamp: 100, changes: [], hasMore: true })
+      .mockResolvedValueOnce({
+        timestamp: 200,
+        changes: [
+          {
+            tableName: 'posts',
+            operation: 'INSERT',
+            rowId: 'visible-post',
+            payload: { title: 'Visible' },
+            timestamp: 200,
+          },
+        ],
+        hasMore: false,
+      });
+
+    await client.syncWorker.pullRemoteChanges();
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls.map((call) => call[0])).toEqual([0, 100]);
+    expect((await client.findById('posts', 'visible-post'))?.title).toBe(
+      'Visible',
+    );
+    expect(await client.syncWorker.getLastPulledTimestamp()).toBe(200);
+  });
+
+  it('stops pagination when an empty page does not advance the cursor', async () => {
+    const fetch = vi
+      .spyOn(remote, 'fetchChanges')
+      .mockResolvedValue({ timestamp: 0, changes: [], hasMore: true });
+
+    await client.syncWorker.pullRemoteChanges();
+
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

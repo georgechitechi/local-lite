@@ -772,7 +772,6 @@ export class SyncWorker {
           },
         );
 
-        const pageCount = deltas?.changes?.length || 0;
         if (deltas) {
           const filteredDeltas = this.shapeManager
             ? this.shapeManager.filterDeltas(deltas)
@@ -784,7 +783,7 @@ export class SyncWorker {
         }
 
         const hasMore = Boolean(deltas?.hasMore);
-        if (!hasMore || pageCount === 0) {
+        if (!hasMore) {
           break;
         }
         // Prevent infinite loop if a buggy adapter returns hasMore without advancing timestamp

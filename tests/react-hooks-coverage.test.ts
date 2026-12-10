@@ -83,6 +83,55 @@ function resetHooks() {
 
 const flush = () => new Promise((r) => setTimeout(r, 25));
 
+describe('coalesced runner', () => {
+  afterEach(() => {
+    resetHooks();
+    vi.useRealTimers();
+  });
+
+  it('limits run starts to 400ms apart and coalesces calls while waiting', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(10_000);
+    const { useCoalescedRunner } = await import('../src/react/runner.js');
+    const run = vi.fn(async () => {});
+    const trigger = useCoalescedRunner(run);
+
+    trigger();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(run).toHaveBeenCalledTimes(1);
+
+    trigger();
+    trigger();
+    await vi.advanceTimersByTimeAsync(399);
+    expect(run).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it('delays a trailing run requested while a run is in flight', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(10_000);
+    const { useCoalescedRunner } = await import('../src/react/runner.js');
+    let finish!: () => void;
+    const run = vi.fn().mockImplementationOnce(
+      () => new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    ).mockResolvedValue(undefined);
+    const trigger = useCoalescedRunner(run);
+
+    trigger();
+    await vi.advanceTimersByTimeAsync(0);
+    trigger();
+    trigger();
+    finish();
+    await vi.advanceTimersByTimeAsync(399);
+    expect(run).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('React hooks coverage', () => {
   let db: MockDB;
   let client: LocalFirstClient;
