@@ -95,6 +95,9 @@ export const config = defineSyncConfig({
 });
 ```
 
+The adapter orders pull pages by timestamp and primary key, including all rows
+that share a page-boundary timestamp before advancing to later timestamps.
+
 ---
 
 ## 2. Convex (Reactive Cloud Documents)
@@ -281,7 +284,9 @@ export const apiServer = createServer(
 For PostgreSQL-backed remote tables, `PostgresRemoteAdapter` applies incoming
 writes only when their `updated_at` timestamp is newer and reads in bounded
 pages (500 rows per table by default). Configure `pageSize` for a different
-page size up to 5,000 rows.
+page size up to 5,000 rows. A pull reads all pages from all configured tables
+before advancing its checkpoint; the resulting changes are held in memory
+until the pull completes.
 
 ---
 

@@ -2,6 +2,121 @@ import { describe, it, expect, vi } from 'vitest';
 import { SupabaseRemoteAdapter } from '../src/adapters/remote/supabase.js';
 
 describe('SupabaseRemoteAdapter', () => {
+  it('fetches all rows when a page boundary splits equal timestamps', async () => {
+    const rows = [
+      { id: 'c', org: 'one', updated_at: '2026-01-01T00:00:00.000001Z' },
+      { id: 'd', org: 'two', updated_at: '2026-01-01T00:00:00.000001Z' },
+      { id: 'e', org: 'one', updated_at: '2026-01-01T00:00:01.000000Z' },
+      { id: 'b', org: 'one', updated_at: '2026-01-01T00:00:00.000001Z' },
+      { id: 'a', org: 'one', updated_at: '2026-01-01T00:00:00.000001Z' },
+    ];
+    const client = {
+      from: () => ({
+        select: () => {
+          let selected = rows;
+          let limit = rows.length;
+          const order: Array<keyof (typeof rows)[number]> = [];
+          const query = {
+            eq(column: keyof (typeof rows)[number], value: string) {
+              selected = selected.filter((row) => row[column] === value);
+              return this;
+            },
+            gt(column: keyof (typeof rows)[number], value: string) {
+              selected = selected.filter((row) => row[column] > value);
+              return this;
+            },
+            order(column: keyof (typeof rows)[number]) {
+              order.push(column);
+              return this;
+            },
+            limit(value: number) {
+              limit = value;
+              return this;
+            },
+            then(
+              resolve: (result: { data: typeof rows; error: null }) => void,
+            ) {
+              const sorted = [...selected].sort((a, b) => {
+                for (const column of order) {
+                  if (a[column] < b[column]) return -1;
+                  if (a[column] > b[column]) return 1;
+                }
+                return 0;
+              });
+              return Promise.resolve({
+                data: sorted.slice(0, limit),
+                error: null,
+              }).then(resolve);
+            },
+          };
+          return query;
+        },
+      }),
+    };
+    const adapter = new SupabaseRemoteAdapter(client, {
+      tables: ['tasks'],
+      fetchLimit: 2,
+      logger: false,
+    });
+
+    const result = await adapter.fetchChanges(0, { org: 'one' });
+    expect(result.changes.map((change) => change.rowId)).toEqual([
+      'a',
+      'b',
+      'c',
+      'e',
+    ]);
+    expect(result.timestamp).toBe(Date.parse('2026-01-01T00:00:01.000Z'));
+  });
+
+  it('rejects a partial pull if a Supabase tie-page request fails', async () => {
+    let requests = 0;
+    const client = {
+      from: () => ({
+        select: () => {
+          const query = {
+            eq() {
+              return this;
+            },
+            gt() {
+              return this;
+            },
+            order() {
+              return this;
+            },
+            limit() {
+              return this;
+            },
+            then(
+              resolve: (result: {
+                data: Array<{ id: string; updated_at: string }> | null;
+                error: Error | null;
+              }) => void,
+            ) {
+              requests++;
+              return Promise.resolve(
+                requests === 1
+                  ? {
+                      data: [{ id: 'a', updated_at: '2026-01-01T00:00:00Z' }],
+                      error: null,
+                    }
+                  : { data: null, error: new Error('page failed') },
+              ).then(resolve);
+            },
+          };
+          return query;
+        },
+      }),
+    };
+    const adapter = new SupabaseRemoteAdapter(client, {
+      tables: ['tasks'],
+      fetchLimit: 1,
+      logger: false,
+    });
+
+    await expect(adapter.fetchChanges(0)).rejects.toThrow('page failed');
+  });
+
   it('pushes mutations as upserts and handles soft deletes (deleted: true)', async () => {
     const upsertSpy = vi.fn().mockResolvedValue({ error: null });
     const updateSpy = vi.fn().mockReturnValue({

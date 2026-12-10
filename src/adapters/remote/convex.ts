@@ -206,6 +206,7 @@ export class ConvexRemoteAdapter implements RemoteDBAdapter {
         return {
           timestamp: Number(res.timestamp || sinceTimestamp),
           changes: res.changes,
+          hasMore: res.hasMore,
         };
       }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SelfHostedRemoteAdapter } from '../src/adapters/remote/self-hosted.js';
+import { ConvexRemoteAdapter } from '../src/adapters/remote/convex.js';
 import {
   adaptSqlForPostgres,
   buildUpsertSql,
@@ -8,6 +9,57 @@ import {
 } from '../src/server/sqlDialect.js';
 
 describe('SQL dialect & SelfHostedRemoteAdapter coverage', () => {
+  it('does not acknowledge rejected or unconfirmed self-hosted operations', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ success: false }))
+      .mockResolvedValueOnce(
+        Response.json({ success: true, successfulIds: ['one'] }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          success: true,
+          successfulIds: ['one', 'two', 'unrelated'],
+          failedIds: ['two'],
+        }),
+      );
+    const adapter = new SelfHostedRemoteAdapter({
+      url: 'https://sync.example.com',
+      fetch: fetchMock,
+    });
+    const operations = [
+      { id: 'one', tableName: 'tasks', rowId: '1', operation: 'UPDATE' as const, timestamp: 1 },
+      { id: 'two', tableName: 'tasks', rowId: '2', operation: 'UPDATE' as const, timestamp: 2 },
+    ];
+
+    expect(await adapter.pushChanges(operations)).toMatchObject({
+      success: false,
+      successfulIds: [],
+      failedIds: ['one', 'two'],
+    });
+    expect(await adapter.pushChanges(operations)).toMatchObject({
+      success: false,
+      successfulIds: ['one'],
+      failedIds: ['two'],
+    });
+    expect(await adapter.pushChanges(operations)).toMatchObject({
+      success: false,
+      successfulIds: ['one'],
+      failedIds: ['two'],
+    });
+  });
+
+  it('preserves the Convex pagination flag', async () => {
+    const adapter = new ConvexRemoteAdapter({
+      query: async () => ({ timestamp: 100, changes: [], hasMore: true }),
+    });
+    expect(await adapter.fetchChanges(0)).toEqual({
+      timestamp: 100,
+      changes: [],
+      hasMore: true,
+    });
+  });
+
   it('handles MySQL and Postgres quoting, upsert SQL, token rewriting, and DDL adaptation', () => {
     expect(quoteIdent('users', 'mysql')).toBe('`users`');
     expect(quoteIdent('users', 'postgres')).toBe('"users"');

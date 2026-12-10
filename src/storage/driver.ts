@@ -59,10 +59,42 @@ export class NodeFileDriver implements FileDriver {
   }
 
   private async getResolvedPath(key: string): Promise<string> {
-    const { path } = await this.getFs();
-    // sanitize key to prevent directory traversal
+    const { fs, path } = await this.getFs();
+    if (path.posix.isAbsolute(key) || path.win32.parse(key).root) {
+      throw new Error('Blob key must be a relative path.');
+    }
     const safeKey = key.replace(/\.\./g, '_');
-    return path.resolve(this.baseDir, safeKey);
+    const baseDir = path.resolve(this.baseDir);
+    const filePath = path.resolve(baseDir, safeKey);
+    const relative = path.relative(baseDir, filePath);
+    if (
+      !relative ||
+      relative === '..' ||
+      relative.startsWith(`..${path.sep}`) ||
+      path.isAbsolute(relative)
+    ) {
+      throw new Error('Blob key must resolve within the storage directory.');
+    }
+    let current = baseDir;
+    for (const component of relative.split(path.sep)) {
+      current = path.join(current, component);
+      try {
+        const stat = await fs.lstat(current);
+        if (stat.isSymbolicLink()) {
+          throw new Error('Blob key must not traverse symbolic links.');
+        }
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          'code' in error &&
+          error.code === 'ENOENT'
+        ) {
+          break;
+        }
+        throw error;
+      }
+    }
+    return filePath;
   }
 
   async write(key: string, data: Uint8Array): Promise<string> {

@@ -43,10 +43,6 @@ export class PostgresRemoteAdapter implements RemoteDBAdapter {
   private updatedAtColumn: string;
   private schema: string;
   private pageSize: number;
-  private pullPositions = new Map<
-    string,
-    { timestamp: number; rowId: string }
-  >();
   private syncScope?:
     | Record<string, unknown>
     | (() => Record<string, unknown> | Promise<Record<string, unknown>>);
@@ -73,7 +69,6 @@ export class PostgresRemoteAdapter implements RemoteDBAdapter {
       | (() => Record<string, any> | Promise<Record<string, any>>),
   ): void {
     this.syncScope = scope;
-    this.pullPositions.clear();
   }
 
   async pushChanges(
@@ -149,77 +144,69 @@ export class PostgresRemoteAdapter implements RemoteDBAdapter {
 
     const changes: DeltaChange[] = [];
     let maxTimestamp = sinceTimestamp;
-    let hasMore = false;
     const tsCol = escapeIdentifier(this.updatedAtColumn);
 
     for (const table of this.tables) {
       const tableRef = this.qualTable(table);
-      const position = this.pullPositions.get(table);
-      const params: unknown[] = [];
-      const whereParts: string[] = [];
-      if (position) {
-        params.push(position.timestamp, position.timestamp, position.rowId);
-        whereParts.push(
-          `(${tsCol} > $1 OR (${tsCol} = $2 AND ${escapeIdentifier(this.primaryKey)} > $3))`,
-        );
-      } else {
-        params.push(sinceTimestamp);
-        whereParts.push(`${tsCol} > $1`);
-      }
+      let position: { timestamp: number; rowId: string } | undefined;
+      while (true) {
+        const params: unknown[] = [];
+        const whereParts: string[] = [];
+        if (position) {
+          params.push(position.timestamp, position.timestamp, position.rowId);
+          whereParts.push(
+            `(${tsCol} > $1 OR (${tsCol} = $2 AND ${escapeIdentifier(this.primaryKey)} > $3))`,
+          );
+        } else {
+          params.push(sinceTimestamp);
+          whereParts.push(`${tsCol} > $1`);
+        }
 
-      if (resolvedScope && typeof resolvedScope === 'object') {
-        for (const [k, v] of Object.entries(resolvedScope)) {
-          if (v !== undefined) {
-            params.push(v);
-            whereParts.push(`${escapeIdentifier(k)} = $${params.length}`);
+        if (resolvedScope && typeof resolvedScope === 'object') {
+          for (const [k, v] of Object.entries(resolvedScope)) {
+            if (v !== undefined) {
+              params.push(v);
+              whereParts.push(`${escapeIdentifier(k)} = $${params.length}`);
+            }
           }
         }
-      }
 
-      const pkCol = escapeIdentifier(this.primaryKey);
-      const orderBy = `ORDER BY ${tsCol} ASC, ${pkCol} ASC LIMIT $${params.length + 1}`;
-      params.push(this.pageSize + 1);
-      const sql = `SELECT * FROM ${tableRef} WHERE ${whereParts.join(' AND ')} ${orderBy}`;
-      const res = await this.executor.query(sql, params);
-      const rows = res.rows ?? [];
-      const tableHasMore = rows.length > this.pageSize;
-      hasMore ||= tableHasMore;
-      const pageRows = tableHasMore ? rows.slice(0, this.pageSize) : rows;
-      for (const row of pageRows) {
-        const ts = Number(row?.[this.updatedAtColumn]) || Date.now();
-        if (ts > maxTimestamp) maxTimestamp = ts;
-        const isDeleted =
-          row?.deleted === true ||
-          row?.deleted === 1 ||
-          row?.deleted === 'true';
-        changes.push({
-          tableName: table,
-          rowId: String(row?.[this.primaryKey] ?? ''),
-          operation: isDeleted ? 'DELETE' : 'UPDATE',
-          payload: isDeleted ? null : row,
-          timestamp: ts,
-        });
-      }
-      if (tableHasMore && pageRows.length > 0) {
-        const last = pageRows[pageRows.length - 1];
-        this.pullPositions.set(table, {
-          timestamp: Number(last?.[this.updatedAtColumn]) || maxTimestamp,
-          rowId: String(last?.[this.primaryKey] ?? ''),
-        });
-      } else {
-        this.pullPositions.delete(table);
+        const pkCol = escapeIdentifier(this.primaryKey);
+        const orderBy = `ORDER BY ${tsCol} ASC, ${pkCol} ASC LIMIT $${params.length + 1}`;
+        params.push(this.pageSize + 1);
+        const sql = `SELECT * FROM ${tableRef} WHERE ${whereParts.join(' AND ')} ${orderBy}`;
+        const res = await this.executor.query(sql, params);
+        const rows = res.rows ?? [];
+        const tableHasMore = rows.length > this.pageSize;
+        const pageRows = tableHasMore ? rows.slice(0, this.pageSize) : rows;
+        for (const row of pageRows) {
+          const ts = Number(row?.[this.updatedAtColumn]) || Date.now();
+          if (ts > maxTimestamp) maxTimestamp = ts;
+          const isDeleted =
+            row?.deleted === true ||
+            row?.deleted === 1 ||
+            row?.deleted === 'true';
+          changes.push({
+            tableName: table,
+            rowId: String(row?.[this.primaryKey] ?? ''),
+            operation: isDeleted ? 'DELETE' : 'UPDATE',
+            payload: isDeleted ? null : row,
+            timestamp: ts,
+          });
+        }
+        if (tableHasMore && pageRows.length > 0) {
+          const last = pageRows[pageRows.length - 1];
+          position = {
+            timestamp: Number(last?.[this.updatedAtColumn]) || maxTimestamp,
+            rowId: String(last?.[this.primaryKey] ?? ''),
+          };
+        } else {
+          break;
+        }
       }
     }
 
-    if (!hasMore) {
-      this.pullPositions.clear();
-      return { timestamp: maxTimestamp, changes, hasMore: false };
-    }
-    // While additional pages remain, keep the durable checkpoint at `sinceTimestamp`
-    // so a restart mid-pagination cannot skip unfinished tables, and advance in-memory
-    // pagination via `pullPositions`.
-    const safeTimestamp = Math.max(sinceTimestamp, maxTimestamp);
-    return { timestamp: safeTimestamp, changes, hasMore: true };
+    return { timestamp: maxTimestamp, changes, hasMore: false };
   }
 
   subscribeToLiveChanges(

@@ -184,9 +184,31 @@ export class SelfHostedRemoteAdapter implements RemoteDBAdapter {
     }
 
     const data = await response.json();
+    const reportedSuccesses = Array.isArray(data.successfulIds)
+      ? new Set(data.successfulIds)
+      : undefined;
+    const reportedFailures = Array.isArray(data.failedIds)
+      ? new Set(data.failedIds)
+      : new Set();
+    const successfulIds: string[] = [];
+    const failedIds: string[] = [];
+    for (const op of operations) {
+      if (
+        !reportedFailures.has(op.id) &&
+        (reportedSuccesses
+          ? reportedSuccesses.has(op.id)
+          : data.success !== false)
+      ) {
+        successfulIds.push(op.id);
+      } else {
+        failedIds.push(op.id);
+      }
+    }
     return {
-      success: true,
-      successfulIds: data.successfulIds ?? operations.map((op) => op.id),
+      success: data.success !== false && failedIds.length === 0,
+      successfulIds,
+      failedIds,
+      errors: data.errors,
     };
   }
 

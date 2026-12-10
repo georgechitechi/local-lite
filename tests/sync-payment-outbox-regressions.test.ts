@@ -21,6 +21,60 @@ import {
 } from '../src/server/index.js';
 
 describe('Sync, Payment, Outbox & LiveQuery Regressions', () => {
+  it('pulls all Postgres pages across tables before advancing the checkpoint', async () => {
+    const tables: Record<string, Array<{ id: string; updated_at: number }>> = {
+      tasks: ['a', 'b', 'c'].map((id) => ({ id, updated_at: 100 })),
+      notes: [{ id: 'later', updated_at: 1000 }],
+    };
+    const adapter = new PostgresRemoteAdapter({
+      tables: ['tasks', 'notes'],
+      pageSize: 1,
+      executor: {
+        async query<T>(sql: string, params: unknown[] = []) {
+          const table = sql.includes('"tasks"') ? 'tasks' : 'notes';
+          const rows = tables[table].filter((row) =>
+            sql.includes(' OR ')
+              ? row.updated_at > Number(params[0]) ||
+                (row.updated_at === Number(params[1]) &&
+                  row.id > String(params[2]))
+              : row.updated_at > Number(params[0]),
+          );
+          return { rows: rows.slice(0, Number(params.at(-1))) as T[] };
+        },
+      },
+    });
+
+    const result = await adapter.fetchChanges(0);
+    expect(result.changes.map((change) => change.rowId)).toEqual([
+      'a',
+      'b',
+      'c',
+      'later',
+    ]);
+    expect(result.timestamp).toBe(1000);
+    expect(result.hasMore).toBe(false);
+  });
+
+  it('rejects a partial Postgres pull when a later page fails', async () => {
+    let queries = 0;
+    const adapter = new PostgresRemoteAdapter({
+      tables: ['tasks'],
+      pageSize: 1,
+      executor: {
+        async query<T>() {
+          if (++queries > 1) throw new Error('database unavailable');
+          return {
+            rows: [
+              { id: 'a', updated_at: 100 },
+              { id: 'b', updated_at: 100 },
+            ] as T[],
+          };
+        },
+      },
+    });
+    await expect(adapter.fetchChanges(0)).rejects.toThrow('database unavailable');
+  });
+
   it('P0-1 & P1-1: PostgresRemoteAdapter qualifies updated_at in ON CONFLICT WHERE and uses LIMIT pageSize + 1', async () => {
     const queries: Array<{ sql: string; params: unknown[] }> = [];
     const adapter = new PostgresRemoteAdapter({

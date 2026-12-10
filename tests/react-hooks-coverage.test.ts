@@ -156,6 +156,20 @@ describe('React hooks coverage', () => {
     client.stop();
   });
 
+  it('does not share cached results between different custom queries', async () => {
+    const first = vi.fn(async () => [{ id: 'first' }]);
+    const second = vi.fn(async () => [{ id: 'second' }]);
+
+    useLiveQuery(client, 'todos', first);
+    useLiveQuery(client, 'todos', second);
+    await flush();
+
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(hookState.states[0]).toEqual([{ id: 'first' }]);
+    expect(hookState.states[2]).toEqual([{ id: 'second' }]);
+  });
+
   it('resolves themes and runs live query, row, multi-query, infinite, mutation, and maintenance hooks', async () => {
     expect(resolveSyncTheme('light').isDark).toBe(false);
     expect(resolveSyncTheme('dark').isDark).toBe(true);

@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -82,6 +82,38 @@ describe('Core utilities, drivers, network & adapter resolution', () => {
       await nodeDriver.delete('sub/file.bin');
       await nodeDriver.delete('missing.bin');
       expect(await nodeDriver.exists('sub/file.bin')).toBe(false);
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects absolute keys and symbolic links outside the blob directory', async () => {
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), 'local-lite-path-'));
+    try {
+      const base = path.join(tempDir, 'blobs');
+      const outside = path.join(tempDir, 'outside');
+      await mkdir(base);
+      await mkdir(outside);
+      await symlink(outside, path.join(base, 'link'), 'junction');
+      const driver = new NodeFileDriver(base);
+      const bytes = new Uint8Array([1]);
+
+      for (const key of [
+        path.join(outside, 'file.bin'),
+        '/absolute/file.bin',
+        'C:\\outside\\file.bin',
+        'C:relative.bin',
+        '\\\\server\\share\\file.bin',
+        'link/file.bin',
+      ]) {
+        await expect(driver.write(key, bytes)).rejects.toThrow();
+        await expect(driver.read(key)).rejects.toThrow();
+        await expect(driver.exists(key)).rejects.toThrow();
+        await expect(driver.delete(key)).rejects.toThrow();
+      }
+
+      await driver.write('nested/file.bin', bytes);
+      expect(await driver.read('nested/file.bin')).toEqual(bytes);
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }

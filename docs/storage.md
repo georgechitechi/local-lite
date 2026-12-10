@@ -22,6 +22,10 @@ In local-first applications, large files like inspection photos, tenant contract
 and `Paths` APIs from `expo-file-system`. Older `FileSystem` module APIs and the
 `fileSystem` constructor option are no longer supported.
 
+`NodeFileDriver` accepts relative blob keys only and rejects symbolic links
+within its storage directory. Keep that directory writable only by trusted
+processes; path checks cannot prevent concurrent filesystem changes.
+
 ---
 
 ## 1. Supabase Storage Setup

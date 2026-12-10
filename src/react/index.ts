@@ -61,6 +61,7 @@ const inFlightQueries = new Map<string, Promise<any>>();
 const tableVersions = new WeakMap<object, Map<string, number>>();
 const clientIds = new WeakMap<object, number>();
 let nextClientId = 1;
+let nextCustomQueryId = 1;
 
 function getClientScope(client: LocalFirstClient | null | undefined): string {
   if (!client) return 'no-client';
@@ -191,11 +192,15 @@ export function useLiveQuery<T = Record<string, unknown>>(
   tableName: string,
   queryOrOptions?: LiveQueryFn<T> | QueryOptions,
 ): { data: T[]; refetch: () => Promise<void>; loading: boolean } {
+  const customQueryId = useRef<number | null>(null);
+  if (customQueryId.current === null) {
+    customQueryId.current = nextCustomQueryId++;
+  }
   const queryKey =
     typeof queryOrOptions === 'object' && queryOrOptions !== null
       ? JSON.stringify(queryOrOptions)
       : typeof queryOrOptions === 'function'
-        ? 'custom'
+        ? `custom:${customQueryId.current}`
         : 'all';
   const cacheKey = getScopedCacheKey(client, `${tableName}:${queryKey}`);
 

@@ -482,10 +482,10 @@ export class SupabaseRemoteAdapter implements RemoteDBAdapter {
       const isTableScoped =
         !this.scopedTables || this.scopedTables.includes(table);
       const tableChanges: DeltaChange[] = [];
-      let hasMore = true;
       let currentSinceIso = sinceIso;
+      let sameTimestampPosition: { timestamp: string; id: string } | undefined;
 
-      while (hasMore) {
+      while (true) {
         let query = client.from(table).select('*');
 
         if (isTableScoped && scope && typeof scope === 'object') {
@@ -500,12 +500,19 @@ export class SupabaseRemoteAdapter implements RemoteDBAdapter {
           }
         }
 
-        if (currentSinceIso) {
+        if (sameTimestampPosition) {
+          query = query
+            .eq(this.updatedAtColumn, sameTimestampPosition.timestamp)
+            .gt(this.primaryKey, sameTimestampPosition.id);
+        } else if (currentSinceIso) {
           query = query.gt(this.updatedAtColumn, currentSinceIso);
         }
 
         if (typeof query.order === 'function') {
           query = query.order(this.updatedAtColumn, { ascending: true });
+        }
+        if (typeof query.order === 'function') {
+          query = query.order(this.primaryKey, { ascending: true });
         }
 
         if (typeof query.limit === 'function') {
@@ -517,43 +524,52 @@ export class SupabaseRemoteAdapter implements RemoteDBAdapter {
           throw error;
         }
 
-        if (data && Array.isArray(data) && data.length > 0) {
-          for (const row of data) {
-            const isSoftDeleted = this.isSoftDeleted(row);
-            const operation: SyncOp = isSoftDeleted ? 'DELETE' : 'UPDATE';
-            const rowTime = row[this.updatedAtColumn]
-              ? new Date(row[this.updatedAtColumn]).getTime()
-              : Date.now();
+        const page = Array.isArray(data) ? data : [];
+        for (const row of page) {
+          const isSoftDeleted = this.isSoftDeleted(row);
+          const operation: SyncOp = isSoftDeleted ? 'DELETE' : 'UPDATE';
+          const rowTime = row[this.updatedAtColumn]
+            ? new Date(row[this.updatedAtColumn]).getTime()
+            : Date.now();
 
-            tableChanges.push({
-              tableName: table,
-              operation,
-              rowId: String(row[this.primaryKey]),
-              payload: isSoftDeleted ? null : row,
-              timestamp: rowTime,
-            });
-          }
-
-          // Stop paging if unpaginated query or fewer rows than limit returned
-          if (
-            typeof query.limit !== 'function' ||
-            data.length < this.fetchLimit
-          ) {
-            hasMore = false;
-          } else {
-            const lastRow = data[data.length - 1];
-            const nextIso = lastRow[this.updatedAtColumn]
-              ? new Date(lastRow[this.updatedAtColumn]).toISOString()
-              : null;
-            if (nextIso && nextIso !== currentSinceIso) {
-              currentSinceIso = nextIso;
-            } else {
-              hasMore = false;
-            }
-          }
-        } else {
-          hasMore = false;
+          tableChanges.push({
+            tableName: table,
+            operation,
+            rowId: String(row[this.primaryKey]),
+            payload: isSoftDeleted ? null : row,
+            timestamp: rowTime,
+          });
         }
+
+        if (
+          page.length === 0 ||
+          (typeof query.limit === 'function' && page.length < this.fetchLimit)
+        ) {
+          if (!sameTimestampPosition) break;
+          currentSinceIso = sameTimestampPosition.timestamp;
+          sameTimestampPosition = undefined;
+          continue;
+        }
+        if (typeof query.limit !== 'function') break;
+
+        const lastRow = page[page.length - 1];
+        const timestamp = lastRow[this.updatedAtColumn];
+        const id = lastRow[this.primaryKey];
+        if (
+          typeof timestamp !== 'string' ||
+          !Number.isFinite(Date.parse(timestamp)) ||
+          id === null ||
+          id === undefined ||
+          String(id) === '' ||
+          (sameTimestampPosition &&
+            timestamp === sameTimestampPosition.timestamp &&
+            String(id) === sameTimestampPosition.id)
+        ) {
+          throw new Error(
+            `Supabase pagination could not advance for table "${table}".`,
+          );
+        }
+        sameTimestampPosition = { timestamp, id: String(id) };
       }
 
       return tableChanges;
