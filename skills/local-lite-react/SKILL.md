@@ -1,6 +1,6 @@
 ---
 name: local-lite-react
-description: Master reactive patterns, hooks, live queries, and optimistic state in React and React Native with local-lite. Use when writing useLiveQuery, useSyncStatus, useLocalAuth, useKVStore, useSearch, useQueryBuilder, or optimizing component re-renders.
+description: Master reactive patterns, hooks, live queries, and optimistic state in React and React Native with local-lite. Use when writing useLiveQuery, useSyncStatus, useLocalAuth, useKVStore, useSearch, or optimizing component re-renders.
 ---
 
 # local-lite React & React Native Integration
@@ -13,25 +13,23 @@ Comprehensive guide to building reactive, offline-first user interfaces using `l
 
 | Hook | Purpose |
 | :--- | :--- |
-| `useLiveQuery(client, sql, params, deps)` | Reactive SQLite query with structural sharing (`reconcileRows`). Auto-re-runs when relevant tables mutate. |
+| `useLiveQuery(client, table, optionsOrQuery)` | Reactive table query with structural sharing (`reconcileRows`); accepts query options or a callback. |
 | `useLiveRow(client, table, rowId)` | O(1) reactive subscription to a single row by primary key. |
 | `useLiveField(client, table, rowId, field)` | O(1) single-field subscription with a 0-SQL event-payload fast path on updates. |
 | `useSyncStatus(client)` | Tracks online/offline status, sync worker state, and outbox changes. |
 | `useLocalAuth(client.auth)` | Manages zero-backend SQLite authentication, user profiles, and sessions. |
 | `useKVStore(client, key, default)` | Reactive key-value store for preferences and application state. |
-| `useEncryptedKV(client.kvStore, key, pass)` | End-to-end encrypted secret preferences with AES-256-GCM. |
 | `useSearch(client, ftsTable, query)` | Real-time full-text search powered by SQLite FTS5. |
-| `useQueryBuilder(client, table, filter)` | Declarative MongoDB-style query filters. |
 | `useCloudBackup(backupClient, db)` | Cloud backups (OneDrive / Google Drive) with live progress. |
 
 ---
 
 ## 2. Live Queries (`useLiveQuery`)
 
-`useLiveQuery` executes raw SQLite queries and re-runs them reactively when affected tables change:
+`useLiveQuery` watches a table and re-runs its query when that table changes:
 
 ```tsx
-import React, { useMemo } from 'react';
+import React from 'react';
 import { FlatList, Text, View } from 'react-native';
 import { useLiveQuery } from 'local-lite/react';
 import type { LocalFirstClient } from 'local-lite';
@@ -43,17 +41,13 @@ interface Todo {
 }
 
 export function TodoList({ client, projectId }: { client: LocalFirstClient; projectId: string }) {
-  // Always memoize params to prevent unnecessary query executions
-  const params = useMemo(() => [projectId], [projectId]);
-
-  const { data: todos, loading, error, refetch } = useLiveQuery<Todo>(
+  const { data: todos, loading, refetch } = useLiveQuery<Todo>(
     client,
-    'SELECT * FROM todos WHERE project_id = ? ORDER BY updated_at DESC;',
-    params
+    'todos',
+    { where: { project_id: projectId }, orderBy: 'updated_at', order: 'desc' }
   );
 
   if (loading) return <Text>Loading...</Text>;
-  if (error) return <Text>Query error: {error.message}</Text>;
 
   return (
     <FlatList
@@ -71,9 +65,9 @@ export function TodoList({ client, projectId }: { client: LocalFirstClient; proj
 
 ---
 
-## 3. Optimistic 0ms Writes (`client.mutate`)
+## 3. Local-First Writes
 
-For zero-latency user experiences, perform writes using `client.mutate()`. This writes directly to local SQLite in an atomic transaction and automatically triggers all matching `useLiveQuery` hooks across the UI:
+Write to local SQLite without a network round trip. Mutations update the local table and outbox atomically and notify matching `useLiveQuery` hooks:
 
 ```tsx
 import { generateUUID } from 'local-lite';
@@ -88,8 +82,8 @@ async function addTodo(client: LocalFirstClient, title: string, projectId: strin
   };
 
   // 1. Dual-writes to local SQLite and queues in outbox for sync
-  await client.mutate('todos', 'INSERT', newTodo);
-  // All useLiveQuery hooks listening to 'todos' update instantly (0ms)!
+  await client.insert('todos', newTodo);
+  // Matching useLiveQuery hooks are notified.
 }
 ```
 
@@ -98,14 +92,11 @@ async function addTodo(client: LocalFirstClient, title: string, projectId: strin
 ## 4. Reactive Preferences & Encrypted KV Store
 
 ```tsx
-import { useKVStore, useEncryptedKV } from 'local-lite/react';
+import { useKVStore } from 'local-lite/react';
 
 export function SettingsScreen({ client }) {
   // 1. Plain reactive setting
   const [theme, setTheme] = useKVStore<'light' | 'dark'>(client, 'app_theme', 'light');
-
-  // 2. Encrypted setting (AES-256-GCM)
-  const [apiKey, setApiKey] = useEncryptedKV(client?.kvStore, 'openai_key', 'UserPassphrase!');
 
   return (
     <View>
@@ -116,13 +107,16 @@ export function SettingsScreen({ client }) {
 }
 ```
 
+For encrypted values, call `client.kvStore.setSecret()` and `getSecret()` and
+manage their loading/error state in the component; there is no `useEncryptedKV` hook.
+
 ---
 
 ## 5. Performance Best Practices
 
-1. **Memoize Query Parameters**: Pass memoized arrays or primitives to `useLiveQuery` to avoid re-triggering queries on every parent component render.
-2. **Selective Column Projections**: In high-frequency queries, select only required columns (`SELECT id, title FROM ...`) instead of `SELECT *` to reduce SQLite serialization overhead.
-3. **Batch Mutations**: Wrap bulk inserts in transactions or `client.mutateBatch()` rather than issuing individual `INSERT` statements in loops.
+1. **Scope queries**: Use table names and query options; for custom SQL, pass a query callback as the third argument.
+2. **Selective Column Projections**: Use `select` in query options to avoid loading unnecessary columns.
+3. **Batch Mutations**: Use `client.batch()` or `client.transaction()` for related writes.
 
 ---
 
@@ -135,7 +129,7 @@ import { SyncInspector } from 'local-lite/devtools';
 
 export function DevOverlay({ client }) {
   if (__DEV__) {
-    return <SyncInspector client={client} position="bottom-right" defaultOpen={false} />;
+    return <SyncInspector client={client} position="bottom-right" initialOpen={false} />;
   }
   return null;
 }

@@ -2,9 +2,9 @@
 
 `local-lite` provides zero-backend, PKCE-secured authentication clients and React hooks out of the box for the four most popular identity providers, plus a **fully local SQLite authentication engine**:
 * **Local SQLite Auth Engine** (`LocalAuthEngine`, `useLocalAuth`) — 100% offline, PBKDF2-SHA256 password crypto, account lockout, tokens, and users table
-* **Multi-Provider Identity Unification** (`UnifiedAuthManager`) — Links local and OAuth identities by verified email into a canonical deterministic `userId`
+* **Multi-Provider Identity Unification** (`UnifiedAuthManager`) — Derives a canonical deterministic `id` from verified email where available
 * **Google** (`GoogleAuthClient`, `useGoogleAuth`)
-* **Microsoft / OneDrive** (`MicrosoftAuthClient`, `OneDriveAuthClient`, `useMicrosoftAuth`, `useOneDriveAuth`)
+* **Microsoft / OneDrive** (`MicrosoftAuthClient`, `useMicrosoftAuth`; OneDrive backups use `OneDriveBackupClient`)
 * **GitHub** (`GitHubAuthClient`, `useGitHubAuth`)
 * **Apple** (`AppleAuthClient`, `useAppleAuth`)
 
@@ -14,7 +14,6 @@ Built specifically for local-first architectures, these clients allow your Expo,
 import {
   GoogleAuthClient,
   MicrosoftAuthClient,
-  OneDriveAuthClient,
   GitHubAuthClient,
   AppleAuthClient,
 } from 'local-lite/auth';
@@ -22,7 +21,6 @@ import {
 import {
   useGoogleAuth,
   useMicrosoftAuth,
-  useOneDriveAuth,
   useGitHubAuth,
   useAppleAuth,
 } from 'local-lite/react';
@@ -74,9 +72,9 @@ The Microsoft Identity Platform (v2.0) supports OAuth 2.0 PKCE for public client
 ```typescript
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
-import { MicrosoftAuthClient, OneDriveAuthClient } from 'local-lite/auth';
+import { MicrosoftAuthClient } from 'local-lite/auth';
 
-export const oneDriveAuth = new OneDriveAuthClient({
+export const oneDriveAuth = new MicrosoftAuthClient({
   clientId: 'YOUR_AZURE_APPLICATION_CLIENT_ID',
   redirectUri: Linking.createURL('oauth'),
   // 'Files.ReadWrite.AppFolder' grants access to dedicated OneDrive app storage
@@ -93,15 +91,16 @@ export const oneDriveAuth = new OneDriveAuthClient({
 });
 ```
 
-### Profile Returned (`MicrosoftUser` / `OneDriveUser`):
+### Profile Returned (`MicrosoftUser`):
 ```typescript
-export interface MicrosoftUser {
+export interface MicrosoftUser extends AuthUser {
+  provider: 'microsoft';
   id: string;
   email: string;
   name: string;
   givenName?: string;
   familyName?: string;
-  picture?: string;
+  avatarUrl?: string | null;
   userPrincipalName?: string;
 }
 ```
@@ -357,11 +356,9 @@ import {
   UnifiedAuthManager,
   GoogleAuthClient,
   GitHubAuthClient,
-  SessionManager,
 } from 'local-lite/auth';
 
-const sessionManager = new SessionManager(client.getAdapter());
-await sessionManager.initialize();
+const sessionManager = client.session;
 
 export const unifiedAuth = new UnifiedAuthManager({
   google: googleClient,
@@ -373,10 +370,10 @@ export const unifiedAuth = new UnifiedAuthManager({
 
 // User logs in via Google:
 const user = await unifiedAuth.signIn('google');
-console.log('Canonical User ID:', user.userId);
+console.log('Canonical User ID:', user?.id);
 
 // Later, the same user logs in via GitHub with the same verified email:
-// They are mapped to the EXACT same canonical user.userId in SQLite!
+// Verified matching emails can produce the same canonical user.id.
 ```
 
 

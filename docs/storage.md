@@ -9,14 +9,14 @@ In local-first applications, large files like inspection photos, tenant contract
 ## Features
 
 - **Decoupled Architecture**: Separates heavy binary payloads from SQLite table scans.
-- **Integrity Checksums**: Auto-computes SHA-256 digests to ensure binary integrity and prevent duplicates.
+- **Checksums**: Computes a SHA-256 digest for `save` byte inputs; this does not automatically deduplicate files.
 - **Pluggable Local Drivers**: `MemoryFileDriver` (testing & web), `NodeFileDriver` (Node.js filesystem), and `ExpoFileDriver` (Expo & React Native filesystem).
 - **Out-of-the-Box Cloud Uploaders**:
   - ⚡ **Supabase Storage**: Buckets, public URLs, and signed URLs.
   - 🌐 **Convex File Storage**: `generateUploadUrl`, POST upload, `storageId`, and reactive serving queries.
   - 🔥 **Firebase Cloud Storage**: Modular Firebase Storage SDK, custom metadata, and download URLs.
 - **Auto-Wiring**: Pass `bucket` to `client.storage` and local-lite can automatically connect to a compatible remote database adapter. Use an explicit uploader for provider-specific options.
-- **Mobile-Ready**: Direct URI resolution (`file://`) and zero-memory-leak local file import (`saveFromUri`) from `expo-image-picker` or `expo-document-picker`.
+- **Mobile-Ready**: Direct URI resolution (`file://`) and local file import (`saveFromUri`) from `expo-image-picker` or `expo-document-picker`.
 
 `ExpoFileDriver` requires Expo SDK 58 or newer and the modern `File`, `Directory`,
 and `Paths` APIs from `expo-file-system`. Older `FileSystem` module APIs and the
@@ -32,6 +32,8 @@ processes; path checks cannot prevent concurrent filesystem changes.
 
 ```typescript
 import { SupabaseRemoteAdapter } from 'local-lite/supabase';
+import { LocalFirstClient } from 'local-lite';
+import { ExpoSQLiteAdapter } from 'local-lite/expo-sqlite';
 import { ExpoFileDriver } from 'local-lite/storage';
 import { File, Directory, Paths } from 'expo-file-system';
 
@@ -40,7 +42,7 @@ const remote = new SupabaseRemoteAdapter(supabaseClient, {
 });
 
 const client = new LocalFirstClient({
-  db: new ExpoSQLiteAdapter(expoDb),
+  local: new ExpoSQLiteAdapter(expoDb),
   remote,
   storage: {
     driver: new ExpoFileDriver({ File, Directory, Paths }),
@@ -61,7 +63,10 @@ const client = new LocalFirstClient({
 
 ```typescript
 import { ConvexRemoteAdapter } from 'local-lite/convex';
+import { LocalFirstClient } from 'local-lite';
+import { ExpoSQLiteAdapter } from 'local-lite/expo-sqlite';
 import { ExpoFileDriver } from 'local-lite/storage';
+import { File, Directory, Paths } from 'expo-file-system';
 import { api } from '../convex/_generated/api';
 
 const remote = new ConvexRemoteAdapter(convexClient, {
@@ -69,7 +74,7 @@ const remote = new ConvexRemoteAdapter(convexClient, {
 });
 
 const client = new LocalFirstClient({
-  db: new ExpoSQLiteAdapter(expoDb),
+  local: new ExpoSQLiteAdapter(expoDb),
   remote,
   storage: {
     driver: new ExpoFileDriver({ File, Directory, Paths }),
@@ -91,7 +96,10 @@ Works with the modular `firebase/storage` SDK:
 
 ```typescript
 import { FirestoreRemoteAdapter } from 'local-lite/firebase';
+import { LocalFirstClient } from 'local-lite';
+import { ExpoSQLiteAdapter } from 'local-lite/expo-sqlite';
 import { ExpoFileDriver } from 'local-lite/storage';
+import { File, Directory, Paths } from 'expo-file-system';
 import * as storageModule from 'firebase/storage';
 
 const remote = new FirestoreRemoteAdapter(firestoreDb, {
@@ -99,7 +107,7 @@ const remote = new FirestoreRemoteAdapter(firestoreDb, {
 });
 
 const client = new LocalFirstClient({
-  db: new ExpoSQLiteAdapter(expoDb),
+  local: new ExpoSQLiteAdapter(expoDb),
   remote,
   storage: {
     driver: new ExpoFileDriver({ File, Directory, Paths }),
@@ -143,7 +151,7 @@ const firebaseUploader = createStorageUploader('firebase', firebaseStorage, {
 
 ## Direct Mobile Camera / Picker Import (`saveFromUri`)
 
-When a user captures a photo or picks a document using `expo-image-picker` or `expo-document-picker`, avoid reading large byte arrays into JavaScript memory. Use `saveFromUri`:
+When a user captures a photo or picks a document using `expo-image-picker` or `expo-document-picker`, use `saveFromUri`. Drivers with `copyFrom` can copy locally without first loading the file into JavaScript; the fallback and cloud upload can read the file into memory.
 
 ```typescript
 import * as ImagePicker from 'expo-image-picker';
@@ -156,7 +164,7 @@ const result = await ImagePicker.launchImageLibraryAsync({
 if (!result.canceled && result.assets[0]) {
   const asset = result.assets[0];
 
-  // Directly copies the file without JS memory overhead and queues for cloud upload
+  // Import the file and upload it if an uploader is configured and online.
   const record = await client.storage.saveFromUri(
     `properties/${propertyId}/hero.jpg`,
     asset.uri,

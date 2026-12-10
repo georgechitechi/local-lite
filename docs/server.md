@@ -126,135 +126,9 @@ storage for production. The endpoint authenticates requests but application
 code must still enforce tenant/table authorization with `authHandler`,
 `onBeforePush`, and `onBeforePull`.
 
-#### Production Database Storage (MySQL Recipe)
+#### Persistent Database Storage
 
-For persistent production storage, implement `ServerSyncStorage` using MySQL (`mysql2/promise`):
-
-```sql
--- MySQL Change Log Table
-CREATE TABLE IF NOT EXISTS _server_changes (
-  cursor BIGINT AUTO_INCREMENT PRIMARY KEY,
-  table_name VARCHAR(128) NOT NULL,
-  row_id VARCHAR(64) NOT NULL,
-  payload JSON NOT NULL,
-  operation VARCHAR(32) NOT NULL,
-  timestamp BIGINT NOT NULL,
-  INDEX idx_cursor (cursor),
-  INDEX idx_table (table_name)
-) ENGINE=InnoDB;
-```
-
-```ts
-// app/api/sync+api.ts (Expo Router) or src/server/sync.ts
-import mysql from 'mysql2/promise';
-import {
-  createServer,
-  defineServerConfig,
-  createSyncEndpoint,
-  type ServerSyncStorage,
-} from 'local-lite/server';
-
-const pool = mysql.createPool({
-  uri: process.env.DATABASE_URL,
-  waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0,
-});
-
-const mysqlStorage: ServerSyncStorage = {
-  async applyOperations(operations, serverTime = Date.now()) {
-    const conn = await pool.getConnection();
-    const successfulIds: string[] = [];
-    let applied = 0;
-
-    try {
-      await conn.beginTransaction();
-      for (const op of operations) {
-        if (!op.tableName || !op.rowId) continue;
-        const opTime = op.timestamp || serverTime;
-
-        // Append to the monotonic delta log
-        await conn.execute(
-          `INSERT INTO _server_changes (table_name, row_id, payload, operation, timestamp)
-           VALUES (?, ?, ?, ?, ?)`,
-          [op.tableName, String(op.rowId), JSON.stringify(op.payload || {}), op.operation, opTime]
-        );
-        successfulIds.push(op.id);
-        applied++;
-      }
-
-      const [cursorRows]: any = await conn.query(
-        'SELECT COALESCE(MAX(`cursor`), 0) AS max_cursor FROM _server_changes'
-      );
-      await conn.commit();
-
-      return {
-        applied,
-        successfulIds,
-        serverTime,
-        cursor: Number(cursorRows[0]?.max_cursor || 0),
-      };
-    } catch (err) {
-      await conn.rollback();
-      throw err;
-    } finally {
-      conn.release();
-    }
-  },
-
-  async getDeltas(tables, since, limit = 200) {
-    if (tables.length === 0) {
-      return {
-        changes: { timestamp: Date.now(), changes: [] },
-        cursor: since,
-        hasMore: false,
-        serverTime: Date.now(),
-      };
-    }
-
-    const placeholders = tables.map(() => '?').join(',');
-    const [rows]: any = await pool.query(
-      `SELECT * FROM _server_changes
-       WHERE \`cursor\` > ? AND table_name IN (${placeholders})
-       ORDER BY \`cursor\` ASC LIMIT ?`,
-      [since, ...tables, Number(limit)]
-    );
-
-    const changes = {
-      timestamp: Date.now(),
-      changes: rows.map((r: any) => ({
-        tableName: r.table_name,
-        rowId: r.row_id,
-        operation: r.operation,
-        payload: typeof r.payload === 'string' ? JSON.parse(r.payload) : r.payload,
-        timestamp: Number(r.timestamp),
-      })),
-    };
-
-    const maxCursor = rows.length > 0 ? Number(rows[rows.length - 1].cursor) : since;
-    return {
-      changes,
-      cursor: maxCursor,
-      hasMore: rows.length === Number(limit),
-      serverTime: Date.now(),
-    };
-  },
-};
-
-export const apiServer = createServer(
-  defineServerConfig({
-    config: {},
-    endpoints: {
-      '/api/sync': createSyncEndpoint({
-        storage: mysqlStorage,
-        secret: process.env.SYNC_SECRET_TOKEN,
-      }),
-    },
-  })
-);
-```
-
-For persistent SQLite-backed server sync storage out of the box, use `SQLiteServerSyncStorage`:
+For SQLite-backed server sync storage, use `SQLiteServerSyncStorage`:
 
 ```ts
 import { DatabaseSync } from 'node:sqlite';
@@ -272,11 +146,12 @@ export const syncEndpoint = createSyncEndpoint({
 });
 ```
 
-// Export route handlers for Expo Router or Next.js App Router
-export const POST = apiServer.handler('/api/sync', 'POST');
-export const GET = apiServer.handler('/api/sync', 'GET');
-export const OPTIONS = apiServer.handler('/api/sync', 'OPTIONS');
-```
+For MySQL or PostgreSQL, `SqlServerSyncStorage` accepts a
+`createSqlExecutor(pool, dialect)` executor and expects its change-log and
+clock tables to be provisioned. It is an append-only change log, not an
+operation-ID deduplicator or LWW row store. Define application-specific
+idempotency, authorization, retention, and conflict handling before production.
+See [Sync Guarantees](./sync-guarantees.md).
 
 ### 2. Turnkey Email Relay Endpoint (`createEmailEndpoint`)
 

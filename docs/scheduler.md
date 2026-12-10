@@ -8,7 +8,7 @@ Local-first applications need to run background maintenance, compute recurring r
 
 - **Persistent Job Registry**: Registered tasks and next-run timestamps survive app restarts in `_local_scheduled_jobs`.
 - **Run History & Telemetry**: Logs each execution in `_local_job_runs` with start/finish timestamps, durations, and error traces.
-- **Human & Standard Cron Schedules**: Supports `'daily'`, `'hourly'`, `'every 15 minutes'`, standard 5-part cron expressions (`*/15 * * * *`), or millisecond intervals.
+- **Interval schedules**: Supports `'daily'`, `'hourly'`, `'every 15 minutes'`, `{ intervalMs: 60000 }`, and limited five-field cron-like expressions. `*/N` in the minute or hour field becomes an interval; other five-field expressions default to 24 hours, not calendar-based cron scheduling.
 - **Automatic Ticker**: Background interval runs tasks as they become due without blocking the main event loop.
 
 ---
@@ -41,7 +41,8 @@ await client.scheduler.register({
   id: 'sync-audit',
   schedule: '*/15 * * * *',
   handler: async () => {
-    await client.sync();
+    await client.syncWorker.pushLocalChanges();
+    await client.syncWorker.pullRemoteChanges();
   },
 });
 ```
@@ -60,6 +61,10 @@ client.scheduler.start(10000); // 10 seconds
 // Stop scheduler when closing or unmounting
 client.scheduler.stop();
 ```
+
+Jobs run only while the application process and scheduler are running. Job
+metadata persists, but handlers are in memory: register them again or call
+`setHandler()` after restarting the app.
 
 ---
 

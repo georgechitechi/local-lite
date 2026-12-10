@@ -40,7 +40,7 @@ npm install @supabase/supabase-js
 npm install convex
 
 # If using Firebase / Firestore
-npm install firebase # or @react-native-firebase/firestore
+npm install firebase
 ```
 
 ---
@@ -51,7 +51,8 @@ Create a file named `sync.config.ts`:
 
 ```typescript
 // src/sync.config.ts
-import { defineSyncConfig, createSyncClient, LocalFirstClient } from 'local-lite/config';
+import { defineSyncConfig, createSyncClient } from 'local-lite/config';
+import type { LocalFirstClient } from 'local-lite';
 import * as SQLite from 'expo-sqlite';
 
 export const syncConfig = defineSyncConfig({

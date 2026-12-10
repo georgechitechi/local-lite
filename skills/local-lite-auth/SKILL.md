@@ -23,6 +23,10 @@ Comprehensive guide for implementing zero-backend local SQLite authentication, m
 * **User Status Lifecycle**: Active, locked, or suspended accounts (`status: 'active' | 'locked' | 'suspended'`). Suspended accounts are immediately rejected on sign-in.
 * **Offline Sessions**: Integrated with `SessionManager` for persistent multi-device or single-device offline session lifecycles.
 
+Local authentication is not server authorization. The default 1,000 PBKDF2
+iterations are chosen for performance, not a modern server-side password-hashing
+work factor; evaluate the threat model and configure an appropriate value.
+
 ---
 
 ## 2. Configuration
@@ -189,11 +193,9 @@ import {
   UnifiedAuthManager,
   GoogleAuthClient,
   GitHubAuthClient,
-  SessionManager,
 } from 'local-lite/auth';
 
-const sessionManager = new SessionManager(client.getAdapter());
-await sessionManager.initialize();
+const sessionManager = client.session;
 
 export const unifiedAuth = new UnifiedAuthManager({
   google: googleClient,
@@ -205,7 +207,7 @@ export const unifiedAuth = new UnifiedAuthManager({
 
 // Sign in with any provider - user sessions and local tables link seamlessly
 const user = await unifiedAuth.signIn('google');
-console.log('Unified Canonical User ID:', user.id);
+console.log('Unified Canonical User ID:', user?.id);
 
 // Listen to unified state changes
 const unsubscribe = unifiedAuth.onAuthStateChange((user) => {
@@ -223,6 +225,6 @@ unifiedAuth.destroy();
 `local-lite/auth` includes standalone PKCE OAuth clients with matching React hooks:
 
 * **Google**: `GoogleAuthClient` / `useGoogleAuth`
-* **Microsoft & OneDrive**: `MicrosoftAuthClient` / `OneDriveAuthClient` / `useMicrosoftAuth`
+* **Microsoft & OneDrive**: `MicrosoftAuthClient` / `useMicrosoftAuth`; use `OneDriveBackupClient` for backups
 * **GitHub**: `GitHubAuthClient` / `useGitHubAuth`
 * **Apple**: `AppleAuthClient` / `useAppleAuth`

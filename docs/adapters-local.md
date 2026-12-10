@@ -182,7 +182,7 @@ export class CustomSQLiteAdapter implements LocalDBAdapter {
 
 ## Database Backups
 
-The `local-lite/backups` entry point creates SQLite snapshots from database bytes supplied
+The `local-lite/backups` entry point creates backups from database bytes supplied
 by your platform adapter. Its Google Drive backup client handles OAuth authorization-code
 + PKCE, code exchange, token refresh, and file storage.
 The app supplies its OAuth client ID, callback URI/browser authorization, and secure token
@@ -274,7 +274,7 @@ const name = await backupDatabase(database, storage);
 await restoreDatabase(database, storage, name);
 ```
 
-Backups are stored as plain `.db` files, so anyone with access to the cloud file can read
-the database. Use this only when that exposure is acceptable and protect access through
-the cloud account. Stop concurrent writes and synchronization before restoring, and use
-the platform's database backup API rather than replacing a live SQLite file directly.
+The example stores an unencrypted snapshot. Pass a non-empty `passphrase` to
+encrypt it before upload; without one, anyone with file access can read it.
+Stop concurrent writes and synchronization before restoring, and use the
+platform's database backup API rather than replacing a live SQLite file directly.

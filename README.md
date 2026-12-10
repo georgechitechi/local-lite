@@ -6,7 +6,7 @@
 
 A lightweight, vendor-agnostic **local-first synchronization engine** for React Native, Expo, and Web applications.
 
-Built around the **Transactional Outbox Pattern**, `local-lite` ensures instant, zero-latency local writes in SQLite while guaranteeing offline resilience and asynchronous synchronization with your backend (including native **Supabase**, **Convex**, and **Firebase / Firestore** support).
+Built around the **Transactional Outbox Pattern**, `local-lite` writes to SQLite without a network round trip and synchronizes asynchronously with your backend (including native **Supabase**, **Convex**, and **Firebase / Firestore** support).
 
 ---
 
@@ -24,7 +24,7 @@ Built around the **Transactional Outbox Pattern**, `local-lite` ensures instant,
 * **[Database Backups & Encryption](https://georgechitechi.github.io/local-lite/#/backups)** - Google Drive, OneDrive, and Zero-Knowledge AES-256-GCM snapshots
 * **[Conflict Resolution & Field Merge](https://georgechitechi.github.io/local-lite/#/conflict-resolution)** - 3-Way field merging, LWW, Client-Wins, and Server-Wins
 * **[Maintenance & Data Portability](https://georgechitechi.github.io/local-lite/#/maintenance-portability)** - VACUUM, WAL checkpoints, outbox pruning, and JSON/CSV export/import
-* **[Action Outbox & Email Queue](https://georgechitechi.github.io/local-lite/#/actions-email)** - 0ms offline email queue, Nodemailer/HTTP dispatchers, React Email, and type-safe actions
+* **[Action Outbox & Email Queue](https://georgechitechi.github.io/local-lite/#/actions-email)** - offline email queue, Nodemailer/HTTP dispatchers, React Email, and type-safe actions
 * **[Server Endpoints & Self-Hosted Sync](https://georgechitechi.github.io/local-lite/#/server)** - Turnkey sync backend and email relay endpoints for Express & Next.js
 * **[React & Expo Hooks](https://georgechitechi.github.io/local-lite/#/react-hooks)** - `useLiveQuery()`, `useLiveQueries()`, `useLiveRow()`, `useLiveField()`, `useLiveInfiniteQuery()`, `useMutations()`, `useSyncStatus()`, developer inspector tools, and backup/auth hooks
 * **[Sync Guarantees & Invariants](./docs/sync-guarantees.md)** - Exact delivery semantics, crash boundaries, LWW healing, and adapter contract
@@ -76,7 +76,7 @@ For an application-level upgrade checklist or AI-assisted code review (including
 
 - **Built-In Client Features:** `multiTab` (automatic single-leader browser tab coordination), `shapes` (human-readable `maxAge: '90d'` + SQL-pushdown local pruning + `dryRun`), `conflictResolver: 'manual'` (`client.conflicts`), `audit` (`client.audit`), `sqlCipherKey`, `client.presence()`, and redacted `client.getDiagnostics()`.
 - **Fine-Grained Reactivity & Gzip Sync:** `useLiveField()` (0-SQL event fast path), `reconcileRows()` structural sharing, and zero-dependency gzip compression (`compress: true`) on `SelfHostedRemoteAdapter` ↔ `createSyncEndpoint()`.
-- **Performance & Hardening:** Cold-start `sqlite_master` warm-up, `ExpoSQLiteAdapter` exclusive-tx & CTE read fast path, LWW stale-client convergence healing, seeded chaos sync invariants, and single-dependency runtime (dropped `uuid`).
+- **Performance & Hardening:** Cold-start `sqlite_master` warm-up, Expo exclusive transactions, LWW stale-client convergence healing, seeded chaos sync invariants, and single-dependency runtime (dropped `uuid`). SQLite adapter reads and CTE statements now wait behind active transactions.
 - **Behavioral Notes:** Removed deprecated `EventEmitter.enableCrossTab()` (replaced by built-in `multiTab`) and required `?scopeId=` by default in `createSyncEventsHandler()` (opt out with `allowGlobalStream: true`). See [Breaking Changes](./docs/breaking-changes.md).
 
 ### What's new in 3.2.0
@@ -93,7 +93,7 @@ For an application-level upgrade checklist or AI-assisted code review (including
 
 ### What's new in 3.0.0
 
-- **Subpath-only feature & adapter imports:** Root `'local-lite'` exports core, config, schema, and utils; adapters, React/Vue/Svelte/Solid bindings, auth, backups, payments, testing, and presence live at their dedicated `local-lite/<subpath>` entry points.
+- **Subpath-only feature & adapter imports:** Root `'local-lite'` exports core, schema, and utils; configuration, adapters, React/Vue/Svelte/Solid bindings, auth, backups, payments, testing, and presence use their dedicated `local-lite/<subpath>` entry points.
 - **QueryBuilder & CRDTs:** `.whereNot()`, `.orWhere()`, `.distinct()`, `.having()`, `.with()` eager relation preloading, `.clone()`, `.prepare()`, plus `'set-union'`, `'pn-counter'`, and `'lww-element-set'` CRDT rules in `createFieldMergeResolver()`.
 - **New Adapters & Bindings:** `local-lite/sqlite-wasm` (OPFS), `local-lite/postgres`, WebSocket realtime (`wsUrl`) on `SelfHostedRemoteAdapter`, `local-lite/vue`, `local-lite/svelte`, `local-lite/solid`, `local-lite/testing`, and `local-lite/presence`.
 - **Security & Audit:** `FieldEncryptor` (AES-256-GCM column encryption), `applySqlCipherKey()`, and `AuditManager` (`_audit_log` + `undo()` / `redo()`).
@@ -108,7 +108,7 @@ The package ships [Agent Skills](./skills) that AI coding assistants can load:
 * `local-lite-backups`: Cloud backups (OneDrive, Google Drive), AES-256-GCM database encryption, and restore.
 * `local-lite-schema`: Declarative cascading deletions (`onDelete`), append-only migrations, and FTS5 search.
 * `local-lite-storage`: Blob and file management, ExpoFileDriver, and cloud storage bucket sync.
-* `local-lite-react`: Reactive hooks (`useLiveQuery`, `useSyncStatus`, `useLocalAuth`, `useKVStore`), and 0ms optimistic writes.
+* `local-lite-react`: Reactive hooks (`useLiveQuery`, `useSyncStatus`, `useLocalAuth`, `useKVStore`), and local-first writes.
 * `local-lite-offline-actions`: Queued mutation outbox, encrypted secret preferences, and background scheduler.
 * `local-lite-custom-adapter`: Implementing custom REST, GraphQL, or WebSocket remote database adapters.
 * `local-lite-upgrade`: Migration checklist and breaking change reviews across version upgrades.
@@ -132,20 +132,20 @@ Use one active sync client per local database. Recovery may replay a remote writ
 so custom remote adapters should handle repeated operation IDs idempotently.
 This recovers sync state; it does not repair corrupt SQLite files or cancel hung adapter calls.
 
-* **⚡ 0ms Optimistic Writes:** Write to local SQLite immediately via atomic dual-write (`client.mutate()`).
-* **📦 Transactional Outbox:** Mutations are stored atomically in a local `sync_outbox` table, preventing data loss if the app closes or loses connectivity mid-write.
+* **⚡ Local-First Writes:** Write to local SQLite without a network round trip via atomic dual-write (`client.mutate()`).
+* **📦 Transactional Outbox:** Mutations and their sync operations are stored atomically in SQLite; durability depends on the local driver and storage configuration.
 * **🌐 Native Cloud & Self-Hosted Adapters:** First-class sync with your own self-hosted sync server (`server: { url, token }`), Postgres tables (via **Supabase**), reactive document datastores (via **Convex**), and document collections (via **Firebase / Firestore**).
 * **🛡️ Conflict Resolution:** Built-in strategies including **Last-Write-Wins (LWW)**, Server-Wins, Client-Wins, or custom resolver functions.
 * **📶 Network-Aware:** Automatically pauses polling when offline and triggers immediate sync flushes the instant connectivity is restored.
 * **🔄 Infinite-Loop Safe:** Incoming remote deltas update local tables and fire reactive UI listeners without echoing back into the outbox.
-* **☁️ Database Backups:** Export and restore SQLite snapshots independently of your live sync backend.
+* **☁️ Database Backups:** Export and restore native or portable database snapshots independently of your live sync backend.
 * **🔑 Google Sign-In Out of the Box:** Secure, zero-backend Google OAuth 2.0 (PKCE) authentication with automatic token refresh, user profile retrieval, persistent session storage, and `useGoogleAuth()` hook.
-* **📨 Action Outbox & Direct Email:** Enqueue transactional emails offline with 0ms local latency. Send directly via Nodemailer SMTP, Resend, SendGrid, Postmark, or Dev Mailbox. Full support for React Email JSX, auto-hydrating mobile `file://` attachments, rate limiting, and type-safe contracts (`defineAction`).
+* **📨 Action Outbox & Direct Email:** Enqueue transactional emails offline. Send directly via Nodemailer SMTP, Resend, SendGrid, Postmark, or Dev Mailbox. Full support for React Email JSX, auto-hydrating mobile `file://` attachments, rate limiting, and type-safe contracts (`defineAction`).
 * **🌐 Turnkey Server Endpoints (`local-lite/server`):** Mount self-hosted sync (`createSyncEndpoint`) and secure email relay (`createEmailEndpoint`) endpoints in 1 line of code for Next.js, Express, Fastify, or Node http.
 * **⚡ Fast Key-Value & Encrypted Preferences (`client.kvStore`):** Typed storage, TTL expiration, and AES-256-GCM zero-knowledge secret protection.
 * **🔍 Instant Full-Text Search (`client.search`):** SQLite FTS5 indexer with prefix matching, BM25 rank scoring, and highlighting.
-* **📁 Offline Media & Blob Storage (`client.storage`):** Decoupled binary attachments, SHA-256 verification, and cloud sync queue (S3/Supabase/Firebase).
-* **⏰ Offline Job Scheduler & Background Cron (`client.scheduler`):** Persistent background task runner supporting human schedules and 5-field cron.
+* **📁 Offline Media & Blob Storage (`client.storage`):** Decoupled binary attachments and cloud uploaders for Supabase, Convex, and Firebase.
+* **⏰ Offline Job Scheduler (`client.scheduler`):** Persistent schedules supporting human intervals and limited 5-field cron expressions while the scheduler runs.
 
 
 ---
@@ -158,9 +158,9 @@ npm install local-lite
 
 ### Monorepo development
 
-This repository also contains the `local-lite-server` workspace package in
-`packages/local-lite-server`. Install dependencies once from the repository
-root, then build or test both packages with:
+This repository also contains the `local-lite-server` and `local-lite-cloud`
+workspace packages. Install dependencies once from the repository root, then
+build or test all workspaces with:
 
 ```bash
 npm install
@@ -194,7 +194,7 @@ npm install @supabase/supabase-js
 npm install convex
 
 # If syncing with Firebase / Firestore
-npm install firebase # or @react-native-firebase/firestore
+npm install firebase
 ```
 
 ---
@@ -205,7 +205,7 @@ npm install firebase # or @react-native-firebase/firestore
 
 ```typescript
 // sync.config.ts
-import { defineSyncConfig, createSyncClient } from 'local-lite';
+import { defineSyncConfig, createSyncClient } from 'local-lite/config';
 import * as SQLite from 'expo-sqlite';
 
 export const syncConfig = defineSyncConfig({
@@ -229,7 +229,7 @@ export const client = await createSyncClient(syncConfig);
 
 ```typescript
 // sync.config.ts
-import { defineSyncConfig, createSyncClient } from 'local-lite';
+import { defineSyncConfig, createSyncClient } from 'local-lite/config';
 import { ConvexClient } from 'convex/browser';
 import * as SQLite from 'expo-sqlite';
 
@@ -259,7 +259,7 @@ export const client = await createSyncClient(syncConfig);
 
 ```typescript
 // sync.config.ts
-import { defineSyncConfig, createSyncClient } from 'local-lite';
+import { defineSyncConfig, createSyncClient } from 'local-lite/config';
 import { initializeApp } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
 import * as SQLite from 'expo-sqlite';
@@ -277,7 +277,7 @@ export const syncConfig = defineSyncConfig({
 
   // Firebase Firestore backend configuration
   firebase: {
-    firestore: db,                // Modular Firestore or @react-native-firebase/firestore
+    firestore: db,                // Modular firebase/firestore instance
     updatedAtColumn: 'updatedAt', // Timestamp field used for delta sync
     deletedColumn: 'deleted',     // Soft delete flag
   },
@@ -380,14 +380,14 @@ export function UserProfileHeader() {
 ```typescript
 import { client } from './sync.config';
 
-// ⚡ 1. Enqueue transactional email offline (0ms latency, safe if app closes)
+// ⚡ 1. Enqueue transactional email offline
 const emailAction = await client.actions.sendEmail({
   to: 'customer@example.com',
   subject: 'Order #1042 Confirmed',
   html: '<h1>Thank you for your purchase!</h1>',
   template: 'order_receipt',
   templateData: { orderId: 1042, total: '$49.99' },
-  idempotencyKey: 'order_receipt_1042', // Prevents sending twice
+  idempotencyKey: 'order_receipt_1042', // Reuses a locally stored action
   ttlMs: 24 * 60 * 60 * 1000,           // Expire if offline for >24 hours
 });
 
@@ -413,6 +413,9 @@ await client.actions.enqueue({
   idempotencyKey: 'chat_msg_99',
 });
 ```
+
+For side effects, enforce idempotency on the receiving server: a crash can
+occur after delivery but before local completion is recorded.
 
 ---
 

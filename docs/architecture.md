@@ -100,7 +100,7 @@ A common bug in bidirectional sync engines is "mutation echo":
 
 - `local-lite` ships with a network listener (`DefaultNetworkStatusProvider` or `@react-native-community/netinfo`).
 - When offline:
-  - Local queries and mutations execute with **0ms latency**.
+  - Local queries and mutations do not require a network round trip.
   - Periodic network calls are paused to conserve battery and CPU.
 - When connectivity restores:
   - The network listener detects the change and triggers an **immediate outbox flush**.

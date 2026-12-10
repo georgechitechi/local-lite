@@ -11,7 +11,7 @@ Implement `RemoteDBAdapter` (exported from `local-lite`, with `SyncOperation`, `
 
 - `pushChanges(operations): Promise<PushResult>`
   - Must be idempotent: the client retries after failures, so applying the same operation twice must be safe.
-  - Return `false` (or a failing `PushResult`) or reject on failure so operations stay in the outbox. Never report success for operations that were not stored.
+  - Return a failing `PushResult` or reject on failure so operations stay in the outbox. Never report success for operations that were not stored; boolean results are not supported.
 - `fetchChanges(sinceTimestamp, scope?): Promise<DeltaChanges>`
   - Return a **complete** batch of everything changed after `sinceTimestamp`, through the timestamp you report. Reject on partial failure; never return a truncated page as complete, or the checkpoint will skip data.
   - Apply `scope` filtering server-side when provided.
@@ -22,7 +22,7 @@ Implement `RemoteDBAdapter` (exported from `local-lite`, with `SyncOperation`, `
 - `setSyncScope?(scope)`: optional; implement it if the backend filters by scope, and re-subscribe live listeners when scope changes.
 
 > [!TIP]
-> **Built-in Self-Hosted Adapter**: Before writing a custom adapter from scratch, consider using `SelfHostedRemoteAdapter` (or `server: { url, token }` in `defineSyncConfig`) paired with `createSyncEndpoint()` from `local-lite/server`. It implements an idempotent push/pull sync protocol out-of-the-box.
+> **Built-in Self-Hosted Adapter**: Consider `SelfHostedRemoteAdapter` (or `server: { url, token }` in `defineSyncConfig`) with `createSyncEndpoint()` from `local-lite/server`. The built-in memory and SQLite stores do not deduplicate operation IDs; make any downstream side effects safe to retry.
 
 ## Skeleton
 
@@ -39,7 +39,8 @@ export class MyAdapter implements RemoteDBAdapter {
     if (!res.ok) {
       return { success: false, successfulIds: [], failedIds: operations.map((op) => op.id) };
     }
-    return { success: true, successfulIds: operations.map((op) => op.id), failedIds: [] };
+    // The server must return the IDs it actually persisted, including partial failures.
+    return res.json() as Promise<PushResult>;
   }
 
   async fetchChanges(since: number, scope?: Record<string, any>): Promise<DeltaChanges> {

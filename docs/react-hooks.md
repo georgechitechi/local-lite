@@ -13,7 +13,6 @@ import {
   useDatabaseMaintenance,
   useGoogleAuth,
   useMicrosoftAuth,
-  useOneDriveAuth,
   useGitHubAuth,
   useAppleAuth,
   useCloudBackup,
@@ -24,7 +23,7 @@ import {
 
 ## 1. `useLiveQuery`
 
-`useLiveQuery` executes a reactive SQLite query against your local database. It automatically re-runs and re-renders your component whenever the table is modified locally or via incoming remote delta. It uses an in-memory LRU read-through cache to deliver **0ms mount latency with zero UI flicker**.
+`useLiveQuery` executes a reactive SQLite query against your local database. It re-runs when the table is modified locally or via an incoming remote delta and uses an in-memory LRU read-through cache.
 
 ### Signature:
 ```typescript
@@ -356,7 +355,6 @@ export function MaintenanceScreen({ client }) {
 
 * `useGoogleAuth(googleAuthClient)`
 * `useMicrosoftAuth(oneDriveAuthClient)`
-* `useOneDriveAuth(oneDriveAuthClient)`
 * `useGitHubAuth(gitHubAuthClient)`
 * `useAppleAuth(appleAuthClient)`
 
@@ -398,7 +396,7 @@ export function BackupManager({ client }) {
       {backups.map((b) => (
         <View key={b.id}>
           <Text>{b.name} ({b.modifiedAt ? new Date(b.modifiedAt).toLocaleDateString() : 'unknown date'})</Text>
-          <Button title="Restore" onPress={() => restore(b.name)} />
+          <Button title="Restore" onPress={() => restore(b.id)} />
           <Button title="Delete" onPress={() => delete(b.id)} />
         </View>
       ))}

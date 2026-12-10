@@ -381,7 +381,7 @@ filters with an empty `rowIds` or `payloadIn` array match no records.
 Enqueues asynchronous actions (emails, notifications, webhooks) with offline durability, idempotency deduplication, and automatic retries.
 
 ```typescript
-// Enqueue an email offline (instant 0ms local write)
+// Enqueue an email offline
 const emailAction = await client.actions.sendEmail({
   to: 'customer@example.com',
   subject: 'Order Confirmed',

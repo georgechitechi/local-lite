@@ -21,8 +21,8 @@ import {
 
 ## ☁️ 1. Supported Cloud Storage Providers
 
-SQLite snapshots are exported directly to user personal cloud storage in secure, application-sandboxed directories without requiring full drive access:
-* **Google Drive** (`GoogleDriveBackupClient`, `GoogleDriveBackupStorage` using the sandboxed `appDataFolder`)
+Snapshots are exported to user-owned cloud storage:
+* **Google Drive** (`GoogleDriveBackupClient`, `GoogleDriveBackupStorage` using a `backups` folder in Drive and the `drive.file` scope, not `appDataFolder`)
 * **Microsoft OneDrive** (`OneDriveBackupClient`, `OneDriveBackupStorage` using the sandboxed `special/approot` directory)
 
 ---
@@ -30,6 +30,9 @@ SQLite snapshots are exported directly to user personal cloud storage in secure,
 ## 🚀 2. Setting Up Backup Clients
 
 ### Google Drive Client:
+
+Provide `secureStorage` as an app-owned secure key-value adapter whose
+`getItem`, `setItem`, and `removeItem` methods support storing JavaScript objects.
 ```typescript
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
@@ -94,7 +97,7 @@ console.log('Backup created:', fileName);
 const backups = await googleDriveBackup.list();
 
 // 3. Restore snapshot
-await client.restore(googleDriveBackup, backups[0].name);
+if (backups.length > 0) await client.restore(googleDriveBackup, backups[0].id);
 ```
 
 ---
@@ -104,7 +107,7 @@ await client.restore(googleDriveBackup, backups[0].name);
 For sensitive applications (medical records, finances, personal notes), data can be encrypted on-device before uploading to the cloud. Neither Google, Microsoft, nor anyone intercepting the file can read the snapshot.
 
 ### Security Specifications:
-* **Key Derivation:** PBKDF2 with SHA-256, 50,000 iterations, and a unique 16-byte cryptographic salt per backup.
+* **Key Derivation:** PBKDF2 with SHA-256, 100,000 iterations by default (configurable from 100,000 to 2,000,000), and a unique 16-byte cryptographic salt per backup.
 * **Authenticated Encryption:** AES-256-GCM with a unique 12-byte initialization vector (IV) and 16-byte authentication tag preventing tampering.
 * **Header Structure:** Self-describing `LLENC1` magic bytes header packing the salt, IV, and iteration count for automatic decryption validation.
 
@@ -116,8 +119,12 @@ const encryptedFileName = await client.backup(googleDriveBackup, {
   fileName: 'medical-snapshot.enc.db',
 });
 
-// Restore encrypted backup:
-await client.restore(googleDriveBackup, encryptedFileName, {
+// Google Drive restores by file ID, not by the returned file name.
+const uploaded = (await googleDriveBackup.list()).find(
+  (file) => file.name === encryptedFileName,
+);
+if (!uploaded) throw new Error('Backup not found on Google Drive');
+await client.restore(googleDriveBackup, uploaded.id, {
   passphrase: 'user-chosen-secret-passphrase',
 });
 ```
@@ -183,7 +190,7 @@ export function CloudBackupScreen({ client }) {
               <Text style={{ color: '#666' }}>{item.modifiedAt ? new Date(item.modifiedAt).toLocaleString() : 'Unknown date'}</Text>
             </View>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Button title="Restore" onPress={() => restore(item.name)} disabled={isRestoring} />
+              <Button title="Restore" onPress={() => restore(item.id)} disabled={isRestoring} />
               <Button title="Delete" color="#ef4444" onPress={() => delete(item.id)} />
             </View>
           </View>
@@ -200,10 +207,15 @@ export function CloudBackupScreen({ client }) {
 
 ## 🗄️ 6. Universal Database Snapshots (`exportDatabase` & `importDatabase`)
 
-`LocalFirstClient` includes built-in methods to export and import portable binary snapshots independently of any cloud service (e.g. for local file system saves, air-gapped USB transfers, or diagnostic dumps):
+`LocalFirstClient` exports bytes using a native adapter export when available;
+otherwise it serializes application tables as a portable JSON snapshot. The
+fallback does not include internal tables such as the sync outbox. Restoring a
+native SQLite snapshot requires adapter import/load support. The JSON fallback
+replaces rows in tables present in the snapshot; it does not restore schema or
+tables omitted from the snapshot.
 
 ```typescript
-// 1. Export entire SQLite state as Uint8Array bytes
+// 1. Export snapshot bytes
 const snapshotBytes = await client.exportDatabase();
 
 // 2. Restore database from snapshot bytes

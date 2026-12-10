@@ -11,7 +11,7 @@ Comprehensive guide for creating, encrypting, and restoring SQLite database back
 
 ## 1. Cloud Backup Providers
 
-`local-lite/backups` provides dedicated clients for user-owned cloud drives. Backups are stored in an application-scoped folder (`approot:/backups/` on OneDrive, `appDataFolder` on Google Drive), so the user retains full ownership of their data.
+`local-lite/backups` provides dedicated clients for user-owned cloud drives. OneDrive uses `approot:/backups/`; Google Drive uses a `backups` folder in the ordinary Drive space with the `drive.file` scope, not `appDataFolder`.
 
 ### Supported Providers
 * **Microsoft OneDrive**: `OneDriveBackupClient` (uses Microsoft Graph API).
@@ -25,13 +25,19 @@ Comprehensive guide for creating, encrypting, and restoring SQLite database back
 ```typescript
 import { OneDriveBackupClient } from 'local-lite/backups';
 import { MicrosoftAuthClient } from 'local-lite/auth';
+import * as WebBrowser from 'expo-web-browser';
 
 // 1. Create or reuse your Microsoft Auth Client
 const authClient = new MicrosoftAuthClient({
   clientId: process.env.EXPO_PUBLIC_MS_CLIENT_ID!,
   redirectUri: 'myapp://auth',
   scopes: ['openid', 'profile', 'Files.ReadWrite.AppFolder'],
-  authorize: async (req) => { /* Expo WebBrowser session */ },
+  authorize: async ({ authorizationUrl, redirectUri }) => {
+    const result = await WebBrowser.openAuthSessionAsync(authorizationUrl, redirectUri);
+    if (result.type !== 'success') return null;
+    const url = new URL(result.url);
+    return { code: url.searchParams.get('code') ?? '', state: url.searchParams.get('state') ?? '' };
+  },
 });
 
 // 2. Instantiate OneDriveBackupClient
@@ -43,19 +49,22 @@ export const oneDriveClient = new OneDriveBackupClient({
 ### Google Drive Backup Setup
 ```typescript
 import { GoogleDriveBackupClient } from 'local-lite/backups';
-import { GoogleAuthClient } from 'local-lite/auth';
-
-const authClient = new GoogleAuthClient({
-  clientId: process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID!,
-  redirectUri: 'myapp://auth',
-  scopes: ['https://www.googleapis.com/auth/drive.appdata'],
-  authorize: async (req) => { /* Expo WebBrowser session */ },
-});
+import * as WebBrowser from 'expo-web-browser';
 
 export const googleDriveClient = new GoogleDriveBackupClient({
-  authClient,
+  clientId: process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID!,
+  redirectUri: 'myapp://auth',
+  authorize: async ({ authorizationUrl, redirectUri }) => {
+    const result = await WebBrowser.openAuthSessionAsync(authorizationUrl, redirectUri);
+    if (result.type !== 'success') return null;
+    const url = new URL(result.url);
+    return { code: url.searchParams.get('code') ?? '', state: url.searchParams.get('state') ?? '' };
+  },
 });
 ```
+
+For persistent sessions, supply a secure token store. Google Drive requests the
+`https://www.googleapis.com/auth/drive.file` scope.
 
 ---
 
@@ -66,19 +75,22 @@ export const googleDriveClient = new GoogleDriveBackupClient({
 import { getSyncClient } from './sync.config';
 
 const client = await getSyncClient();
+await oneDriveClient.connect();
 
 // Upload current database snapshot to cloud
-const result = await oneDriveClient.backup(client.db, {
+const fileName = await oneDriveClient.backup(client, {
   fileName: `backup-${Date.now()}.db`,
 });
-console.log('Uploaded backup:', result.name, result.size);
+console.log('Uploaded backup:', fileName);
 
 // List available cloud backups
 const files = await oneDriveClient.list();
 
 // Restore from a specific backup file
-await oneDriveClient.restore(client.db, files[0].id);
+if (files.length > 0) await oneDriveClient.restore(client, files[0].name);
 ```
+
+Google Drive restores require the file `id` returned by `list()`, not its name.
 
 ---
 
@@ -88,16 +100,19 @@ For maximum privacy, encrypt the SQLite database snapshot with an end-user passp
 
 ```typescript
 // 1. Encrypted Backup
-await oneDriveClient.backup(client.db, {
+const encryptedName = await oneDriveClient.backup(client, {
   fileName: `encrypted-backup-${Date.now()}.db`,
   passphrase: 'UserSecretPassphrase123!',
   // Uses PBKDF2 key derivation and AES-256-GCM authenticated encryption
 });
 
 // 2. Encrypted Restore
-await oneDriveClient.restore(client.db, files[0].id, {
-  passphrase: 'UserSecretPassphrase123!',
-});
+const encryptedFile = (await oneDriveClient.list()).find((file) => file.name === encryptedName);
+if (encryptedFile) {
+  await oneDriveClient.restore(client, encryptedFile.name, {
+    passphrase: 'UserSecretPassphrase123!',
+  });
+}
 ```
 
 If the passphrase is incorrect or the backup payload has been tampered with, AES-256-GCM authentication fails immediately and protects the local database from corruption.
@@ -112,11 +127,12 @@ Use the `useCloudBackup` hook for reactive backup management:
 import React from 'react';
 import { View, Text, Button, ActivityIndicator } from 'react-native';
 import { useCloudBackup } from 'local-lite/react';
+import type { LocalFirstClient } from 'local-lite';
 import { oneDriveClient } from './backup.config';
 import { getSyncClient } from './sync.config';
 
 export function BackupScreen() {
-  const [client, setClient] = React.useState(null);
+  const [client, setClient] = React.useState<LocalFirstClient | undefined>(undefined);
   React.useEffect(() => { getSyncClient().then(setClient); }, []);
 
   const {
@@ -126,9 +142,11 @@ export function BackupScreen() {
     isRestoring,
     backup,
     restore,
-    refreshFiles,
+    refreshBackups,
     connect,
-  } = useCloudBackup(oneDriveClient, client?.db);
+  } = useCloudBackup(oneDriveClient, client);
+
+  if (!client) return <ActivityIndicator />;
 
   if (!isConnected) {
     return <Button title="Connect to OneDrive" onPress={() => connect()} />;
@@ -146,10 +164,10 @@ export function BackupScreen() {
 
       {backups.map((file) => (
         <View key={file.id}>
-          <Text>{file.name} ({(file.size / 1024).toFixed(1)} KB)</Text>
+          <Text>{file.name}</Text>
           <Button
             title="Restore"
-            onPress={() => restore(file.id, { passphrase: 'MySecretPassphrase!' })}
+            onPress={() => restore(file.name, { passphrase: 'MySecretPassphrase!' })}
           />
         </View>
       ))}

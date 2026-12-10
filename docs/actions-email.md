@@ -16,7 +16,7 @@ Standard database record synchronization (CRUD) and external actions (RPC) have 
 | **Direction** | Two-way sync (push local, pull remote) | **One-way command execution** with a persistent receipt/result |
 | **Time Sensitivity** | Changes stay valid indefinitely | **Needs TTL / Expiration** (e.g. don't send time-sensitive alerts 2 days later) |
 
-`client.actions` solves these problems by providing atomic storage in a local `_local_actions` table, strict idempotency deduplication, crash recovery, and configurable retries.
+`client.actions` stores actions in a local `_local_actions` table and provides local idempotency-key lookup, crash recovery, and configurable retries. A crash after a handler completes but before completion is recorded can cause a retry. Side-effect handlers and their server endpoints must implement their own idempotency for safe replay.
 
 ---
 
@@ -26,7 +26,7 @@ Standard database record synchronization (CRUD) and external actions (RPC) have 
 
 ### Enqueuing an Email Offline
 
-Enqueuing an email is an instantaneous (0ms) local write to SQLite. If the user is offline or the app suddenly closes, the email is safely preserved in local storage.
+Enqueuing an email writes to local SQLite without waiting for the network. Persistence across app restarts depends on the SQLite driver and its storage configuration.
 
 ```typescript
 import { client } from './sync.config';
@@ -39,7 +39,7 @@ const emailAction = await client.actions.sendEmail({
   template: 'order_receipt',
   templateData: { orderId: 1042, total: '$49.99' },
   
-  // Guarantees at-most-once execution even if pressed multiple times
+  // Reuses a locally stored action with the same key
   idempotencyKey: 'receipt_order_1042',
   
   // Time-to-live: expire if device remains offline for > 24 hours
@@ -69,7 +69,7 @@ console.log('Enqueued email ID:', emailAction.id);
 | `attachments` | `EmailAttachment[]` | Array of `{ filename, content?, url?, contentType? }`. Auto-hydrates mobile `file://` URIs. |
 | `react` | `ReactNode \| () => ReactNode` | Optional React Email JSX component rendered to HTML & text automatically. |
 | `headers` | `Record<string, string>` | Optional custom MIME headers. |
-| `idempotencyKey` | `string` | Unique key preventing duplicate action execution. |
+| `idempotencyKey` | `string` | Reuses a locally stored action with the same key; does not guarantee exactly-once execution. |
 | `ttlMs` | `number` | Expiration window in milliseconds from time of enqueuing. |
 | `expiresAt` | `number` | Explicit Unix timestamp (ms) when the action expires. |
 | `maxRetries` | `number` | Maximum delivery attempts before marking as `FAILED` (default: `3`). |
@@ -86,28 +86,18 @@ console.log('Enqueued email ID:', emailAction.id);
 
 You can configure HTTP email delivery directly in `defineSyncConfig`. SMTP/Nodemailer must be registered from a server runtime using `local-lite/server`.
 
-**Using Nodemailer (SMTP / Transport):**
+**Using Nodemailer (SMTP / Transport) in a server runtime:**
 ```typescript
-import { createSyncClient, defineSyncConfig } from 'local-lite/config';
+import { createNodemailerHandler } from 'local-lite/server';
 
-const client = await createSyncClient(
-  defineSyncConfig({
-    localOnly: true,
-    email: {
-      transport: {
-        host: 'smtp.mailgun.org',
-        port: 587,
-        auth: {
-          user: process.env.SMTP_USER,
-          pass: process.env.SMTP_PASS,
-        },
-      },
-      defaults: {
-        from: '"My Team" <noreply@mycompany.com>',
-      },
-    },
-  })
-);
+client.actions.registerEmailHandler(createNodemailerHandler({
+  transport: {
+    host: 'smtp.mailgun.org',
+    port: 587,
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+  },
+  defaultFrom: '"My Team" <noreply@mycompany.com>',
+}));
 ```
 
 **Using HTTP Providers (Resend, SendGrid, Postmark, or custom HTTP endpoint):**
@@ -434,12 +424,12 @@ The result is the number of records deleted.
 
 ## 🛡️ Reliability & Crash Recovery
 
-1. **At-Most-Once Delivery (Idempotency):**
-   Passing `idempotencyKey` ensures that multiple calls (e.g. from a user tapping "Submit" multiple times) return the existing action record without creating duplicate outbox rows or sending multiple emails.
+1. **Local Deduplication:**
+   A sequential enqueue with an existing `idempotencyKey` returns the stored action. Concurrent enqueues and retries after a crash require receiver-side idempotency to prevent duplicate side effects.
 2. **Crash Recovery:**
    If the mobile app is terminated or crashes while an action is `EXECUTING`, on the next app launch `client.initialize()` automatically resets stale `EXECUTING` records back to `PENDING` so they can complete safely.
 3. **Automatic Retries:**
-   If a handler throws an error (e.g. temporary network error or rate limit), `retry_count` is incremented. The action is marked `FAILED` only after exceeding `maxRetries`.
+   If a handler throws an error (e.g. temporary network error or rate limit), `retry_count` is incremented. The action is marked `FAILED` when it reaches `maxRetries`.
 4. **Lifecycle Events:**
    Listen to action lifecycle events directly through `client.events`:
    ```typescript

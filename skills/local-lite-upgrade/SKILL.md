@@ -69,7 +69,7 @@ Checklist and automated review instructions for upgrading apps to the latest ver
 ## 0.4 Upgrade Checklist (3.0.0 Breaking Changes)
 
 * **Trimmed Root & Config Barrels**:
-  - `'local-lite'` now exports only `core`, `config`, `schema`, and `utils` (`uuid`, `sql`, `portability`).
+  - `'local-lite'` exports `core`, `schema`, and `utils` (`uuid`, `sql`, `portability`); configuration is imported from `'local-lite/config'`.
   - `'local-lite/config'` no longer re-exports `LocalFirstClient` or provider adapters.
   - **Action**: Move React hooks to `'local-lite/react'`, auth to `'local-lite/auth'`, feature modules (`actions`, `backups`, `keys`, `kv-store`, `search`, `storage`, `scheduler`, `payments`) to `'local-lite/<module>'`, and adapters to `'local-lite/<adapter>'`.
 * **Firebase Modular SDK v11+ Only**:
@@ -114,7 +114,7 @@ Search the codebase for each affected pattern and apply the migration:
 ### Schema Migrations (`schemaMigrations` vs `migrations`)
 * **Old**: `createSyncClient({ migrations: [ ... ] })`
 * **New**: `createSyncClient({ schemaMigrations: [ { version: 1, up: [ ... ] } ] })`
-* **Action**: `schemaMigrations` is strictly required. Each item requires `{ version: number, up: string[] }`.
+* **Action**: Use `schemaMigrations` when migrations are needed. Each item requires `{ version: number, up: string | string[] }`.
 
 ### Custom Remote Adapters (`subscribeToLiveChanges`)
 * **Contract**: `subscribeToLiveChanges(callback)` must return an unsubscribe cleanup function `() => void`. Returning `void` causes memory leaks and breaks lifecycle tearing.

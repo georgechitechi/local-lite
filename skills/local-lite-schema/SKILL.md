@@ -11,16 +11,17 @@ Guide for schema design, migrations, relationship management, and query executio
 
 ## 1. Schema Conventions
 
-Every synchronized table in `local-lite` requires two mandatory columns:
-* `id TEXT PRIMARY KEY`: Typically an RFC4122 v4 UUID generated via `generateUUID()`.
-* `updated_at INTEGER NOT NULL`: Epoch millisecond timestamp (`Date.now()`).
+Each synchronized table needs the configured primary key (`id` by default).
+Add the timestamp and soft-delete columns required by your remote adapter.
+The default `touchUpdatedAt` behavior stamps local rows with an ISO timestamp;
+it can be disabled or configured with a different column name.
 
 ```sql
 CREATE TABLE IF NOT EXISTS projects (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  created_at TEXT,
+  updated_at TEXT
 );
 ```
 
@@ -35,25 +36,25 @@ import { defineSyncConfig } from 'local-lite/config';
 
 export const syncConfig = defineSyncConfig({
   database: () => SQLite.openDatabaseAsync('app.db'),
-  tables: ['projects', 'tasks', 'comments'],
+  tables: ['projects', 'tasks', 'comments', 'users'],
 
   relationships: [
     {
-      parentTable: 'projects',
-      childTable: 'tasks',
+      table: 'tasks',
       foreignKey: 'project_id',
+      references: 'projects',
       onDelete: 'cascade', // When a project is deleted, all its tasks are deleted
     },
     {
-      parentTable: 'tasks',
-      childTable: 'comments',
+      table: 'comments',
       foreignKey: 'task_id',
+      references: 'tasks',
       onDelete: 'cascade', // Cascades down multiple levels
     },
     {
-      parentTable: 'users',
-      childTable: 'tasks',
+      table: 'tasks',
       foreignKey: 'assignee_id',
+      references: 'users',
       onDelete: 'setNull', // Sets task.assignee_id = NULL if user is removed
     },
   ],
@@ -64,13 +65,13 @@ export const syncConfig = defineSyncConfig({
 * `'cascade'`: Deletes all matching child records when the parent record is deleted.
 * `'restrict'`: Throws an error preventing parent deletion if child records exist.
 * `'setNull'`: Updates the foreign key column on child records to `NULL`.
-* `'noAction'`: Leaves child records intact without performing automated changes.
+* `'noAction'`: Rejects deletion while referencing child records exist, like `restrict`.
 
 ---
 
 ## 3. Schema Migrations (`schemaMigrations`)
 
-Migrations are managed via the append-only `schemaMigrations` array. Applied versions are tracked in SQLite in the `_migrations` internal table.
+Migrations are managed via the append-only `schemaMigrations` array. Applied versions are tracked in SQLite in `schema_migrations`.
 
 ```typescript
 schemaMigrations: [
@@ -80,7 +81,7 @@ schemaMigrations: [
       `CREATE TABLE IF NOT EXISTS users (
         id TEXT PRIMARY KEY,
         email TEXT NOT NULL,
-        updated_at INTEGER NOT NULL
+        updated_at TEXT
       );`,
     ],
   },
@@ -107,7 +108,7 @@ Ensure `updated_at` timestamps are always refreshed on every write by enabling `
 
 ```typescript
 export const syncConfig = defineSyncConfig({
-  // Automatically updates updated_at on all mutations
+  // Stamps local INSERT/UPDATE rows; enabled by default
   touchUpdatedAt: true,
 
   // Or customize the timestamp column name
@@ -122,41 +123,29 @@ export const syncConfig = defineSyncConfig({
 Enable lightning-fast full-text search using SQLite's FTS5 virtual tables:
 
 ```typescript
-// 1. Create the FTS5 virtual table in a schema migration
-schemaMigrations: [
-  {
-    version: 3,
-    up: [
-      `CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(
-        title,
-        content,
-        content='notes',
-        content_rowid='rowid'
-      );`,
-    ],
-  },
-]
+await client.search.createIndex({ table: 'notes', columns: ['title', 'content'] });
+await client.search.rebuildIndex('notes');
+const results = await client.search.query('notes', 'react native offline');
 
-// 2. Perform searches using client.search()
-const results = await client.search('notes_fts', 'react native offline');
-
-// 3. Or use the reactive React hook:
-const { results, isSearching } = useSearch(client, 'notes_fts', searchQuery);
+// In a React component:
+const { results: liveResults, loading } = useSearch(client, 'notes', searchQuery);
 ```
 
 ---
 
 ## 6. Query Builder & Complex Operators
 
-Execute filtered queries with MongoDB-like declarative operators using `queryBuilder` or `useQueryBuilder`:
+Execute filtered queries with `findMany` or `client.from()`:
 
 ```typescript
-const tasks = await client.query('tasks', {
-  status: { $in: ['todo', 'in_progress'] },
-  priority: { $gte: 2 },
-  title: { $like: '%release%' },
-}, {
-  orderBy: { updated_at: 'DESC' },
+const tasks = await client.findMany('tasks', {
+  where: {
+    status: { $in: ['todo', 'in_progress'] },
+    priority: { $gte: 2 },
+    title: { $contains: 'release' },
+  },
+  orderBy: 'updated_at',
+  order: 'desc',
   limit: 20,
 });
 ```
@@ -166,6 +155,6 @@ const tasks = await client.query('tasks', {
 * `$gt`, `$gte`: Greater Than, Greater Than or Equal
 * `$lt`, `$lte`: Less Than, Less Than or Equal
 * `$in`, `$nin`: In Array, Not In Array
-* `$like`: SQL LIKE pattern matching
+* `$contains`, `$startsWith`, `$endsWith`: literal string matching
 * `$null`: Is NULL or Not NULL (`{ deleted_at: { $null: true } }`)
 

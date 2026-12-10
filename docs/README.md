@@ -11,7 +11,7 @@ Welcome to the official documentation for **`local-lite`**, a lightweight, vendo
    - 5-minute Quickstart with SQLite & Cloud
 2. **[Architecture & Concepts](./architecture.md)**
    - The Transactional Outbox Pattern
-   - 0ms local reads & writes
+   - Local reads & writes without a network round trip
    - SyncWorker pipeline & infinite loop safety
 3. **[Configuration Reference](./configuration.md)**
    - `defineSyncConfig()` and `LocalLiteConfig` options
@@ -33,11 +33,11 @@ Welcome to the official documentation for **`local-lite`**, a lightweight, vendo
    - Reactive `useSearch()` React hook with automatic debouncing
 7. **[Offline Media & Blob Storage](./storage.md)**
    - Decoupled binary storage from SQLite table queries (`client.storage`)
-   - Local filesystem and in-memory file drivers with SHA-256 integrity verification
-   - Background cloud sync queue for S3, Supabase, Cloudinary, and Firebase Storage
+   - Local filesystem and in-memory file drivers with SHA-256 metadata for byte saves
+   - Cloud uploaders for Supabase, Convex, and Firebase Storage
 8. **[Offline Job Scheduler & Background Cron](./scheduler.md)**
    - Persistent offline job scheduling surviving app restarts (`client.scheduler`)
-   - Human expressions (`'daily'`, `'hourly'`, `'every 15 minutes'`) and 5-part cron
+   - Human expressions and limited interval-based 5-field cron expressions
    - Run history tracking, duration telemetry, and automatic error logging
 9. **[Local SQLite Adapters](./adapters-local.md)**
    - Expo SQLite (`expo-sqlite`)
@@ -54,7 +54,7 @@ Welcome to the official documentation for **`local-lite`**, a lightweight, vendo
     - Memory Demo (Mock testing without cloud)
     - Building custom backend adapters
 11. **[React & Expo Hooks](./react-hooks.md)**
-    - `useLiveQuery()`: Zero-SQL single table reactive query
+    - `useLiveQuery()`: Reactive table query with options or a custom callback
     - `useLiveQueries()`: Parallel multi-table queries with single atomic commit
     - `useLiveRow()`: Targeted single-record live query with row-level invalidation
     - `useLiveInfiniteQuery()`: Paginated infinite scrolling live query
@@ -77,7 +77,7 @@ Welcome to the official documentation for **`local-lite`**, a lightweight, vendo
     - Client-Wins & Server-Wins
     - Custom conflict resolvers
 15. **[Database Backups & Zero-Knowledge Encryption](./backups.md)**
-    - Google Drive and Microsoft OneDrive sandboxed backups
+    - Google Drive and Microsoft OneDrive backups
     - Zero-Knowledge client-side encryption (AES-256-GCM + PBKDF2)
     - React backup hook (`useCloudBackup`)
     - Universal binary database snapshots (`exportDatabase`, `importDatabase`)
@@ -86,7 +86,7 @@ Welcome to the official documentation for **`local-lite`**, a lightweight, vendo
     - PRAGMA analyze and structural integrity checks
     - Universal JSON & RFC-4180 CSV export and import
 17. **[Action Outbox & Email Queue](./actions-email.md)**
-    - 0ms offline transactional email enqueuing
+    - Offline transactional email enqueuing
     - Direct email sending (`local-lite/email`) via Nodemailer, Resend, SendGrid, Postmark, and Dev Mailbox
     - React Email JSX rendering and mobile `file://` attachment auto-hydration
     - Generic action dispatchers (push notifications, webhooks, analytics)
@@ -102,12 +102,17 @@ Welcome to the official documentation for **`local-lite`**, a lightweight, vendo
     - Turnkey secure email relay endpoint (`createEmailEndpoint` from `local-lite/server`)
     - Provider-agnostic adapters (Express middleware, Web standard `Request`/`Response` fetch handler)
 
+Additional guides cover [payments](./payments.md), [offline sessions](./session.md),
+[sync guarantees](./sync-guarantees.md), [security boundaries](./security-boundaries.md),
+[support and versioning](./support-matrix.md), and
+[production recipes](./production-recipes.md).
+
 ---
 
 ## 💡 Core Philosophy
 
 * **Local-First By Default:** The app writes to and reads from local SQLite first. Operations never stall on slow cell connections or outages.
-* **Guaranteed Durability:** Every mutate operation executes in an atomic transaction that updates the user table and inserts a mutation into `sync_outbox` simultaneously. If the device restarts or loses power, pending changes are never lost.
+* **Transactional Outbox:** Normal mutations update the user table and enqueue a sync operation in one transaction. Durability depends on the SQLite driver and its storage configuration; see [sync guarantees](./sync-guarantees.md).
 * **Zero Lock-In:** Switch seamlessly between your own self-hosted sync server, Supabase, Convex, Firestore, or custom backends without rewriting your UI layer.
 
 
