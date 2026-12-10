@@ -270,7 +270,7 @@ describe('Generic Action Outbox & Inbuilt Email Queue', () => {
     expect(list.some((a) => a.id === act.id)).toBe(true);
 
     // 3. Prune completed older than 0ms
-    await client.actions.prune({ completedOlderThanMs: 0 });
+    expect(await client.actions.prune({ completedOlderThanMs: 0 })).toBe(1);
 
     const afterPrune = await client.actions.get(act.id);
     expect(afterPrune).toBeNull();

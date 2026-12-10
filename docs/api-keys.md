@@ -102,8 +102,9 @@ await client.keys.revoke(keyId);
 const keys = await client.keys.list({ revoked: false });
 
 // Prune old revoked keys
-await client.keys.prune({ revokedOlderThanMs: 30 * 24 * 60 * 60 * 1000 });
+const deleted = await client.keys.prune({ revokedOlderThanMs: 30 * 24 * 60 * 60 * 1000 });
 ```
+The result is the number of keys deleted.
 
 ---
 

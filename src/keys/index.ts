@@ -3,7 +3,7 @@ import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { LocalDBAdapter } from '../adapters/local/index.js';
 import { DBExecutable } from '../core/schema-manager.js';
 import { getRandomBytes, timingSafeEqual } from '../utils/crypto.js';
-import { parseJsonSafe } from '../utils/sql.js';
+import { deleteAndCount, parseJsonSafe } from '../utils/sql.js';
 import { generateUUID } from '../utils/uuid.js';
 import {
   createSignedToken,
@@ -287,19 +287,22 @@ export class KeyStore {
     options: { revokedOlderThanMs?: number; expiredOlderThanMs?: number } = {},
   ): Promise<number> {
     const now = Date.now();
+    let deleted = 0;
     if (options.revokedOlderThanMs !== undefined) {
-      await db.execute(
+      deleted += await deleteAndCount(
+        db,
         `DELETE FROM ${tableName} WHERE revoked = 1 AND revoked_at IS NOT NULL AND revoked_at <= ?;`,
         [now - options.revokedOlderThanMs],
       );
     }
     if (options.expiredOlderThanMs !== undefined) {
-      await db.execute(
+      deleted += await deleteAndCount(
+        db,
         `DELETE FROM ${tableName} WHERE expires_at IS NOT NULL AND expires_at <= ?;`,
         [now - options.expiredOlderThanMs],
       );
     }
-    return 0;
+    return deleted;
   }
 }
 

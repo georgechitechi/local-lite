@@ -1,5 +1,6 @@
 import { LocalDBAdapter, LocalTransaction } from './index.js';
 import { AsyncWriteQueue } from './queue.js';
+import { isReadQuery } from '../../utils/sql.js';
 
 export interface SqliteWasmExecOptions {
   sql: string;
@@ -21,15 +22,23 @@ export interface SqliteWasmDatabase {
 export class SqliteWasmAdapter implements LocalDBAdapter {
   readonly supportsSqlPushdown = true;
   private db: SqliteWasmDatabase;
-  private txQueue = new AsyncWriteQueue();
+  private writeQueue = new AsyncWriteQueue();
 
   constructor(db: SqliteWasmDatabase) {
     this.db = db;
   }
 
   async execute(query: string, params: any[] = []): Promise<any[]> {
+    const trimmed = query.trim();
+    if (isReadQuery(trimmed)) return this.executeDirect(trimmed, params);
+    return this.writeQueue.enqueue(async () =>
+      this.executeDirect(trimmed, params),
+    );
+  }
+
+  private executeDirect(query: string, params: any[]): any[] {
     const rows = this.db.exec({
-      sql: query.trim(),
+      sql: query,
       bind: params.length > 0 ? params : undefined,
       rowMode: 'object',
       returnValue: 'resultRows',
@@ -40,18 +49,19 @@ export class SqliteWasmAdapter implements LocalDBAdapter {
   async transaction<T>(
     action: (tx: LocalTransaction) => Promise<T>,
   ): Promise<T> {
-    return this.txQueue.enqueue(async () => {
+    return this.writeQueue.enqueue(async () => {
       const tx: LocalTransaction = {
-        execute: (query, params = []) => this.execute(query, params),
+        execute: async (query, params = []) =>
+          this.executeDirect(query.trim(), params),
       };
-      await this.execute('BEGIN IMMEDIATE');
+      this.executeDirect('BEGIN IMMEDIATE', []);
       try {
         const result = await action(tx);
-        await this.execute('COMMIT');
+        this.executeDirect('COMMIT', []);
         return result;
       } catch (err) {
         try {
-          await this.execute('ROLLBACK');
+          this.executeDirect('ROLLBACK', []);
         } catch {
           // ignore rollback error
         }

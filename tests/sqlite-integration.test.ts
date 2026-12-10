@@ -1,3 +1,5 @@
+/// <reference types="node" />
+
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
 import { LocalFirstClient } from '../src/core/client.js';
@@ -5,6 +7,7 @@ import { OutboxStore } from '../src/core/outbox-store.js';
 import { NodeSQLiteAdapter } from '../src/adapters/local/node-sqlite.js';
 import { MemoryDemoRemoteAdapter } from '../src/adapters/remote/demo.js';
 import { DefaultNetworkStatusProvider } from '../src/adapters/network/index.js';
+import { KVStore } from '../src/kv-store/index.js';
 
 /**
  * Runs the performance-sensitive SQL paths against a real SQLite engine (node:sqlite),
@@ -32,6 +35,85 @@ describe('Real SQLite performance paths (node:sqlite)', () => {
 
   afterEach(async () => {
     await client.close();
+  });
+
+  it('counts only actions deleted across the selected pruning rules', async () => {
+    const old = Date.now() - 60_000;
+    for (const [id, status, executedAt] of [
+      ['completed', 'COMPLETED', old],
+      ['failed', 'FAILED', null],
+      ['cancelled', 'CANCELLED', null],
+      ['not-executed', 'COMPLETED', null],
+      ['pending', 'PENDING', null],
+    ] as const) {
+      await db.execute(
+        `INSERT INTO _local_actions (id, action, payload, status, created_at, executed_at)
+         VALUES (?, 'test', '{}', ?, ?, ?);`,
+        [id, status, old, executedAt],
+      );
+    }
+
+    expect(
+      await client.actions.prune({
+        completedOlderThanMs: 1000,
+        failedOlderThanMs: 1000,
+        cancelledOlderThanMs: 1000,
+      }),
+    ).toBe(3);
+    expect(
+      (await client.actions.list()).map((action) => action.id).sort(),
+    ).toEqual(['not-executed', 'pending']);
+    expect(await client.actions.prune({ completedOlderThanMs: 0 })).toBe(0);
+    expect(await client.actions.prune()).toBe(0);
+  });
+
+  it('counts expired KV entries and works inside an existing transaction', async () => {
+    await client.kvStore.set('expired-one', 'a', { ttlMs: -1000 });
+    await client.kvStore.set('expired-two', 'b', { ttlMs: -1000 });
+    await client.kvStore.set('active', 'c', { ttlMs: 60_000 });
+
+    expect(await client.kvStore.pruneExpired()).toBe(2);
+    expect(await client.kvStore.pruneExpired()).toBe(0);
+    expect(await client.kvStore.get('active')).toBe('c');
+    await client.kvStore.set('expired-three', 'd', { ttlMs: -1000 });
+    expect(await db.transaction((tx) => KVStore.pruneExpired(tx))).toBe(1);
+  });
+
+  it('rolls back pruning if the delete count is unavailable', async () => {
+    await client.kvStore.set('expired', 'a', { ttlMs: -1000 });
+    await expect(
+      db.transaction((tx) =>
+        KVStore.pruneExpired({
+          execute: (query, params) =>
+            query.startsWith('SELECT changes()')
+              ? Promise.resolve([])
+              : tx.execute(query, params),
+        }),
+      ),
+    ).rejects.toThrow('Unable to determine the number of deleted rows.');
+    const rows = await db.execute(
+      'SELECT key FROM _local_kv_store WHERE key = ?;',
+      ['expired'],
+    );
+    expect(rows).toHaveLength(1);
+  });
+
+  it('counts revoked and expired API keys without counting overlap twice', async () => {
+    const overlap = await client.keys.create({ expiresAt: Date.now() - 1000 });
+    await client.keys.revoke(overlap.record.id);
+    await client.keys.create({ expiresAt: Date.now() - 1000 });
+    const active = await client.keys.create();
+
+    expect(
+      await client.keys.prune({
+        revokedOlderThanMs: 0,
+        expiredOlderThanMs: 0,
+      }),
+    ).toBe(2);
+    expect((await client.keys.list()).map((key) => key.id)).toEqual([
+      active.record.id,
+    ]);
+    expect(await client.keys.prune({ expiredOlderThanMs: 0 })).toBe(0);
   });
 
   it('creates sync_outbox indexes for push, pull and telemetry hot paths', async () => {

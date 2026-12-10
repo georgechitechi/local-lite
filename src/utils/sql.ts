@@ -1,3 +1,30 @@
+import type { DBExecutable } from '../core/schema-manager.js';
+
+export async function deleteAndCount(
+  db: DBExecutable,
+  query: string,
+  params: any[],
+): Promise<number> {
+  const run = async (connection: DBExecutable): Promise<number> => {
+    await connection.execute(query, params);
+    const rows = await connection.execute('SELECT changes() AS count;');
+    const count = rows[0]?.count;
+    if (
+      count == null ||
+      !Number.isSafeInteger(Number(count)) ||
+      Number(count) < 0
+    ) {
+      throw new Error('Unable to determine the number of deleted rows.');
+    }
+    return Number(count);
+  };
+
+  if ('transaction' in db && typeof db.transaction === 'function') {
+    return db.transaction(run);
+  }
+  return run(db);
+}
+
 /**
  * Safely escape a SQL identifier (table name or column name) with double quotes.
  */

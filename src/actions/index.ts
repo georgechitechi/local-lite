@@ -1,7 +1,7 @@
 import { LocalDBAdapter } from '../adapters/local/index.js';
 import { DBExecutable } from '../core/schema-manager.js';
 import { EventEmitter } from '../reactive/event-emitter.js';
-import { parseJsonSafe } from '../utils/sql.js';
+import { deleteAndCount, parseJsonSafe } from '../utils/sql.js';
 import { generateUUID } from '../utils/uuid.js';
 import {
   ActionDefinition,
@@ -264,15 +264,17 @@ export class ActionStore {
       ['EXPIRED', options.expiredOlderThanMs, 'created_at <= ?'],
       ['CANCELLED', options.cancelledOlderThanMs, 'created_at <= ?'],
     ];
+    let deleted = 0;
     for (const [status, ageMs, colCond] of rules) {
       if (ageMs !== undefined) {
-        await db.execute(
+        deleted += await deleteAndCount(
+          db,
           `DELETE FROM ${tableName} WHERE status = '${status}' AND ${colCond};`,
           [now - ageMs],
         );
       }
     }
-    return 0;
+    return deleted;
   }
 }
 

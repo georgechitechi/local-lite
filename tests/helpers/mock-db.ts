@@ -5,6 +5,7 @@ import {
 
 export class MockDB implements LocalDBAdapter {
   private tables: Map<string, Map<string, any>> = new Map();
+  private changes = 0;
 
   getTable(name: string): Map<string, any> {
     if (!this.tables.has(name)) {
@@ -19,6 +20,10 @@ export class MockDB implements LocalDBAdapter {
     // matchers handle the same statements as the real adapter.
     const normQ = q.replace(/"/g, '').replace(/\s+/g, ' ');
     const lowerQ = normQ.toLowerCase();
+
+    if (lowerQ === 'select changes() as count;') {
+      return [{ count: this.changes }];
+    }
 
     if (q.startsWith('CREATE TABLE') || q.startsWith('CREATE VIRTUAL TABLE')) {
       const match = normQ.match(
@@ -71,9 +76,11 @@ export class MockDB implements LocalDBAdapter {
       )
     ) {
       const now = Number(params[0] || Date.now());
+      this.changes = 0;
       for (const [k, row] of this.getTable('_local_kv_store').entries()) {
         if (row.expires_at != null && Number(row.expires_at) <= now) {
           this.getTable('_local_kv_store').delete(k);
+          this.changes++;
         }
       }
       return [];
@@ -449,6 +456,7 @@ export class MockDB implements LocalDBAdapter {
     // Prune _local_actions
     if (lowerQ.startsWith('delete from _local_actions where status =')) {
       const cutoff = params[0];
+      this.changes = 0;
       const match = lowerQ.match(/status = '(\w+)'/);
       const targetStatus = match ? match[1].toUpperCase() : null;
       for (const [id, row] of this.getTable('_local_actions').entries()) {
@@ -459,6 +467,7 @@ export class MockDB implements LocalDBAdapter {
               : Number(row.created_at);
           if (cutoff === undefined || ts <= cutoff) {
             this.getTable('_local_actions').delete(id);
+            this.changes++;
           }
         }
       }
@@ -631,6 +640,7 @@ export class MockDB implements LocalDBAdapter {
     // Prune _local_api_keys
     if (lowerQ.includes('delete from _local_api_keys where')) {
       const cutoff = params[0];
+      this.changes = 0;
       if (lowerQ.includes('revoked = 1')) {
         for (const [id, row] of this.getTable('_local_api_keys').entries()) {
           if (
@@ -638,12 +648,14 @@ export class MockDB implements LocalDBAdapter {
             (cutoff === undefined || Number(row.revoked_at) <= cutoff)
           ) {
             this.getTable('_local_api_keys').delete(id);
+            this.changes++;
           }
         }
       } else if (lowerQ.includes('expires_at is not null')) {
         for (const [id, row] of this.getTable('_local_api_keys').entries()) {
           if (row.expires_at != null && Number(row.expires_at) <= cutoff) {
             this.getTable('_local_api_keys').delete(id);
+            this.changes++;
           }
         }
       }

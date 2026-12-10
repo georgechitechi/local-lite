@@ -228,7 +228,7 @@ describe('ApiKeyManager Local SQLite Store (client.keys)', () => {
     await client.keys.revoke(r1.id);
 
     // Prune revoked
-    await client.keys.prune({ revokedOlderThanMs: 0 });
+    expect(await client.keys.prune({ revokedOlderThanMs: 0 })).toBe(1);
 
     const remaining = await client.keys.list();
     expect(remaining.some((k) => k.id === r1.id)).toBe(false);

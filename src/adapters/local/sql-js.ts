@@ -1,4 +1,6 @@
 import { LocalDBAdapter, LocalTransaction } from './index.js';
+import { AsyncWriteQueue } from './queue.js';
+import { isReadQuery } from '../../utils/sql.js';
 
 export interface SqlJsStatement {
   bind(values?: any[]): boolean;
@@ -24,6 +26,7 @@ export interface SqlJsDatabase {
 export class SqlJsAdapter implements LocalDBAdapter {
   readonly supportsSqlPushdown = true;
   private db: SqlJsDatabase;
+  private writeQueue = new AsyncWriteQueue();
 
   constructor(sqlJsDatabase: any) {
     this.db = sqlJsDatabase as SqlJsDatabase;
@@ -31,7 +34,13 @@ export class SqlJsAdapter implements LocalDBAdapter {
 
   async execute(query: string, params: any[] = []): Promise<any[]> {
     const trimmed = query.trim();
+    if (isReadQuery(trimmed)) return this.executeDirect(trimmed, params);
+    return this.writeQueue.enqueue(async () =>
+      this.executeDirect(trimmed, params),
+    );
+  }
 
+  private executeDirect(trimmed: string, params: any[]): any[] {
     // If there are no parameters, db.exec is fastest
     if (!params || params.length === 0) {
       const results = this.db.exec(trimmed);
@@ -64,22 +73,24 @@ export class SqlJsAdapter implements LocalDBAdapter {
   async transaction<T>(
     action: (tx: LocalTransaction) => Promise<T>,
   ): Promise<T> {
-    this.db.run('BEGIN TRANSACTION;');
-    try {
-      const txWrapper: LocalTransaction = {
-        execute: async (q, p = []) => this.execute(q, p),
-      };
-      const result = await action(txWrapper);
-      this.db.run('COMMIT;');
-      return result;
-    } catch (err) {
+    return this.writeQueue.enqueue(async () => {
+      this.db.run('BEGIN TRANSACTION;');
       try {
-        this.db.run('ROLLBACK;');
-      } catch {
-        // ignore rollback errors
+        const txWrapper: LocalTransaction = {
+          execute: async (q, p = []) => this.executeDirect(q.trim(), p),
+        };
+        const result = await action(txWrapper);
+        this.db.run('COMMIT;');
+        return result;
+      } catch (err) {
+        try {
+          this.db.run('ROLLBACK;');
+        } catch {
+          // ignore rollback errors
+        }
+        throw err;
       }
-      throw err;
-    }
+    });
   }
 
   close(): void {

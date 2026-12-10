@@ -422,12 +422,13 @@ Clean up completed, failed, or expired action records:
 
 ```typescript
 // Prune records completed more than 7 days ago
-await client.actions.prune({
+const deleted = await client.actions.prune({
   completedOlderThanMs: 7 * 24 * 60 * 60 * 1000,
   failedOlderThanMs: 30 * 24 * 60 * 60 * 1000,
   expiredOlderThanMs: 24 * 60 * 60 * 1000,
 });
 ```
+The result is the number of records deleted.
 
 ---
 

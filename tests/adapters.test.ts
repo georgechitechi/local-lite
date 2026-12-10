@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { DatabaseSync } from 'node:sqlite';
 import {
   OpSQLiteAdapter,
   BetterSQLite3Adapter,
@@ -6,10 +7,67 @@ import {
   SqlJsAdapter,
   NodeSQLiteAdapter,
   ExpoSQLiteAdapter,
+  SqliteWasmAdapter,
 } from '../src/adapters/local/index.js';
 import { detectSQLiteType } from '../src/core/schema-manager.js';
+import { KVStore } from '../src/kv-store/index.js';
 
 describe('Multi-Driver SQLite Adapters', () => {
+  it.each(['sql.js', 'sqlite-wasm'])(
+    '%s serializes pruning with other writes and transactions',
+    async (driver) => {
+      const raw = new DatabaseSync(':memory:');
+      raw.exec(`
+        CREATE TABLE _local_kv_store (key TEXT PRIMARY KEY, expires_at INTEGER);
+        INSERT INTO _local_kv_store VALUES ('expired', 1), ('active', NULL);
+        CREATE TABLE other (value INTEGER);
+        INSERT INTO other VALUES (1), (2);
+      `);
+      const execute = (sql: string, params: any[] = []) => {
+        const statement = raw.prepare(sql);
+        if (sql.startsWith('SELECT')) return statement.all(...params);
+        statement.run(...params);
+        return [];
+      };
+      const adapter = driver === 'sql.js'
+        ? new SqlJsAdapter({
+            exec: (sql: string) => {
+              const rows = execute(sql);
+              return rows.length
+                ? [{ columns: Object.keys(rows[0]), values: rows.map(Object.values) }]
+                : [];
+            },
+            prepare: (sql: string) => {
+              let params: any[] = [];
+              return {
+                bind: (values: any[]) => { params = values; },
+                step: () => { execute(sql, params); return false; },
+                free: () => true,
+              };
+            },
+            run: (sql: string) => { raw.exec(sql); },
+          })
+        : new SqliteWasmAdapter({
+            exec: ({ sql, bind }: { sql: string; bind?: any[] }) =>
+              execute(sql, bind),
+          });
+
+      try {
+        const [count] = await Promise.all([
+          KVStore.pruneExpired(adapter),
+          adapter.execute('UPDATE other SET value = value + 1'),
+        ]);
+        expect(count).toBe(1);
+        expect(await Promise.all([
+          KVStore.pruneExpired(adapter),
+          KVStore.pruneExpired(adapter),
+        ])).toEqual([0, 0]);
+      } finally {
+        raw.close();
+      }
+    },
+  );
+
   it('detects SQLite column types accurately from JavaScript values', () => {
     expect(detectSQLiteType(42)).toBe('INTEGER');
     expect(detectSQLiteType(true)).toBe('INTEGER');

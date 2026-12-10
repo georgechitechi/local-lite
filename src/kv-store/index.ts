@@ -2,7 +2,7 @@ import { DBExecutable } from '../core/schema-manager.js';
 import { EventEmitter } from '../reactive/event-emitter.js';
 import { decryptBackupData, encryptBackupData } from '../backups/encryption.js';
 import { base64Decode, base64UrlEncode } from '../utils/crypto.js';
-import { parseJsonSafe } from '../utils/sql.js';
+import { deleteAndCount, parseJsonSafe } from '../utils/sql.js';
 
 export interface KVStoreSetOptions {
   /** Time-to-live in milliseconds from current time. */
@@ -151,11 +151,11 @@ export class KVStore {
     tableName: string = DEFAULT_KV_STORE_TABLE,
   ): Promise<number> {
     const now = Date.now();
-    await db.execute(
+    return deleteAndCount(
+      db,
       `DELETE FROM ${tableName} WHERE expires_at IS NOT NULL AND expires_at <= ?;`,
       [now],
     );
-    return 0;
   }
 }
 

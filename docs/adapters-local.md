@@ -4,6 +4,10 @@
 
 The configuration helper automatically detects the driver passed to `config.database`. Alternatively, you can import and instantiate any adapter directly.
 
+Pruning uses a transaction to read SQLite's deleted-row count. When calling the
+low-level store methods with an execute-only object, use a transaction connection
+and avoid interleaving other writes on that connection.
+
 ---
 
 ## 1. Expo SQLite (`expo-sqlite`)

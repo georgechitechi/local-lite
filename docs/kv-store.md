@@ -63,8 +63,9 @@ await client.kvStore.set('flashPromo', { discount: 20 }, {
 });
 
 // Prune expired entries
-await client.kvStore.pruneExpired();
+const deleted = await client.kvStore.pruneExpired();
 ```
+The result is the number of entries deleted.
 
 ---
 
