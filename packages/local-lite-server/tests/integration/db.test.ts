@@ -115,17 +115,15 @@ async function runEngineSuite(
         },
       }),
     });
-    const app = createApp(
+    const app = createApp({
       settings,
-      database.executor,
+      executor: database.executor,
       schema,
-      cmds,
+      commands: cmds,
       rules,
-      undefined,
-      undefined,
       lenses,
       projections,
-    );
+    });
 
     const signup = await app.fetch(
       new Request('http://x/auth/signup', {

@@ -193,19 +193,19 @@ export async function bootProjectApp(
   }
 
   const broker = await createClusterBroker(settings, database.executor);
-  const app = createApp(
+  const app = createApp({
     settings,
-    database.executor,
+    executor: database.executor,
     schema,
     commands,
     rules,
     broker,
-    customRoutes,
+    routes: customRoutes,
     lenses,
     projections,
     crons,
-    cwd,
-  );
+    projectDir: cwd,
+  });
 
   const outboxFile = resolveOutboxFile(undefined, cwd);
   const outboxHandlers = outboxFile ? await loadOutboxHandlers(outboxFile) : {};

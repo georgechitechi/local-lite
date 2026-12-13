@@ -245,7 +245,11 @@ describe('Backup Import Engine & Endpoints', () => {
         SERVER_API_KEY: 'test-admin',
         BACKUP_DIR: backupDir,
       });
-      const app = createApp(settings, database.executor, schema);
+      const app = createApp({
+        settings,
+        executor: database.executor,
+        schema,
+      });
 
       // 1. Unauthorized & cross-origin blocked on both routes
       for (const route of ['/api/backups/import', '/sync/backups/import']) {
@@ -356,19 +360,12 @@ describe('Backup Import Engine & Endpoints', () => {
         BACKUP_DIR: tmpDir,
         UPLOAD_DIR: tmpDir,
       });
-      const app = createApp(
+      const app = createApp({
         settings,
-        database.executor,
+        executor: database.executor,
         schema,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        tmpDir,
-      );
+        projectDir: tmpDir,
+      });
 
       fs.writeFileSync(
         cfgPath,

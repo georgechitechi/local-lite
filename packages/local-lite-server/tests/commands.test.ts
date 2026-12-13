@@ -84,7 +84,14 @@ describe('Domain Commands Runtime', () => {
       ],
     ]);
 
-    const app = createApp(loadSettings(env), ex, schema, commands, {}, broker);
+    const app = createApp({
+      settings: loadSettings(env),
+      executor: ex,
+      schema,
+      commands,
+      rules: {},
+      broker,
+    });
 
     const req = () =>
       new Request('http://localhost/cmd/notes/create', {
@@ -140,7 +147,12 @@ describe('Domain Commands Runtime', () => {
       ],
     ]);
 
-    const app = createApp(loadSettings(env), ex, schema, commands);
+    const app = createApp({
+      settings: loadSettings(env),
+      executor: ex,
+      schema,
+      commands,
+    });
 
     const okRes = await app.fetch(
       new Request('http://localhost/cmd/notes/guarded', {

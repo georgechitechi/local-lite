@@ -78,7 +78,11 @@ describe('apiKeys', () => {
   it('creates, verifies, authenticates requests, and revokes/deletes API keys', async () => {
     const db = apiKeysExecutor();
     const svc = createApiKeyService(db);
-    const app = createApp(loadSettings(base), db, schema);
+    const app = createApp({
+      settings: loadSettings(base),
+      executor: db,
+      schema,
+    });
 
     const created = await svc.createKey({ name: 'Mobile App', role: 'admin' });
     expect(created.key).toMatch(/^lls_/);

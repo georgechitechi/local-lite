@@ -97,7 +97,11 @@ describe('Battle Tests: Security, Limits, Framing & Concurrency', () => {
       },
       withTransaction: async (fn: any) => fn(db),
     };
-    const app = createApp(loadSettings(env), db, schema);
+    const app = createApp({
+      settings: loadSettings(env),
+      executor: db,
+      schema,
+    });
 
     // Path traversal attempt must never leak .env
     const trav = await app.fetch(
@@ -178,17 +182,16 @@ describe('Battle Tests: Security, Limits, Framing & Concurrency', () => {
       ],
     ]);
 
-    const app = createApp(
-      loadSettings(env),
-      db,
+    const app = createApp({
+      settings: loadSettings(env),
+      executor: db,
       schema,
       commands,
-      {},
-      createSyncEventBroker(),
-      undefined,
-      new Map(),
+      rules: {},
+      broker: createSyncEventBroker(),
+      lenses: new Map(),
       projections,
-    );
+    });
 
     const unknown = await app.fetch(
       new Request('http://localhost/cmd/items/missing', {
@@ -258,18 +261,16 @@ describe('Battle Tests: Security, Limits, Framing & Concurrency', () => {
       const lenses = defineLenses({
         allItems: { table: 'items' },
       });
-      const app = createApp(
-        sqliteSettings,
-        db.executor,
+      const app = createApp({
+        settings: sqliteSettings,
+        executor: db.executor,
         schema,
-        new Map(),
-        {},
-        undefined,
-        undefined,
+        commands: new Map(),
+        rules: {},
         lenses,
-        new Map(),
-        registry,
-      );
+        projections: new Map(),
+        crons: registry,
+      });
 
       // 10 parallel sync writes on SQLite must serialize cleanly with monotonic timestamps
       const syncResponses = await Promise.all(
@@ -361,14 +362,13 @@ describe('Battle Tests: Security, Limits, Framing & Concurrency', () => {
           },
         },
       });
-      const app = createApp(
-        sqliteSettings,
-        db.executor,
+      const app = createApp({
+        settings: sqliteSettings,
+        executor: db.executor,
         schema,
-        new Map(),
-        {},
-        undefined,
-        (ctx) => ({
+        commands: new Map(),
+        rules: {},
+        routes: (ctx) => ({
           '/custom-sync': {
             POST: async () => {
               await ctx.syncWrite('items', 'from-route', {
@@ -380,10 +380,10 @@ describe('Battle Tests: Security, Limits, Framing & Concurrency', () => {
             },
           },
         }),
-        new Map(),
-        new Map(),
+        lenses: new Map(),
+        projections: new Map(),
         crons,
-      );
+      });
 
       // 1. /api/keys/verify
       const emptyVerify = await app.fetch(

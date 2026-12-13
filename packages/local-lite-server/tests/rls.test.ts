@@ -98,7 +98,13 @@ async function signup(app: any, email: string) {
 
 describe('Row-Level Access Control (RLS)', () => {
   it('enforces read and write rules per user while allowing admin bypass', async () => {
-    const app = createApp(loadSettings(env), rlsDb(), schema, new Map(), rules);
+    const app = createApp({
+      settings: loadSettings(env),
+      executor: rlsDb(),
+      schema,
+      commands: new Map(),
+      rules,
+    });
     const u1 = await signup(app, 'u1@example.com');
     const u2 = await signup(app, 'u2@example.com');
 
@@ -225,13 +231,13 @@ describe('Row-Level Access Control (RLS)', () => {
         delete: ({ isAdmin }) => isAdmin,
       },
     });
-    const app = createApp(
-      loadSettings(env),
-      db,
+    const app = createApp({
+      settings: loadSettings(env),
+      executor: db,
       schema,
-      new Map(),
-      deleteRules,
-    );
+      commands: new Map(),
+      rules: deleteRules,
+    });
     const u1 = await signup(app, 'u1@example.com');
 
     // User can create their own note
@@ -310,13 +316,13 @@ describe('Row-Level Access Control (RLS)', () => {
         delete: 'admin',
       },
     });
-    const app = createApp(
-      loadSettings(env),
-      db,
+    const app = createApp({
+      settings: loadSettings(env),
+      executor: db,
       schema,
-      new Map(),
-      presetRules,
-    );
+      commands: new Map(),
+      rules: presetRules,
+    });
     const u1 = await signup(app, 'u1@example.com');
     const u2 = await signup(app, 'u2@example.com');
 

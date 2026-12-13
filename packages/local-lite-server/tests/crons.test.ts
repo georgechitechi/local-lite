@@ -60,18 +60,16 @@ describe('Cron parser and scheduler', () => {
         },
       });
 
-      const app = createApp(
+      const app = createApp({
         settings,
-        db.executor,
-        {},
-        new Map(),
-        {},
-        undefined,
-        undefined,
-        new Map(),
-        new Map(),
+        executor: db.executor,
+        schema: {},
+        commands: new Map(),
+        rules: {},
+        lenses: new Map(),
+        projections: new Map(),
         crons,
-      );
+      });
 
       // Not due yet at t0
       const now = Date.now();

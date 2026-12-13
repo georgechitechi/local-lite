@@ -47,7 +47,11 @@ function fakeExecutor() {
 }
 
 describe('local-lite-server app', () => {
-  const app = createApp(loadSettings(env), fakeExecutor(), schema);
+  const app = createApp({
+    settings: loadSettings(env),
+    executor: fakeExecutor(),
+    schema,
+  });
 
   it('rejects bad dialect and missing vars', () => {
     expect(() => loadSettings({ ...env, DB_DIALECT: 'mssql' })).toThrow();
@@ -69,7 +73,11 @@ describe('local-lite-server app', () => {
       ...smtpEnv,
       EMAIL_API_SECRET: ' email-secret ',
     });
-    const emailApp = createApp(settings, fakeExecutor(), schema);
+    const emailApp = createApp({
+      settings,
+      executor: fakeExecutor(),
+      schema,
+    });
     const makeRequest = (emailSecret?: string) =>
       new Request('http://x/email', {
         method: 'POST',

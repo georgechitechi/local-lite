@@ -31,7 +31,11 @@ describe('OAuth token exchange and verification', () => {
   });
 
   it('returns 503 when OAuth client secret is not configured', async () => {
-    const app = createApp(loadSettings(base), db, schema);
+    const app = createApp({
+      settings: loadSettings(base),
+      executor: db,
+      schema,
+    });
     const gRes = await app.fetch(
       new Request('http://x/auth/google-token', {
         method: 'POST',
@@ -56,7 +60,11 @@ describe('OAuth token exchange and verification', () => {
         status: 200,
       }),
     );
-    const app = createApp(loadSettings(base), db, schema);
+    const app = createApp({
+      settings: loadSettings(base),
+      executor: db,
+      schema,
+    });
     const res = await app.fetch(
       new Request('http://x/auth/github-token', {
         method: 'POST',
@@ -95,7 +103,11 @@ describe('OAuth token exchange and verification', () => {
     });
     globalThis.fetch = fetchMock;
 
-    const app = createApp(loadSettings(base), db, schema);
+    const app = createApp({
+      settings: loadSettings(base),
+      executor: db,
+      schema,
+    });
 
     const g1 = await app.fetch(
       new Request('http://x/cmd', {

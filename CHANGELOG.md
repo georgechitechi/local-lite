@@ -6,6 +6,11 @@ All notable changes to `local-lite` are documented in this file.
 
 ### Breaking Changes
 
+- `local-lite-server` now accepts a single options object in `createApp`.
+  Pass `settings`, `executor`, and `schema` as named properties; pass optional
+  `commands`, `rules`, `broker`, `routes`, `lenses`, `projections`, `crons`,
+  and `projectDir` as needed instead of positional arguments.
+
 - `SelfHostedRemoteAdapter.createStorageUploader()` rejects the old
   `defaultBucket` option. Use `bucket`. The standalone
   `createSelfHostedStorage()` factory still accepts `defaultBucket`.

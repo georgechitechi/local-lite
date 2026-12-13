@@ -198,17 +198,16 @@ describe('Incremental SQL Projections & Transactional Outbox', () => {
       ],
     ]);
 
-    const app = createApp(
-      loadSettings(env),
-      db,
+    const app = createApp({
+      settings: loadSettings(env),
+      executor: db,
       schema,
       commands,
-      {},
+      rules: {},
       broker,
-      undefined,
-      new Map(),
+      lenses: new Map(),
       projections,
-    );
+    });
 
     const res = await app.fetch(
       new Request('http://localhost/cmd/billing/pay', {

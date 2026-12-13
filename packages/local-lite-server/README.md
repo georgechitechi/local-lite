@@ -42,6 +42,24 @@ cp .env.example .env
 npm run dev
 ```
 
+### Programmatic usage
+
+Pass the server settings, SQL executor, and schema in an options object:
+
+```ts
+import { createApp } from 'local-lite-server';
+
+const app = createApp({
+  settings,
+  executor,
+  schema,
+  projectDir: process.cwd(),
+});
+```
+
+Commands, rules, a broker, custom routes, lenses, projections, and crons may
+also be supplied as options.
+
 ---
 
 ## CLI Commands

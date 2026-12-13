@@ -95,16 +95,15 @@ describe('Multiplexed WebSocket, Presence & Advisory Migrations', () => {
       allNotes: defineLens({ table: 'notes' }),
     });
 
-    const app = createApp(
-      loadSettings(env),
-      db,
+    const app = createApp({
+      settings: loadSettings(env),
+      executor: db,
       schema,
       commands,
-      {},
+      rules: {},
       broker,
-      undefined,
       lenses,
-    );
+    });
     const server = createHttpServer(app);
     servers.push(server);
     await new Promise<void>((resolve) =>

@@ -144,16 +144,14 @@ describe('Sync Lenses & RLS SQL Pushdown', () => {
       }),
     });
 
-    const app = createApp(
-      loadSettings(env),
-      db,
+    const app = createApp({
+      settings: loadSettings(env),
+      executor: db,
       schema,
-      new Map(),
-      defineRules({ units: { read: 'authenticated' } }),
-      undefined,
-      undefined,
+      commands: new Map(),
+      rules: defineRules({ units: { read: 'authenticated' } }),
       lenses,
-    );
+    });
 
     const missing = await app.fetch(
       new Request('http://localhost/sync/lens/unknown', {
@@ -236,16 +234,15 @@ describe('Sync Lenses & RLS SQL Pushdown', () => {
       }),
     });
 
-    const app = createApp(
-      loadSettings(env),
-      db,
+    const app = createApp({
+      settings: loadSettings(env),
+      executor: db,
       schema,
-      new Map(),
-      {},
+      commands: new Map(),
+      rules: {},
       broker,
-      undefined,
       lenses,
-    );
+    });
 
     const res = await app.fetch(
       new Request(
@@ -342,16 +339,14 @@ describe('Sync Lenses & RLS SQL Pushdown', () => {
       }),
     });
 
-    const app = createApp(
-      loadSettings(env),
-      db,
+    const app = createApp({
+      settings: loadSettings(env),
+      executor: db,
       schema,
-      new Map(),
-      {},
-      undefined,
-      undefined,
+      commands: new Map(),
+      rules: {},
       lenses,
-    );
+    });
 
     const ndjsonRes = await app.fetch(
       new Request(

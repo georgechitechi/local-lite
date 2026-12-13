@@ -45,20 +45,34 @@ import type {
 
 export { createHttpServer };
 
-export function createApp(
-  settings: ServerSettings,
-  executor: SqlExecutor,
-  schema: SchemaDictionary,
-  commands: CommandRegistry = new Map(),
-  rules: RulesDictionary = {},
-  brokerOverride?: SyncEventBroker,
-  customRoutesInput?: CustomRoutesMap | CustomRoutesFactory,
-  lenses: LensRegistry = new Map(),
-  projections: ProjectionRegistry = new Map(),
-  crons: CronRegistry = new Map(),
-  projectDir?: string,
-) {
-  const broker = brokerOverride ?? createSyncEventBroker();
+export interface CreateAppOptions {
+  settings: ServerSettings;
+  executor: SqlExecutor;
+  schema: SchemaDictionary;
+  commands?: CommandRegistry;
+  rules?: RulesDictionary;
+  broker?: SyncEventBroker;
+  routes?: CustomRoutesMap | CustomRoutesFactory;
+  lenses?: LensRegistry;
+  projections?: ProjectionRegistry;
+  crons?: CronRegistry;
+  projectDir?: string;
+}
+
+export function createApp(options: CreateAppOptions) {
+  const {
+    settings,
+    executor,
+    schema,
+    commands = new Map(),
+    rules = {},
+    routes,
+    lenses = new Map(),
+    projections = new Map(),
+    crons = new Map(),
+    projectDir,
+  } = options;
+  const broker = options.broker ?? createSyncEventBroker();
   const storage = new TableSyncStorage(executor, { schema, rules, broker });
   const auth = createAuthService(settings, executor, null);
   const apiKeys = createApiKeyService(executor);
@@ -151,8 +165,8 @@ export function createApp(
   });
 
   const customRoutes =
-    typeof customRoutesInput === 'function'
-      ? customRoutesInput({
+    typeof routes === 'function'
+      ? routes({
           db: executor,
           settings,
           schema,
@@ -163,7 +177,7 @@ export function createApp(
           syncWrite,
           syncDelete,
         })
-      : (customRoutesInput ?? {});
+      : (routes ?? {});
 
   const presence = new PresenceHub();
   const handleUpgrade = createWsUpgradeHandler({

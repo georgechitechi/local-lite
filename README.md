@@ -68,6 +68,9 @@ For breaking changes and upgrade guidance by release, see the
 
 ### What's new in the current changes
 
+- `local-lite-server` accepts named `createApp` options. See the
+  [Changelog](./CHANGELOG.md) for migration guidance.
+
 - `SelfHostedRemoteAdapter.createStorageUploader()` uses `bucket` in place of
   `defaultBucket`; dashboard configuration uses `enableBackupImport` in place
   of `allowBackupImport`. See the [Changelog](./CHANGELOG.md).

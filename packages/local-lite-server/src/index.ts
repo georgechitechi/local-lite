@@ -53,6 +53,7 @@ export {
   ForbiddenError,
 } from './db/tableStorage.js';
 export { createApp, createHttpServer } from './server.js';
+export type { CreateAppOptions } from './server.js';
 export {
   createMultiProjectHost,
   discoverProjectSlugs,

@@ -167,21 +167,18 @@ describe('Full v2 Dashboard & APIs', () => {
       path.join(configDir, 'dashboard.config.ts'),
       'export default { allowDataBrowserCreate: true };\n',
     );
-    const app = createApp(
-      loadSettings(env),
-      db,
+    const app = createApp({
+      settings: loadSettings(env),
+      executor: db,
       schema,
-      new Map([['notes/add', defineCommand({ handler: () => ({}) })]]),
-      {},
-      undefined,
-      undefined,
-      defineLenses({ allNotes: defineLens({ table: 'notes' }) }),
-      defineProjections({
+      commands: new Map([['notes/add', defineCommand({ handler: () => ({}) })]]),
+      rules: {},
+      lenses: defineLenses({ allNotes: defineLens({ table: 'notes' }) }),
+      projections: defineProjections({
         countNotes: defineProjection({ on: 'notes', handler: () => {} }),
       }),
-      undefined,
-      configDir,
-    );
+      projectDir: configDir,
+    });
 
     const authHeader = { Authorization: 'Bearer admin-key' };
 
@@ -274,11 +271,11 @@ describe('Full v2 Dashboard & APIs', () => {
     expect(Array.isArray(authData.keys)).toBe(true);
 
     // Disabled via DASHBOARD_ENABLED=false
-    const disabledApp = createApp(
-      loadSettings({ ...env, DASHBOARD_ENABLED: 'false' }),
-      db,
+    const disabledApp = createApp({
+      settings: loadSettings({ ...env, DASHBOARD_ENABLED: 'false' }),
+      executor: db,
       schema,
-    );
+    });
     expect(
       (await disabledApp.fetch(new Request('http://localhost/'))).status,
     ).toBe(404);
@@ -308,7 +305,11 @@ describe('Console Login, Bootstrap, Signup, Session Cookie & Logout', () => {
     const appSchema = normalizeSchema({ notes: { title: 'string' } });
     await runMigrations(db);
 
-    const app = createApp(settings, db, appSchema);
+    const app = createApp({
+      settings,
+      executor: db,
+      schema: appSchema,
+    });
 
     // 1. HTML navigation to /login and /lenses serves dashboard SPA
     const htmlRes = await app.fetch(
