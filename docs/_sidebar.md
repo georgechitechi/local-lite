@@ -2,7 +2,7 @@
   * [🚀 Getting Started](getting-started.md)
   * [🏛️ Architecture & Concepts](architecture.md)
   * [⚙️ Configuration](configuration.md)
-  * [⚠️ Breaking Changes](breaking-changes.md)
+  * [📋 Changelog](https://github.com/georgechitechi/local-lite/blob/main/CHANGELOG.md)
 
 * **Client & Features**
   * [💻 Client API & Query Builder](client-api.md)

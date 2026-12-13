@@ -63,14 +63,14 @@ to discard failed writes belong to the caller. The core does not inspect backend
 error codes to delete failed mutations. Conflict resolution and retry settings
 remain configurable; the existing default conflict strategy is last-write-wins.
 
-For an application-level upgrade checklist or AI-assisted code review (including `v3.0.0` and `v4.0.0` breaking changes), see the
-[Breaking Changes and AI Code-Review Guide](./docs/breaking-changes.md).
+For breaking changes and upgrade guidance by release, see the
+[Changelog](./CHANGELOG.md).
 
 ### What's new in the current changes
 
 - `SelfHostedRemoteAdapter.createStorageUploader()` uses `bucket` in place of
   `defaultBucket`; dashboard configuration uses `enableBackupImport` in place
-  of `allowBackupImport`. See [Breaking Changes](./docs/breaking-changes.md).
+  of `allowBackupImport`. See the [Changelog](./CHANGELOG.md).
 
 ### What's new in 4.0.0
 
@@ -83,7 +83,7 @@ For an application-level upgrade checklist or AI-assisted code review (including
 - **Built-In Client Features:** `multiTab` (automatic single-leader browser tab coordination), `shapes` (human-readable `maxAge: '90d'` + SQL-pushdown local pruning + `dryRun`), `conflictResolver: 'manual'` (`client.conflicts`), `audit` (`client.audit`), `sqlCipherKey`, `client.presence()`, and redacted `client.getDiagnostics()`.
 - **Fine-Grained Reactivity & Gzip Sync:** `useLiveField()` (0-SQL event fast path), `reconcileRows()` structural sharing, and zero-dependency gzip compression (`compress: true`) on `SelfHostedRemoteAdapter` ↔ `createSyncEndpoint()`.
 - **Performance & Hardening:** Cold-start `sqlite_master` warm-up, Expo exclusive transactions, LWW stale-client convergence healing, seeded chaos sync invariants, and single-dependency runtime (dropped `uuid`). SQLite adapter reads and CTE statements now wait behind active transactions.
-- **Behavioral Notes:** Removed deprecated `EventEmitter.enableCrossTab()` (replaced by built-in `multiTab`) and required `?scopeId=` by default in `createSyncEventsHandler()` (opt out with `allowGlobalStream: true`). See [Breaking Changes](./docs/breaking-changes.md).
+- **Behavioral Notes:** Removed deprecated `EventEmitter.enableCrossTab()` (replaced by built-in `multiTab`) and required `?scopeId=` by default in `createSyncEventsHandler()` (opt out with `allowGlobalStream: true`). See the [Changelog](./CHANGELOG.md).
 
 ### What's new in 3.2.0
 

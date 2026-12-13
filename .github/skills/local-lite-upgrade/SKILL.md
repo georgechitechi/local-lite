@@ -1,14 +1,14 @@
 ---
 name: local-lite-upgrade
-description: Review and update code using local-lite after an upgrade, consulting the project's breaking-changes guide.
+description: Review and update code using local-lite after an upgrade, consulting the changelog.
 ---
 
 # local-lite upgrade review
 
-Consult `docs/breaking-changes.md` in the local-lite repository or the
-[breaking-changes guide](https://georgechitechi.github.io/local-lite/#/breaking-changes).
-Use the guide corresponding to the version being installed; verify its guidance
-against that version's public types and implementation.
+Consult `CHANGELOG.md` in the installed local-lite package or the
+[repository changelog](https://github.com/georgechitechi/local-lite/blob/main/CHANGELOG.md).
+Review the applicable release sections; verify their guidance against the
+installed version's public types and implementation.
 
 Search application code, configuration, tests, and custom adapters for the
 affected APIs. Distinguish unrelated matches, identify stored-data risks, and
