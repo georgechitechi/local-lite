@@ -85,9 +85,7 @@ schemaMigrations: [
 ],
 ```
 
-The legacy `migrations` option has been removed. Move each SQL statement into a
-versioned entry in `schemaMigrations`; migrations now run once and are tracked in
-the local `schema_migrations` table.
+Applied migrations are tracked in the local `schema_migrations` table.
 
 `autoSchema` remains available for inferred schemas, but explicit migrations are
 recommended when you need predictable upgrades. If both are configured, migrations

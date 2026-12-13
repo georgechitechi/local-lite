@@ -130,7 +130,7 @@ export const syncConfig = defineSyncConfig({
   // Option A: Turnkey Self-Hosted Server (Zero cloud dependencies)
   server: {
     url: 'https://api.mydomain.com/api/sync',
-    token: process.env.EXPO_PUBLIC_SYNC_SECRET,
+    token: userAccessToken,
   },
   // Option B: Supabase
   // supabase: { url: process.env.EXPO_PUBLIC_SUPABASE_URL!, anonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY! },
@@ -161,6 +161,9 @@ export function getSyncClient(): Promise<LocalFirstClient> {
   return clientPromise;
 }
 ```
+
+Use a user-scoped access token obtained from a trusted backend; never embed a
+server secret or admin API key in an application bundle.
 
 ---
 

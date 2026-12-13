@@ -14,7 +14,7 @@ Comprehensive guide for implementing zero-backend local SQLite authentication, m
 `LocalAuthEngine` provides fully local, client-side authentication stored directly in private SQLite tables (`_local_users` and `_local_user_tokens`). It requires no remote servers or cloud accounts.
 
 ### Features
-* **PBKDF2-SHA256 Cryptography**: Fast, unboxed 32-bit integer arithmetic optimized for mobile (Hermes) and hardware-accelerated WebCrypto on Web. v4 uses one credential format without legacy hash migration.
+* **PBKDF2-SHA256 Cryptography**: Fast, unboxed 32-bit integer arithmetic optimized for mobile (Hermes) and hardware-accelerated WebCrypto on Web.
 * **Cryptographic Salting**: 16-byte (128-bit) secure random salt per user to prevent rainbow table attacks.
 * **Timing-Attack Protection**: Constant-time byte comparisons (`timingSafeEqual`) and dummy verification for non-existent accounts.
 * **Brute-Force Lockout**: Automatically locks accounts after consecutive failed attempts for a configurable duration.
@@ -22,6 +22,10 @@ Comprehensive guide for implementing zero-backend local SQLite authentication, m
 * **Pluggable Remote Auth Exchange**: `remoteAuthHandler` automatically exchanges local credentials with your backend to retrieve and cache remote JWTs.
 * **User Status Lifecycle**: Active, locked, or suspended accounts (`status: 'active' | 'locked' | 'suspended'`). Suspended accounts are immediately rejected on sign-in.
 * **Offline Sessions**: Integrated with `SessionManager` for persistent multi-device or single-device offline session lifecycles.
+
+Local authentication is not server authorization. The default 1,000 PBKDF2
+iterations are chosen for performance, not a modern server-side password-hashing
+work factor; evaluate the threat model and configure an appropriate value.
 
 ---
 
@@ -58,19 +62,13 @@ export const syncConfig = defineSyncConfig({
     // Tuning (PBKDF2-SHA256, 1,000 rounds by default)
     iterations: 1_000,
 
-    // Optional remote auth token exchange (e.g. swap local login for backend JWT)
-    remoteAuthHandler: async ({ user, session }) => {
-      const res = await fetch('https://api.example.com/auth/sync-token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: user.id, email: user.email }),
-      });
-      const data = await res.json();
-      return { token: data.token };
-    },
+    // Configure remoteAuthHandler only with a server-authenticated exchange.
   },
 });
 ```
+
+Never issue a remote token based only on the client-supplied user ID or email.
+The backend must independently authenticate the caller.
 
 ---
 
@@ -82,10 +80,11 @@ The `useLocalAuth` hook exposes reactive user state, active session info, and au
 import React, { useState } from 'react';
 import { View, Text, TextInput, Button, Alert } from 'react-native';
 import { useLocalAuth } from 'local-lite/react';
+import type { LocalFirstClient } from 'local-lite';
 import { getSyncClient } from './sync.config';
 
 export function AuthScreen() {
-  const [client, setClient] = useState(null);
+  const [client, setClient] = useState<LocalFirstClient | null>(null);
   React.useEffect(() => { getSyncClient().then(setClient); }, []);
 
   const {
@@ -131,7 +130,6 @@ export function AuthScreen() {
             email,
             password,
             displayName: 'Alice',
-            role: 'admin',
             metadata: { theme: 'dark' },
           }).catch(err => Alert.alert('Error', err.message))
         }
@@ -189,11 +187,9 @@ import {
   UnifiedAuthManager,
   GoogleAuthClient,
   GitHubAuthClient,
-  SessionManager,
 } from 'local-lite/auth';
 
-const sessionManager = new SessionManager(client.getAdapter());
-await sessionManager.initialize();
+const sessionManager = client.session;
 
 export const unifiedAuth = new UnifiedAuthManager({
   google: googleClient,
@@ -205,7 +201,7 @@ export const unifiedAuth = new UnifiedAuthManager({
 
 // Sign in with any provider - user sessions and local tables link seamlessly
 const user = await unifiedAuth.signIn('google');
-console.log('Unified Canonical User ID:', user.id);
+console.log('Unified Canonical User ID:', user?.id);
 
 // Listen to unified state changes
 const unsubscribe = unifiedAuth.onAuthStateChange((user) => {
@@ -223,6 +219,6 @@ unifiedAuth.destroy();
 `local-lite/auth` includes standalone PKCE OAuth clients with matching React hooks:
 
 * **Google**: `GoogleAuthClient` / `useGoogleAuth`
-* **Microsoft & OneDrive**: `MicrosoftAuthClient` / `OneDriveAuthClient` / `useMicrosoftAuth`
+* **Microsoft & OneDrive**: `MicrosoftAuthClient` / `useMicrosoftAuth`; use `OneDriveBackupClient` for backups
 * **GitHub**: `GitHubAuthClient` / `useGitHubAuth`
 * **Apple**: `AppleAuthClient` / `useAppleAuth`

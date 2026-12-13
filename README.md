@@ -55,7 +55,7 @@ await client.initialize();
 // Writes remain in the outbox until you push manually or enable automatic sync.
 await client.syncWorker.pushLocalChanges();
 // Or enable polling, reconnect handling, and realtime subscriptions:
-client.syncWorker.start();
+client.startSync();
 ```
 
 Authentication, account switching, application schemas, UI reloads, and decisions
@@ -65,6 +65,12 @@ remain configurable; the existing default conflict strategy is last-write-wins.
 
 For an application-level upgrade checklist or AI-assisted code review (including `v3.0.0` and `v4.0.0` breaking changes), see the
 [Breaking Changes and AI Code-Review Guide](./docs/breaking-changes.md).
+
+### What's new in the current changes
+
+- `SelfHostedRemoteAdapter.createStorageUploader()` uses `bucket` in place of
+  `defaultBucket`; dashboard configuration uses `enableBackupImport` in place
+  of `allowBackupImport`. See [Breaking Changes](./docs/breaking-changes.md).
 
 ### What's new in 4.0.0
 

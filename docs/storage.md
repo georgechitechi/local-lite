@@ -18,17 +18,16 @@ In local-first applications, large files like inspection photos, tenant contract
 - **Auto-Wiring**: Pass `bucket` to `client.storage` and local-lite can automatically connect to a compatible remote database adapter. Use an explicit uploader for provider-specific options.
 - **Mobile-Ready**: Direct URI resolution (`file://`) and local file import (`saveFromUri`) from `expo-image-picker` or `expo-document-picker`.
 
-`ExpoFileDriver` requires Expo SDK 58 or newer and the modern `File`, `Directory`,
-and `Paths` APIs from `expo-file-system`. Older `FileSystem` module APIs and the
-`fileSystem` constructor option are no longer supported.
+`ExpoFileDriver` requires Expo SDK 58 or newer and the `File`, `Directory`,
+and `Paths` APIs from `expo-file-system`.
 
 `NodeFileDriver` accepts relative blob keys only and rejects symbolic links
 within its storage directory. Keep that directory writable only by trusted
 processes; path checks cannot prevent concurrent filesystem changes.
 
-For `SelfHostedRemoteAdapter.createStorageUploader()`, use `bucket` instead of
-the removed `defaultBucket` option. The standalone `createSelfHostedStorage()`
-factory continues to use `defaultBucket`.
+Configure the bucket with `bucket` for
+`SelfHostedRemoteAdapter.createStorageUploader()` and `defaultBucket` for the
+standalone `createSelfHostedStorage()` factory.
 
 ---
 

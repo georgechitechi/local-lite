@@ -1,10 +1,10 @@
 # Schema & Migrations
 
-`local-lite-server` stores each synced table as a **real SQL table** in MySQL or PostgreSQL, generated from your `schema.ts` file.
+`local-lite-server` stores each synced table as a **real SQL table** in SQLite, MySQL, or PostgreSQL, generated from your `schema.ts` file.
 
 ## Defining `schema.ts`
 
-Place `schema.ts` (or `.mjs`, `.js`, `.json`, or set `SCHEMA_PATH`) in your project root:
+Place `src/schema.ts`, `schema.ts`, or `schema.mjs` in your project, or set `SCHEMA_PATH` to an importable module with a default export:
 
 ```ts
 export default {
@@ -22,22 +22,23 @@ export default {
 
 ### Supported Field Types
 
-| Type | MySQL | PostgreSQL |
-|---|---|---|
-| `'string'` / `'string \| null'` | `VARCHAR(255)` or `TEXT`/`LONGTEXT` | `TEXT` |
-| `'number'` / `'number \| null'` | `DOUBLE` / `BIGINT` (timestamps) | `DOUBLE PRECISION` / `BIGINT` |
-| `'boolean'` / `'boolean \| null'` | `TINYINT(1)` | `BOOLEAN` |
-| `'json'` / `'json \| null'` | `LONGTEXT` (JSON) | `JSONB` |
-| `'string[]'` / `'string[] \| null'` | `LONGTEXT` (JSON) | `JSONB` |
+| Type | SQLite | MySQL | PostgreSQL |
+|---|---|---|---|
+| `'string'` / `'string \| null'` | `TEXT` | `VARCHAR` or `TEXT` | `VARCHAR` or `TEXT` |
+| `'number'` / `'number \| null'` | `REAL` / `INTEGER` | `DOUBLE` / `BIGINT` | `DOUBLE PRECISION` / `BIGINT` |
+| `'boolean'` / `'boolean \| null'` | `INTEGER` | `TINYINT(1)` | `BOOLEAN` |
+| `'json'` / `'json \| null'` | `TEXT` | `JSON` | `JSONB` |
+| `'string[]'` / `'string[] \| null'` | `TEXT` | `JSON` | `JSONB` |
 
 Every table automatically includes:
-- `id` (`VARCHAR(128) PRIMARY KEY`)
-- `deleted` (`TINYINT(1)` / `BOOLEAN`, soft-delete flag)
-- `updated_at` (`BIGINT`, monotonic server cursor)
+- `id` (`TEXT` on SQLite, `VARCHAR(128)` elsewhere; primary key)
+- `deleted` (`INTEGER`, `TINYINT(1)`, or `BOOLEAN`; soft-delete flag)
+- `updated_at` (`INTEGER` or `BIGINT`; monotonic server cursor)
 
 ## How `_server_changes` Works
 
-Unlike schemaless JSON stores, `_server_changes` only records `(id, table_name, row_id, timestamp)` with **no payload**.  
+Unlike schemaless JSON stores, `_server_changes` records change metadata
+including the table, row, operation, and timestamp, with **no payload**.
 When a client calls `GET /sync?tables=notes&since=1234`, the server:
 1. Reads matching `(table_name, row_id)` pairs from `_server_changes` after `since`.
 2. Fetches the latest row state directly from the real SQL table (`notes`).

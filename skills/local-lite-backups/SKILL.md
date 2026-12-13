@@ -75,6 +75,7 @@ For persistent sessions, supply a secure token store. Google Drive requests the
 import { getSyncClient } from './sync.config';
 
 const client = await getSyncClient();
+// The client or its database adapter must implement exportDatabase() and importDatabase().
 await oneDriveClient.connect();
 
 // Upload current database snapshot to cloud
@@ -91,6 +92,8 @@ if (files.length > 0) await oneDriveClient.restore(client, files[0].name);
 ```
 
 Google Drive restores require the file `id` returned by `list()`, not its name.
+Use a database adapter implementing both methods; these operations are not
+available on every SQLite adapter.
 
 ---
 

@@ -16,11 +16,18 @@ Copy this prompt into your code-review request:
 > suggest a minimal migration. Do not edit files unless asked. Do not treat
 > unrelated uses of the same words as API usage.
 
-This guide ships with the package at
-`node_modules/local-lite/docs/breaking-changes.md`. A ready-made skill is at
-`node_modules/local-lite/skills/local-lite-upgrade/SKILL.md` (setup and custom
-adapter skills live beside it); copy the folders
-into `.github/skills/` (Copilot) or `.claude/skills/` (Claude Code).
+Read this guide in the repository or on the
+[documentation site](https://georgechitechi.github.io/local-lite/#/breaking-changes).
+The package also ships the `local-lite-upgrade` skill, which directs upgrade
+reviews to this guide.
+
+## Current changes
+
+- `SelfHostedRemoteAdapter.createStorageUploader()` rejects the old
+  `defaultBucket` option. Use `bucket`. The standalone
+  `createSelfHostedStorage()` factory still accepts `defaultBucket`.
+- `local-lite-server` dashboard configuration rejects `allowBackupImport`.
+  Use `enableBackupImport`.
 
 ## Changes in 4.0.0
 
@@ -103,7 +110,9 @@ into `.github/skills/` (Copilot) or `.claude/skills/` (Claude Code).
 
 ### 1. Subpath-only exports (trimmed root & config barrels)
 
-The root `'local-lite'` entry point now exports only `core`, `config`, `schema`, and `utils` (`uuid`, `sql`, `portability`). `local-lite/config` no longer re-exports `LocalFirstClient` or provider adapter classes.
+The root `'local-lite'` entry point exports `core`, `schema`, and `utils`
+(`uuid`, `sql`, `portability`); import configuration from `local-lite/config`.
+`local-lite/config` does not re-export `LocalFirstClient` or provider adapters.
 
 | Removed import | Replacement |
 | :--- | :--- |

@@ -25,11 +25,13 @@ client.actions.defineAction({
     if (!payload.currency) throw new Error('Currency required');
     return payload;
   },
-  handler: async (action, context) => {
-    const res = await fetch('https://api.stripe.com/v1/payment_intents', {
+  handler: async (action) => {
+    const res = await fetch('/api/process-payment', {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(action.payload),
     });
+    if (!res.ok) throw new Error(`Payment request failed: ${res.status}`);
     return await res.json();
   },
 });
@@ -40,14 +42,18 @@ Configure worker concurrency and token-bucket rate limiting to avoid tripping do
 
 ```typescript
 const client = await createSyncClient({
-  database: 'app.db',
-  // Concurrency & rate-limiting for action outbox
-  // ActionManager options can be configured directly or on client actions
+  database,
+  localOnly: true,
+  actions: { concurrency: 3, rateLimit: { max: 10, windowMs: 1000 } },
 });
 ```
 
+The local idempotency key deduplicates stored actions, but a crash after a
+side effect and before completion is recorded can retry the handler. Enforce
+idempotency at the receiving service for payments and other side effects.
+
 ### Inbuilt Offline Email Queue (`client.actions.sendEmail`)
-Enqueue transactional emails with 0ms local write latency:
+Enqueue transactional emails locally without waiting for the network:
 
 ```typescript
 const emailAction = await client.actions.sendEmail({
@@ -57,7 +63,7 @@ const emailAction = await client.actions.sendEmail({
   templateData: { name: 'Alice', orderId: 1042 },
   idempotencyKey: 'order_1042',
   attachments: [
-    { filename: 'receipt.pdf', url: 'file:///data/user/0/receipt.pdf' } // Auto-hydrates mobile file:// URIs
+    { filename: 'receipt.pdf', url: 'file:///data/user/0/receipt.pdf' }
   ],
   react: <ReceiptEmail orderId={1042} />, // Optional React Email JSX rendering
 });
@@ -71,13 +77,14 @@ import { createEmailHandler, DevMailbox } from 'local-lite/email';
 
 // 1. In-Memory Dev Mode (no external credentials needed in development)
 client.actions.registerEmailHandler(
-  createEmailHandler({ provider: 'dev' })
+  createEmailHandler({ provider: 'preview' })
 );
 console.log('Dev Mailbox:', DevMailbox.getInbox());
 
 // 2. Nodemailer SMTP
+import { createNodemailerHandler } from 'local-lite/server';
 client.actions.registerEmailHandler(
-  createEmailHandler({
+  createNodemailerHandler({
     transport: { host: 'smtp.mailgun.org', port: 587, auth: { user: '...', pass: '...' } },
     defaultFrom: '"Support" <support@myapp.com>',
   })
@@ -87,7 +94,7 @@ client.actions.registerEmailHandler(
 client.actions.registerEmailHandler(
   createEmailHandler({
     provider: 'resend',
-    apiKey: process.env.RESEND_API_KEY,
+    apiKey: process.env.RESEND_API_KEY, // server runtime only
     defaultFrom: 'onboarding@resend.dev',
   })
 );
@@ -112,14 +119,15 @@ await client.kvStore.delete('last_viewed_tab');
 ```
 
 ### Encrypted Secrets (AES-256-GCM)
-Store sensitive API tokens or user secrets securely:
+Encrypt client-side values with a user-supplied passphrase. Keep provider-wide
+API keys on a trusted server, not in application bundles.
 
 ```typescript
 // Encrypt and persist
-await client.kvStore.setSecret('api_token', 'sk-live-secret-token-12345', { passphrase: 'PassphraseOrHardwareKey' });
+await client.kvStore.setSecret('private_note', 'private value', { passphrase: userPassphrase });
 
 // Decrypt
-const token = await client.kvStore.getSecret('api_token', 'PassphraseOrHardwareKey');
+const note = await client.kvStore.getSecret('private_note', userPassphrase);
 ```
 
 ---
@@ -130,10 +138,9 @@ Schedule recurring cron-style or interval jobs that run within your application:
 
 ```typescript
 // Register a recurring maintenance task
-client.scheduler.registerJob({
-  name: 'CLEANUP_OLD_LOGS',
-  intervalMs: 60 * 60 * 1000, // Run every hour
-  runImmediately: false,
+await client.scheduler.register({
+  id: 'CLEANUP_OLD_LOGS',
+  schedule: { intervalMs: 60 * 60 * 1000 },
   handler: async () => {
     const oneWeekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
     await client.db.execute('DELETE FROM activity_logs WHERE created_at < ?;', [oneWeekAgo]);
@@ -145,6 +152,9 @@ client.scheduler.registerJob({
 client.scheduler.start();
 ```
 
+Jobs run only while the app and scheduler are running; re-register handlers after
+restart. Cron-like expressions are reduced to intervals, not full calendar cron.
+
 ---
 
 ## 4. Sync Telemetry & Health Metrics (`client.getMetrics()`)
@@ -155,9 +165,9 @@ Monitor the health of your local-first sync pipeline in real time:
 const metrics = await client.getMetrics();
 
 console.log('Outbox Queue Size:', metrics.outboxPendingCount);
-console.log('Total Pushes Succeeded:', metrics.pushesSuccessCount);
-console.log('Total Pushes Failed:', metrics.pushesFailedCount);
-console.log('Average Push Latency:', metrics.avgPushDurationMs, 'ms');
-console.log('Last Sync Timestamp:', new Date(metrics.lastSyncAt).toLocaleTimeString());
+console.log('Pushed Operations:', metrics.totalPushedOperations);
+console.log('Failed Outbox Records:', metrics.outboxFailedCount);
+console.log('Last Push Duration:', metrics.lastPushDurationMs, 'ms');
+console.log('Last Push Timestamp:', metrics.lastPushTimestamp);
 ```
 

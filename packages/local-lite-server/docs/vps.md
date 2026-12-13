@@ -10,7 +10,6 @@
 git clone <your-repo> /opt/local-lite-server
 cd /opt/local-lite-server
 npm install
-cd admin && npm install && npm run build && cd ..
 npm run build
 cp .env.example .env
 # Edit .env with your production DB credentials, SERVER_API_KEY, APP_SECRET, and CORS_ORIGINS
@@ -45,9 +44,14 @@ sudo systemctl enable --now local-lite-server
 
 ## 4. Reverse Proxy (Nginx)
 
-Disable proxy buffering for SSE (`/sync/events` and `/subscribe/*`):
+Disable proxy buffering for SSE (`/sync/events` and `/sync/lens/:name/events`):
 
 ```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    '' close;
+}
+
 server {
     listen 80;
     server_name api.yourdomain.com;
@@ -56,6 +60,8 @@ server {
         proxy_pass http://127.0.0.1:3000;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_buffering off;

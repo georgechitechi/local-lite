@@ -1,15 +1,16 @@
 # local-lite-server
 
-Self-hostable **Local-First Sync & Command Engine** for **MySQL** and **PostgreSQL**, powered by [`local-lite`](https://github.com/georgechitechi/local-lite).  
-Zero Docker, zero external brokers—just Node.js (`>= 24.0.0`) + your SQL database.
+Self-hostable **Local-First Sync & Command Engine** for **SQLite**, **MySQL**,
+and **PostgreSQL**, powered by [`local-lite`](https://github.com/georgechitechi/local-lite).
+Zero Docker—just Node.js (`>= 24.0.0`) and your SQL database.
 
 ---
 
 ## Key Capabilities
 
-- **Real SQL Tables (`schema.ts`):** Generates and applies MySQL or PostgreSQL DDL with advisory-locked migrations (`AUTO_MIGRATE=true` or `npm run migrate`).
+- **Real SQL Tables (`schema.ts`):** Generates and applies SQLite, MySQL, or PostgreSQL DDL (`AUTO_MIGRATE=true` or `npm run migrate`).
 - **Sync Lenses with RLS SQL Pushdown (`defineLens`):** Declarative, scoped table slices streamed over SSE (`GET /sync/lens/:name/events`) or multiplexed WebSocket (`WS /ws`), compiling `rules.ts` presets directly into SQL `WHERE` clauses.
-- **Snapshot-First Bootstrap & Compaction:** Consistent `REPEATABLE READ` NDJSON/JSON snapshots (`GET /sync/snapshot/:name`) plus `compactChangeLog` with `resyncRequired` cursor floors.
+- **Snapshot-First Bootstrap & Compaction:** Consistent NDJSON/JSON snapshots (`GET /sync/snapshot/:name`) plus `compactChangeLog` with `resyncRequired` cursor floors.
 - **Transactional Domain Commands (`commands/`):** `defineCommand` handlers with `Idempotency-Key` deduplication, optional `isolation: 'serializable'` OCC retries, and structured `CommandRejection` (`409`) responses for client outbox rollback.
 - **Incremental SQL Projections (`defineProjection`):** Update summary/analytics tables inside the same command transaction so materialized views sync like normal tables.
 - **Transactional Event Outbox (`_server_outbox` + `createOutboxWorker`):** Atomic `ctx.emit(topic, payload)` inside commands with background delivery, exponential backoff, and `dead_letter` handling.
@@ -27,10 +28,11 @@ npx local-lite-server init my-backend
 cd my-backend
 npm install
 ```
-Edit `.env` with your MySQL or PostgreSQL credentials, `SERVER_API_KEY`, and `APP_SECRET`, then start:
+Edit `.env` with your database settings, `SERVER_API_KEY`, and `APP_SECRET`, then start:
 ```bash
 npm run start
 ```
+The dashboard is served at `/`, with sign-in at `/login`.
 
 ### 2. Run From This Repo
 ```bash
@@ -61,7 +63,7 @@ npm run dev
 
 - `GET /health` — Database connectivity check
 - `POST /auth/*`, `POST /auth/google-token`, `POST /auth/github-token` — User accounts & OAuth
-- `GET / POST /sync`, `GET /sync/events` — Table-level delta sync & SSE
+- `GET / POST /sync`, `GET /sync/events?scopeId=<scope>` — Table-level delta sync & SSE
 - `POST /sync/backups/import`, `POST /api/backups/import` — Admin-only transactional JSON backup preview (`?preview=1`) & merge import
 - `GET /sync/lens/:name`, `GET /sync/lens/:name/events` — Scoped Sync Lens delta pull & SSE
 - `GET /sync/snapshot/:name` — Consistent NDJSON (or `?format=json`) lens snapshot
@@ -69,11 +71,19 @@ npm run dev
 - `POST /email` — Email relay; requires SMTP configuration, bearer auth, and `X-App-Secret` matching `EMAIL_API_SECRET`
 - `WS /ws` — Multiplexed WebSocket (`subscribeLens`, `call`, `presence.join` / `presence.broadcast`, `ping`)
 
+`Idempotency-Key` results are cached in memory per command and key. The cache
+is not shared across instances or restarts, does not verify arguments or user
+identity, and does not prevent concurrent duplicate executions. Do not rely on
+it as an exactly-once guarantee.
+
 ---
 
 ## Dashboard & Admin Config (`dashboard.config.ts` / `dashboard.config.json`)
 
 Configure dashboard UI visibility and server-enforced admin capabilities in a project file (`src/dashboard.config.ts`, `dashboard.config.mjs`, or `dashboard.config.json`)—no `.env` variables required:
+
+Row creation is disabled by default; set `allowDataBrowserCreate: true` to
+enable it. A present but invalid config fails instead of silently using defaults.
 
 ```ts
 import { defineDashboardConfig } from 'local-lite-server';

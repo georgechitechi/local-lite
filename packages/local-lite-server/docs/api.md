@@ -1,181 +1,68 @@
-# HTTP & SSE API Reference
+# HTTP, SSE & WebSocket API
 
-All JSON endpoints accept and return `application/json` (max body size: `6 MB`).
+The Node HTTP server limits request bodies to 6,000,000 bytes. `/health` is
+public; sync and command endpoints require an API key or user bearer token.
+Dashboard APIs require an admin API key or console session.
 
-## Authentication
+## Health and authentication
 
-Endpoints use one of three credentials:
-- **Admin API Key:** `Authorization: Bearer <SERVER_API_KEY>` (full access, bypasses RLS).
-- **User JWT** *(when `APP_SECRET` is set)*: `Authorization: Bearer <jwt>` (or `?token=<jwt>` for `EventSource` SSE routes). Subject to `src/rules.ts` RLS on `/sync`.
-- **Admin Session Cookie:** `lls_admin_session` (HTTP-only cookie set by `POST /admin/login`).
+- `GET /health` checks the database and returns `{ "ok": true, "timestamp": "..." }`.
+- `POST /auth/signup`, `/auth/signin`, `/auth/refresh`,
+  `/auth/forgot-password`, and `/auth/reset-password` provide user accounts
+  when `APP_SECRET` is configured. Password reset delivery requires SMTP.
+- `POST /auth/google-token` and `/auth/github-token` exchange OAuth codes.
+- `GET` or `POST /login` handles console login and bootstrap; `POST /logout`
+  clears the console session.
 
----
+## Sync and lenses
 
-## Health
+- `GET /sync?tables=notes&since=0&limit=500` pulls table deltas.
+- `POST /sync` pushes an `operations` array (up to 1,000 operations).
+- `GET /sync/events?scopeId=<scope>` subscribes to sync notifications.
+  EventSource clients may pass an authentication token as `?token=...`.
+  The scope is a caller-selected filter, not an authorization check; do not
+  expose sensitive notifications without independently restricting access.
+- `GET /sync/lens/:name?args=...&since=...` pulls a lens delta.
+- `GET /sync/lens/:name/events?args=...&since=...` streams lens deltas.
+- `GET /sync/snapshot/:name?args=...` streams a snapshot as NDJSON; pass
+  `format=json` for a JSON response.
 
-### `GET /health`
-Public health check (no auth required).
+## Commands
 
-**Response `200`:**
-```json
-{ "ok": true, "dialect": "mysql" }
+`GET /cmd` lists commands. Invoke a command with:
+
+```http
+POST /cmd/notes/create
+Authorization: Bearer <token>
+Content-Type: application/json
+Idempotency-Key: <unique-key-for-this-attempt>
+
+{"args":{"title":"Hello"}}
 ```
 
----
+An optional idempotency key reuses successful results in the current server
+process, keyed by command name and key. It is not scoped by user or arguments,
+persists neither across restarts nor across instances, and does not prevent
+concurrent duplicates. Reuse a key when retrying the same operation and use a
+new key for a distinct operation; enforce durable idempotency separately when
+required.
 
-## Sync
+## Dashboard APIs
 
-### `GET /sync?tables=notes&since=0&limit=500`
-Pull delta changes after `since` (monotonic cursor). `limit` is clamped to `1..2000`.  
-**Auth:** Admin key or User JWT.
+The dashboard is served at `/`; its administrative endpoints include
+`/stats.json`, `/api/schema`, `/api/rows`, `/api/auth`, `/api/keys`,
+`/api/changes`, `/api/outbox`, `/api/crons`, `/api/env`, `/api/storage`,
+and `/api/backups`. See `/api/endpoints` for registered commands and lenses.
+Dashboard file operations use `/api/storage/upload` and `/api/storage/file`.
 
-**Response `200`:**
-```json
-{
-  "success": true,
-  "changes": {
-    "timestamp": 1732541000123,
-    "changes": [
-      {
-        "tableName": "notes",
-        "rowId": "n1",
-        "operation": "UPDATE",
-        "payload": { "title": "Hello", "deleted": false, "updated_at": 1732541000123 },
-        "timestamp": 1732541000123
-      }
-    ]
-  },
-  "cursor": 1732541000123,
-  "hasMore": false,
-  "serverTime": 1732541000500
-}
-```
+`POST /api/backups/import` and `POST /sync/backups/import` accept a JSON backup
+with a `tables` object. Add `?preview=1` to validate without writing. The
+dashboard endpoint can also restore a saved archive using `?file=<filename>`.
+Imports require admin credentials and can be disabled with
+`enableBackupImport: false` in dashboard configuration.
 
-### `POST /sync`
-Push up to `1000` operations atomically.  
-**Auth:** Admin key or User JWT.
+## WebSocket and projects
 
-**Body:**
-```json
-{
-  "operations": [
-    {
-      "id": "op-1",
-      "tableName": "notes",
-      "rowId": "n1",
-      "operation": "INSERT",
-      "payload": { "title": "Hello", "pinned": true },
-      "timestamp": 1732541000000
-    }
-  ]
-}
-```
-`operation` is `"INSERT" | "UPDATE" | "DELETE"`.
-
-**Response `200`:**
-```json
-{
-  "success": true,
-  "processed": 1,
-  "applied": 1,
-  "successfulIds": ["op-1"],
-  "serverTime": 1732541000500,
-  "cursor": 1732541000123
-}
-```
-
-### `GET /sync/events?token=<key_or_jwt>&scopeId=<scope>`
-Server-Sent Events (SSE) stream emitting change notifications whenever tables are modified.  
-**Auth:** Admin key or User JWT (header or `?token=`).
-
----
-
-## Server Functions
-
-### `GET /fn`
-List all loaded functions from `src/functions/` (or `functions/`).  
-**Auth:** Admin key, User JWT, or Admin cookie.
-
-**Response `200`:**
-```json
-{
-  "functions": [
-    { "name": "notes/list", "kind": "query" },
-    { "name": "notes/create", "kind": "mutation" }
-  ]
-}
-```
-
-### `POST /fn/:module/:name`
-Invoke a `query`, `mutation`, or `action`.  
-**Auth:** Admin key, User JWT, or Admin cookie.
-
-**Body:** `{ "args": { ... } }` (or pass args at the top level).  
-**Response `200`:**
-```json
-{ "success": true, "result": ... }
-```
-
-### `GET /subscribe/:module/:name?args={}&token=<key_or_jwt>`
-Reactive SSE stream for a `query` function. Sends an initial `event: data` frame, then re-runs and pushes updated `event: data` frames whenever any table read by the query changes.  
-**Auth:** Admin key, User JWT, or Admin cookie (`?token=` supported for `EventSource`).
-
----
-
-## User Authentication (`/auth/*`)
-
-Requires `APP_SECRET` to be set (otherwise returns `503`). Rate-limited to **20 requests / minute per IP**.
-
-- **`POST /auth/signup`**: `{ "mode": "signup", "email", "password", "displayName"? }` → `200 { token, user }`
-- **`POST /auth/signin`**: `{ "mode": "signin", "email", "password" }` → `200 { token, user }`
-- **`POST /auth/refresh`**: `Authorization: Bearer <token>` → `200 { token }`
-- **`POST /auth/forgot-password`**: `{ "email" }` → `200 { ok: true }` (sends 6-digit OTP via SMTP)
-- **`POST /auth/reset-password`**: `{ "email", "otp", "newPassword" }` → `200 { success: true }`
-
----
-
-## File Storage (`/storage/*` & `/public/files/*`)
-
-Backed by `UPLOAD_DIR`, `_lls_storage_buckets`, and `_lls_storage_files`.
-
-- **`POST /storage/upload`**: `multipart/form-data` with `bucket` and `file` → `200 { key, bucket, visibility, remoteUrl }`
-- **`GET /storage/files/:bucket/:key`**: Download file (requires auth or valid signed `?token=` for private buckets)
-- **`GET /public/files/:bucket/:key`**: Direct read for `public` buckets (no auth required)
-- **`POST /storage/sign`**: `{ "key", "bucket"?, "expiresInMs"? }` → `200 { url, expiresAt }`
-- **`DELETE /storage/files/:bucket/:key`**: Delete file
-- **`GET / POST / DELETE /storage/buckets`**: List, create (`{ "name", "visibility": "public" | "private" }`), or delete empty buckets
-
----
-
-## Admin Console API (`/admin/*`)
-
-Protected by Admin session cookie (`lls_admin_session`) or `Authorization: Bearer <SERVER_API_KEY>` (except `/admin/login` and static UI assets).
-
-| Endpoint | Methods | Purpose |
-|---|---|---|
-| `/admin/login` | `GET`, `POST` | Check session/bootstrap status; sign in or bootstrap first `super_admin` |
-| `/admin/logout` | `POST` | Clear session cookie (`?all=1` revokes all sessions) |
-| `/admin/overview` | `GET` | Health, table counts, account/backup counts, console role |
-| `/admin/endpoints` | `GET` | Registered HTTP & function routes |
-| `/admin/table` | `GET`, `POST`, `PATCH`, `DELETE` | Paginated row browser & CRUD |
-| `/admin/users` | `GET`, `POST` | List accounts; unlock, revoke sessions, or set console role |
-| `/admin/logs` | `GET` | Paginated `_server_changes` log |
-| `/admin/env` | `GET`, `POST`, `DELETE` | DB-backed environment variables (including `action: "reveal"`) |
-| `/admin/backups` | `GET`, `POST`, `DELETE` | List, download (`?file=`), create, or delete JSON backups |
-| `/admin/storage` | `GET`, `POST`, `DELETE` | Admin storage browser & bucket management |
-| `/admin/crons` | `GET`, `POST`, `DELETE` | Manage schedules, run jobs (`{ job_key }`), or prune orphans |
-| `/admin/settings` | `GET`, `POST` | Runtime info, `test_health`, `apply_schema`, `test_email` |
-
----
-
-## Standard Error Codes
-
-| Status | Meaning |
-|---|---|
-| `400` | Invalid JSON, unknown table/column, or validation error |
-| `401` | Missing or invalid token / session |
-| `403` | Rejected by `src/rules.ts` RLS policy or invalid bootstrap secret |
-| `404` | Unknown function, bucket, or file |
-| `413` | Request body exceeds `6 MB` |
-| `429` | Rate limit exceeded (`Retry-After` header included) |
-| `503` | Database unavailable or `/auth` disabled (`APP_SECRET` unset) |
+`WS /ws` supports lens subscriptions, command calls, and ephemeral presence.
+When multi-project hosting is configured, requests can be routed using
+`/p/<slug>/...` or the `X-Project` header. The host exposes `/api/projects`.

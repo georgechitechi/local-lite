@@ -21,21 +21,26 @@ const client = new LocalFirstClient({
 });
 
 await client.initialize();
-client.syncWorker.start();
+// Sync starts automatically by default; use client.startSync() if autoStart is false.
 ```
 
 ### Realtime Sync Events (SSE)
 
-Listen for change notifications on `/sync/events`:
+Listen for change notifications on `/sync/events` with a non-empty `scopeId`:
 
 ```ts
 const es = new EventSource(
-  `https://api.yourdomain.com/sync/events?token=${encodeURIComponent(token)}`
+  `https://api.yourdomain.com/sync/events?token=${encodeURIComponent(token)}&scopeId=${encodeURIComponent(scopeId)}`
 );
 es.onmessage = () => {
-  void client.syncWorker.pullRemoteChanges();
+  void client.syncWorker.pullRemoteChanges().catch(console.error);
 };
+// Call es.close() when the listener is no longer needed.
 ```
+
+The scope is a caller-selected filter, not an authorization check. Restrict
+access independently if notification metadata is sensitive. Query-string tokens
+can appear in server and proxy logs; protect or redact those logs.
 
 ## 2. User Accounts (`/auth/*`)
 
@@ -63,7 +68,7 @@ Set `APP_SECRET` in `.env` to enable user accounts (rate-limited to 20 requests/
 
 ## 3. Typed Client SDK (`codegen`)
 
-Generate a zero-dependency TypeScript client from your `schema.ts` and `functions/` directly into your frontend or mobile app:
+Generate a zero-dependency TypeScript client from your schema, commands, and lenses:
 
 ```bash
 npx local-lite-server codegen --out ../my-frontend/src/api.ts
@@ -79,20 +84,20 @@ const api = createClient({
   getToken: () => localStorage.getItem('token'),
 });
 
-// Query & mutation
-const notes = await api.notes.list<NotesRow[]>();
-await api.notes.create({ title: 'My Note', pinned: true });
+// Commands are generated for commands present in src/commands/.
+const response = await api.runCommand<NotesRow[]>('notes/list', {});
+const notes = response.result;
 
-// Live SSE subscription
-const unsubscribe = api.notes.subscribeList<NotesRow[]>({}, (liveNotes) => {
-  console.log('Notes updated:', liveNotes);
+// Subscribe to a lens defined in src/lenses.ts.
+const unsubscribe = api.subscribeLens('notes', {}, (deltas) => {
+  console.log('Notes updated:', deltas);
 });
 ```
 
-Or call `/fn/:module/:name` directly with `fetch`:
+Or call `/cmd/:module/:name` directly with `fetch`:
 
 ```ts
-const res = await fetch('https://api.yourdomain.com/fn/notes/create', {
+const res = await fetch('https://api.yourdomain.com/cmd/notes/create', {
   method: 'POST',
   headers: {
     'Content-Type': 'application/json',

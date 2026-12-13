@@ -15,12 +15,14 @@ import { ExpoFileDriver } from 'local-lite/storage';
 import { File, Directory, Paths } from 'expo-file-system';
 
 const client = new LocalFirstClient({
-  db,
+  local: db,
+  remote,
   storage: {
     driver: new ExpoFileDriver({ File, Directory, Paths }),
     bucket: 'user-attachments',
   },
 });
+await client.initialize();
 ```
 
 Use `NodeFileDriver` for Node.js filesystem storage, `ExpoFileDriver` for Expo SDK 58+, or `MemoryFileDriver` for tests and ephemeral web usage.

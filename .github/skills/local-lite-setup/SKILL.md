@@ -88,14 +88,14 @@ export const syncConfig = defineSyncConfig({
         `CREATE TABLE IF NOT EXISTS projects (
           id TEXT PRIMARY KEY,
           name TEXT NOT NULL,
-          updated_at INTEGER NOT NULL
+          updated_at TEXT NOT NULL
         );`,
         `CREATE TABLE IF NOT EXISTS todos (
           id TEXT PRIMARY KEY,
           project_id TEXT,
           title TEXT NOT NULL,
           completed INTEGER NOT NULL DEFAULT 0,
-          updated_at INTEGER NOT NULL
+          updated_at TEXT NOT NULL
         );`,
       ],
     },
@@ -104,9 +104,9 @@ export const syncConfig = defineSyncConfig({
   // 4. Foreign key relationships and cascading deletions
   relationships: [
     {
-      parentTable: 'projects',
-      childTable: 'todos',
+      table: 'todos',
       foreignKey: 'project_id',
+      references: 'projects',
       onDelete: 'cascade', // 'cascade' | 'restrict' | 'setNull' | 'noAction'
     },
   ],
@@ -126,11 +126,11 @@ export const syncConfig = defineSyncConfig({
     lockoutDurationMs: 15 * 60 * 1000, // 15 minutes
   },
 
-  // 7. Remote Backend (choose one or omit for local-only)
+  // 8. Remote backend: choose one, or set localOnly: true explicitly.
   // Option A: Turnkey Self-Hosted Server (Zero cloud dependencies)
   server: {
     url: 'https://api.mydomain.com/api/sync',
-    token: process.env.EXPO_PUBLIC_SYNC_SECRET,
+    token: userAccessToken,
   },
   // Option B: Supabase
   // supabase: { url: process.env.EXPO_PUBLIC_SUPABASE_URL!, anonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY! },
@@ -139,14 +139,14 @@ export const syncConfig = defineSyncConfig({
   // Option D: Pure Local-Only
   // localOnly: true,
 
-  // 8. Offline Email Delivery Configuration
+  // 9. Offline email relay (keep provider API keys on the server).
   email: {
-    provider: 'resend', // 'nodemailer' | 'resend' | 'sendgrid' | 'postmark' | 'dev'
-    apiKey: process.env.EXPO_PUBLIC_RESEND_API_KEY,
+    provider: 'http',
+    endpoint: 'https://api.mydomain.com/api/send-email',
     defaults: { from: 'Support <support@mydomain.com>' },
   },
 
-  // 9. Sync tuning
+  // 10. Sync tuning
   pushIntervalMs: 500,
   pullIntervalMs: 5000,
   conflictResolver: 'last-write-wins',
@@ -162,13 +162,14 @@ export function getSyncClient(): Promise<LocalFirstClient> {
 }
 ```
 
+Use a user-scoped access token obtained from a trusted backend; never embed a
+server secret or admin API key in an application bundle.
+
 ---
 
 ## 4. Schema & Migration Rules
 
-1. Every synced table **must** include:
-   * `id TEXT PRIMARY KEY`
-   * `updated_at INTEGER NOT NULL`
+1. Define a primary key on every synced table (`id` by default, configurable via `primaryKey`). Add whatever timestamp column your remote adapter requires. With `touchUpdatedAt` enabled, local timestamps are ISO strings by default; supply your own value or disable it when your schema uses another format.
 2. Never edit an applied migration. Always increment the `version` and append a new migration object to `schemaMigrations`.
 3. Use `generateUUID()` from `local-lite` to create unique IDs.
 
@@ -194,20 +195,18 @@ export function App() {
 
   // 1. Reactive live SQLite query (auto-updates when table mutates)
   const { data: todos } = useLiveQuery<{ id: string; title: string }>(
-    client,
-    'SELECT * FROM todos ORDER BY updated_at DESC;',
-    []
+    client, 'todos', { orderBy: 'updated_at', order: 'desc' }
   );
 
   // 2. Real-time sync engine connectivity & outbox metrics
-  const { isOnline, isSyncing, pendingChanges } = useSyncStatus(client);
+  const { isOnline, isSyncing, pendingCount } = useSyncStatus(client);
 
   // 3. Reactive zero-backend local authentication
   const { user, isSignedIn, signIn, signOut } = useLocalAuth(client?.auth);
 
   return (
     <View>
-      <Text>Status: {isOnline ? 'Online' : 'Offline'} ({pendingChanges} pending)</Text>
+      <Text>Status: {isOnline ? 'Online' : 'Offline'} ({pendingCount} pending)</Text>
       {isSignedIn ? (
         <View>
           <Text>Welcome, {user?.displayName || user?.email}!</Text>

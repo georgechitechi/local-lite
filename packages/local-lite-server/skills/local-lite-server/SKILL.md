@@ -1,70 +1,66 @@
 ---
 name: local-lite-server
-description: Self-hostable multi-project sync, auth, storage, and serverless functions backend for MySQL or Postgres (similar to Convex/Supabase, no Docker). Use when scaffolding a local-lite-server instance, creating or pushing remote projects via CLI, defining schemas/RLS rules, or connecting client apps to /p/<slug>/* endpoints.
+description: Set up and use the standalone local-lite-server package for SQLite, MySQL, or PostgreSQL sync, commands, lenses, dashboard, and migrations.
 ---
 
-# `local-lite-server`
+# local-lite-server
 
-Self-hostable multi-project backend for **MySQL** or **Postgres** with offline-first delta sync, end-user auth, file storage, server functions, schedules, and an Admin UI (`/admin`).
+`local-lite-server` is a standalone Node.js 24+ backend. It is separate from
+the framework-neutral `local-lite/server` entry point.
 
-## Quick Start (Central Server)
+## Setup
 
 ```bash
 npx local-lite-server init my-server
 cd my-server
-# Edit .env with DB_DIALECT (mysql|postgres), DB_HOST, DB_USER, DB_PASSWORD, DB_NAME, SERVER_API_KEY, APP_SECRET
+npm install
+# Configure .env, including DB_DIALECT, SERVER_API_KEY, and APP_SECRET.
 npm run start
 ```
 
-Set `ALLOW_CONSOLE_SIGNUP=true` in `.env` to let developers self-register console `admin` accounts at `/admin` or via `local-lite-server login --signup`.
+`DB_DIALECT` supports `sqlite`, `mysql`, and `postgres`. SQLite uses `DB_PATH`;
+MySQL and PostgreSQL require `DB_HOST`, `DB_USER`, and `DB_NAME`. The dashboard
+is at `/` and its login is at `/login`.
 
-## Developer Workflow (Multi-Project CLI)
+## Project files and commands
 
-```bash
-# 1. Authenticate in browser and return to CLI (or pass --email / --password)
-npx local-lite-server login
+- `src/schema.ts`: default-export a schema using `defineSchema`.
+- `src/rules.ts`: default-export rules using `defineRules`; configure rules
+  for every table exposed to authenticated users.
+- `src/commands/`: transactional domain commands via `defineCommand`.
+- `src/lenses.ts`: scoped queries via `defineLens` and `defineLenses`.
+- `src/projections.ts`, `src/outbox.ts`, and `src/crons.ts`: optional
+  projections, event handlers, and scheduled jobs.
+- `src/routes.ts`: optional custom routes.
 
-# 2. List, create, or delete projects
-npx local-lite-server projects list
-npx local-lite-server projects create "My App" --slug my-app --schema schema.ts
-npx local-lite-server projects delete my-app
+Use `npx local-lite-server migrate`, `migrate status`, `migrate diff`,
+`codegen --out <file>`, `doctor`, `backup`, or `build:cpanel` as needed.
+`AUTO_MIGRATE` defaults to enabled.
 
-# 3. Push local schema.ts & rules.ts to a remote project
-npx local-lite-server push --project my-app --schema schema.ts --rules rules.ts
+Schema field types are `string`, `number`, `boolean`, `json`, and `string[]`,
+each optionally followed by ` | null`. The server manages `id`, `updated_at`,
+and `deleted`. Rule presets are `authenticated`, `owner`, `owner:<column>`,
+`admin`, and `none`.
 
-# 4. Generate typed TypeScript client SDK from a remote project
-npx local-lite-server codegen --project my-app --out src/client.ts
-```
+## HTTP API
 
-## Schema & Rules (`schema.ts` / `rules.ts`)
+- `GET /health`; `GET` and `POST /sync`; `GET /sync/events?scopeId=<scope>`.
+- `GET /sync/lens/:name`, `GET /sync/lens/:name/events`, and
+  `GET /sync/snapshot/:name`.
+- `GET /cmd` and `POST /cmd/:module/:name` with `{ "args": {...} }`.
+- `POST /auth/*`, `/auth/google-token`, and `/auth/github-token`.
+- `WS /ws` for lens subscriptions, command calls, and presence.
+- Dashboard APIs use `/api/*`; `/login` and `/logout` manage console sessions.
 
-Valid field types in `defineSchema({ ... })`:
-- `string`, `string | null`
-- `number`, `number | null`
-- `boolean`, `boolean | null`
-- `json`, `json | null`
-- `string[]`, `string[] | null`
+Commands may provide `Idempotency-Key`. Its in-memory cache is scoped by command
+and key, not by user or arguments; it is not durable, shared between instances,
+or safe against concurrent duplicate calls. Do not treat it as exactly-once.
 
-Every table automatically gets `id`, `updated_at`, and `deleted` columns. Project tables are physically isolated as `p_<shortId>_<table>`.
+Optional multi-project hosting routes requests through `/p/<slug>/...` or the
+`X-Project` header. The host exposes `/api/projects`.
 
-Valid rule presets in `defineRules({ ... })`:
-- `'authenticated'` — any signed-in user or admin
-- `'owner'` — `row.owner_id === ctx.userId` (or `row.user_id`)
-- `'owner:<col>'` — custom owner column
-- `'admin'` — admin / API key only
-- `'none'` — deny all client reads/writes
-
-## Project-Scoped HTTP Endpoints
-
-When a project exists with slug `<slug>` (or when authenticating with a project-scoped API key on root `/sync` & `/storage`):
-
-- **Sync:** `GET /p/<slug>/sync?tables=...&since=...`, `POST /p/<slug>/sync`, `GET /p/<slug>/sync/events` (SSE)
-- **End-User Auth:** `POST /p/<slug>/auth/*` (isolated per project)
-- **Storage:** `/p/<slug>/storage/*`, `GET /p/<slug>/public/files/*`
-- **Functions:** `POST /p/<slug>/fn/<module>/<name>`, `GET /p/<slug>/subscribe/<module>/<name>` (SSE)
-- **Management:** `GET/POST /projects`, `POST /projects/:id/schema`, `GET /projects/:id/export`, `DELETE /projects/:id`
-
-## Role Model
-
-- **`super_admin`**: Full access to `Default` (root) server, all projects, `/admin/settings`, and `set_console_role`.
-- **`admin`**: Full access (`Data`, `Auth & Users`, `API Keys`, `Functions`, `Schedules`, `Backups`, `Storage`, `Sync Logs`, `Environment`) strictly scoped to projects where `owner_user_id === session.userId`.
+Dashboard JSON backup imports use `POST /api/backups/import`; admin API clients
+can also use `POST /sync/backups/import`. Add `?preview=1` for a dry run.
+Uploaded requests have a 6,000,000-byte limit. Configure capabilities using
+`dashboard.config.json` or `src/dashboard.config.ts`; use `enableBackupImport`
+to control imports.
