@@ -7,6 +7,13 @@ export const Route = createFileRoute('/env')({
 });
 
 function EnvRoute() {
-  const { token, setError, showToast } = useDashboard();
-  return <EnvVars token={token} onError={setError} onToast={showToast} />;
+  const { token, setError, showToast, config } = useDashboard();
+  return (
+    <EnvVars
+      token={token}
+      onError={setError}
+      onToast={showToast}
+      config={config}
+    />
+  );
 }

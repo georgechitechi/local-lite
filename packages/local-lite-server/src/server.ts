@@ -56,6 +56,7 @@ export function createApp(
   lenses: LensRegistry = new Map(),
   projections: ProjectionRegistry = new Map(),
   crons: CronRegistry = new Map(),
+  projectDir?: string,
 ) {
   const broker = brokerOverride ?? createSyncEventBroker();
   const storage = new TableSyncStorage(executor, { schema, rules, broker });
@@ -273,6 +274,7 @@ export function createApp(
         storage,
         broker,
         cmdRuntime,
+        projectDir,
       }),
       ...(settings.dashboard
         ? dashboardRoutes({
@@ -287,6 +289,7 @@ export function createApp(
             projections,
             cronWorker,
             getWsStats: handleUpgrade.getStats,
+            projectDir,
           })
         : {}),
     },

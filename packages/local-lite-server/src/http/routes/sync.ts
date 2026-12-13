@@ -15,6 +15,11 @@ import { clampLimit } from '../../core/sql.js';
 import type { RulesDictionary } from '../../db/rules.js';
 import type { SchemaDictionary } from '../../db/schema.js';
 import type { TableSyncStorage } from '../../db/tableStorage.js';
+import { handleJsonBackupImportRequest } from '../../services/backupImport.js';
+import {
+  isBackupImportEnabled,
+  loadDashboardConfigOverrides,
+} from '../../services/dashboardConfig.js';
 import type { AuthContext } from '../authContext.js';
 
 function parseArgsObj(raw: unknown): Record<string, unknown> {
@@ -37,9 +42,19 @@ export function syncRoutes(deps: {
   storage: TableSyncStorage;
   broker: SyncEventBroker;
   cmdRuntime: CommandRuntime;
+  projectDir?: string;
 }) {
-  const { authCtx, db, schema, rules, lenses, storage, broker, cmdRuntime } =
-    deps;
+  const {
+    authCtx,
+    db,
+    schema,
+    rules,
+    lenses,
+    storage,
+    broker,
+    cmdRuntime,
+    projectDir,
+  } = deps;
 
   const parseLensArgs = (url: URL): Record<string, unknown> | Response => {
     const rawArgs = url.searchParams.get('args');
@@ -126,6 +141,23 @@ export function syncRoutes(deps: {
           broker,
           authenticate: async () => true,
         })(request);
+      },
+    },
+    '/sync/backups/import': {
+      POST: async ({ request }: { request: Request }) => {
+        const userAuth = await authCtx.resolveAuth(request);
+        if (!userAuth) return authCtx.unauthorized();
+        if (!userAuth.isAdmin) return authCtx.forbidden();
+        if (!isBackupImportEnabled(await loadDashboardConfigOverrides(projectDir))) {
+          return authCtx.forbidden('Backup import is disabled in dashboard.config.');
+        }
+        return authCtx.guard(() =>
+          handleJsonBackupImportRequest(request, {
+            schema,
+            db,
+            broker,
+          }),
+        );
       },
     },
     '/sync/lens/:name': {

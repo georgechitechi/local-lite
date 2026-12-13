@@ -80,6 +80,16 @@ await bundleUserFile(['src/projections.ts', 'projections.ts'], 'projections.mjs'
 await bundleUserFile(['src/outbox.ts', 'outbox.ts'], 'outbox.mjs');
 await bundleUserFile(['src/routes.ts', 'routes.ts'], 'routes.mjs');
 await bundleUserFile(['src/crons.ts', 'crons.ts'], 'crons.mjs');
+const bundledDashboardConfig = await bundleUserFile(
+  ['src/dashboard.config.ts', 'dashboard.config.ts', 'dashboard.config.mjs'],
+  'dashboard.config.mjs',
+);
+if (!bundledDashboardConfig) {
+  const jsonDashboardConfig = path.resolve(cwd, 'dashboard.config.json');
+  if (fs.existsSync(jsonDashboardConfig)) {
+    fs.copyFileSync(jsonDashboardConfig, path.join(outDir, 'dashboard.config.json'));
+  }
+}
 
 const publicDir = path.resolve(cwd, 'public');
 if (fs.existsSync(publicDir) && fs.statSync(publicDir).isDirectory()) {

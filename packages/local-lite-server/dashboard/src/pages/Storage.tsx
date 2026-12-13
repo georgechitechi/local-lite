@@ -13,6 +13,7 @@ import {
   formatBytes,
   useDashboardData,
 } from '../api';
+import { type DashboardConfig, dashboardConfig } from '../config';
 import { ActionMenu } from '../components/ActionMenu';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DataTable } from '../components/DataTable';
@@ -39,10 +40,12 @@ export function Storage({
   token,
   onError,
   onToast,
+  config = dashboardConfig,
 }: {
   token: string;
   onError: (msg: string) => void;
   onToast?: (msg: string) => void;
+  config?: DashboardConfig;
 }) {
   const [selectedBucket, setSelectedBucket] = useState('');
   const [page, setPage] = useState(0);
@@ -166,16 +169,18 @@ export function Storage({
           title={`Storage Buckets (${buckets.length})`}
           icon={<HardDrive size={16} />}
           actions={
-            <button
-              className="btn btn-primary btn-sm"
-              onClick={() => {
-                setBucketName('');
-                setVisibility('private');
-                setShowCreate(true);
-              }}
-            >
-              <FolderPlus size={14} /> Create Bucket
-            </button>
+            config.enableStorageUpload ? (
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  setBucketName('');
+                  setVisibility('private');
+                  setShowCreate(true);
+                }}
+              >
+                <FolderPlus size={14} /> Create Bucket
+              </button>
+            ) : undefined
           }
         >
           <DataTable
@@ -236,17 +241,21 @@ export function Storage({
                           setPage(0);
                         },
                       },
-                      {
-                        label: 'Delete',
-                        icon: <Trash2 size={13} />,
-                        danger: true,
-                        onClick: () =>
-                          setConfirmDelete({
-                            type: 'bucket',
-                            key: b.name,
-                            label: b.name,
-                          }),
-                      },
+                      ...(config.enableStorageUpload
+                        ? [
+                            {
+                              label: 'Delete',
+                              icon: <Trash2 size={13} />,
+                              danger: true,
+                              onClick: () =>
+                                setConfirmDelete({
+                                  type: 'bucket',
+                                  key: b.name,
+                                  label: b.name,
+                                }),
+                            },
+                          ]
+                        : []),
                     ]}
                   />
                 ),
@@ -276,18 +285,20 @@ export function Storage({
                   Show All Buckets
                 </button>
               )}
-              <button
-                className="btn btn-primary btn-sm"
-                onClick={() => {
-                  setUploadBucket(
-                    selectedBucket || buckets[0]?.name || 'default',
-                  );
-                  setUploadFile(null);
-                  setShowUpload(true);
-                }}
-              >
-                <Upload size={14} /> Upload File
-              </button>
+              {config.enableStorageUpload && (
+                <button
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    setUploadBucket(
+                      selectedBucket || buckets[0]?.name || 'default',
+                    );
+                    setUploadFile(null);
+                    setShowUpload(true);
+                  }}
+                >
+                  <Upload size={14} /> Upload File
+                </button>
+              )}
             </>
           }
         >
@@ -348,17 +359,21 @@ export function Storage({
                         icon: <Download size={13} />,
                         onClick: () => void downloadFile(f.storage_key, f.name),
                       },
-                      {
-                        label: 'Delete',
-                        icon: <Trash2 size={13} />,
-                        danger: true,
-                        onClick: () =>
-                          setConfirmDelete({
-                            type: 'file',
-                            key: f.storage_key,
-                            label: f.name,
-                          }),
-                      },
+                      ...(config.enableStorageUpload
+                        ? [
+                            {
+                              label: 'Delete',
+                              icon: <Trash2 size={13} />,
+                              danger: true,
+                              onClick: () =>
+                                setConfirmDelete({
+                                  type: 'file',
+                                  key: f.storage_key,
+                                  label: f.name,
+                                }),
+                            },
+                          ]
+                        : []),
                     ]}
                   />
                 ),

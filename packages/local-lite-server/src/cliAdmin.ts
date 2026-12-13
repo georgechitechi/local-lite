@@ -6,7 +6,8 @@ import { quoteIdent } from 'local-lite/server';
 import { createApiKeyService } from './auth/apiKeys.js';
 import { loadSettings } from './config.js';
 import { createDatabase } from './db/client.js';
-import { fromDbRow, toDbValue } from './db/tableStorage.js';
+import { fromDbRow } from './db/tableStorage.js';
+import { importBackup, prepareBackupImport } from './services/backupImport.js';
 import { loadSchema } from './start.js';
 
 export async function runBackupCli(
@@ -46,46 +47,13 @@ export async function runBackupCli(
         : path.join(dir, path.basename(arg));
       if (!fs.existsSync(filePath))
         throw new Error(`Backup file not found: ${filePath}`);
-      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8')) as {
-        tables?: Record<string, Array<Record<string, any>>>;
-      };
-      const tables = parsed.tables ?? {};
-      let restored = 0;
-      for (const [table, rows] of Object.entries(tables)) {
-        const fields = schema[table];
-        if (!fields || !Array.isArray(rows) || rows.length === 0) continue;
-        const colNames = [
-          'id',
-          ...Object.keys(fields),
-          'updated_at',
-          'deleted',
-        ];
-        const colsSql = colNames.map(q).join(', ');
-        const placeholders = colNames.map(() => '?').join(', ');
-        for (const row of rows) {
-          const id = String(row.id);
-          const values = [
-            id,
-            ...Object.entries(fields).map(([k, colType]) =>
-              toDbValue(colType, row[k], db.dialect),
-            ),
-            Number(row.updated_at ?? Date.now()),
-            db.dialect === 'postgres'
-              ? Boolean(row.deleted)
-              : row.deleted
-                ? 1
-                : 0,
-          ];
-          await db.execute(`DELETE FROM ${q(table)} WHERE id = ?`, [id]);
-          await db.execute(
-            `INSERT INTO ${q(table)} (${colsSql}) VALUES (${placeholders})`,
-            values,
-          );
-          restored++;
-        }
+      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      const prepared = prepareBackupImport(parsed, schema);
+      if (prepared.rows.length > 0) {
+        await importBackup(prepared, db);
       }
       console.log(
-        `Restored ${restored} row(s) from ${path.basename(filePath)}.`,
+        `Restored ${prepared.preview.importedRows} row(s) from ${path.basename(filePath)}.`,
       );
       return;
     }

@@ -7,6 +7,13 @@ export const Route = createFileRoute('/backups')({
 });
 
 function BackupsRoute() {
-  const { token, setError, showToast } = useDashboard();
-  return <Backups token={token} onError={setError} onToast={showToast} />;
+  const { token, setError, showToast, config } = useDashboard();
+  return (
+    <Backups
+      token={token}
+      onError={setError}
+      onToast={showToast}
+      config={config}
+    />
+  );
 }

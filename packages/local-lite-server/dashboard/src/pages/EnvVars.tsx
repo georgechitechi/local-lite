@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Lock, Pencil, Plus, Search, Sliders, Trash2 } from 'lucide-react';
 import { apiFetch, useDashboardData } from '../api';
+import { type DashboardConfig, dashboardConfig } from '../config';
 import { ActionMenu } from '../components/ActionMenu';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DataTable } from '../components/DataTable';
@@ -18,10 +19,12 @@ export function EnvVars({
   token,
   onError,
   onToast,
+  config = dashboardConfig,
 }: {
   token: string;
   onError: (msg: string) => void;
   onToast?: (msg: string) => void;
+  config?: DashboardConfig;
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingKey, setEditingKey] = useState<string | null>(null);
@@ -109,9 +112,11 @@ export function EnvVars({
               placeholder="Filter by key..."
             />
           </div>
-          <button className="btn btn-primary btn-sm" onClick={openCreate}>
-            <Plus size={14} /> Add Variable
-          </button>
+          {config.enableEnvEditor && (
+            <button className="btn btn-primary btn-sm" onClick={openCreate}>
+              <Plus size={14} /> Add Variable
+            </button>
+          )}
         </>
       }
     >
@@ -120,7 +125,11 @@ export function EnvVars({
         rowKey={(v) => v.key}
         defaultPageSize={10}
         emptyTitle="No runtime environment overrides"
-        emptyDescription="Add a variable to apply and persist runtime config."
+        emptyDescription={
+          config.enableEnvEditor
+            ? 'Add a variable to apply and persist runtime config.'
+            : 'Runtime environment editing is disabled in dashboard.config.'
+        }
         columns={[
           {
             key: 'key',
@@ -150,28 +159,32 @@ export function EnvVars({
               </span>
             ),
           },
-          {
-            key: 'actions',
-            header: '',
-            align: 'right',
-            render: (v) => (
-              <ActionMenu
-                items={[
-                  {
-                    label: 'Edit',
-                    icon: <Pencil size={13} />,
-                    onClick: () => openEdit(v),
-                  },
-                  {
-                    label: 'Delete',
-                    icon: <Trash2 size={13} />,
-                    danger: true,
-                    onClick: () => setConfirmKey(v.key),
-                  },
-                ]}
-              />
-            ),
-          },
+          ...(config.enableEnvEditor
+            ? [
+                {
+                  key: 'actions',
+                  header: '',
+                  align: 'right' as const,
+                  render: (v: EnvVarRecord) => (
+                    <ActionMenu
+                      items={[
+                        {
+                          label: 'Edit',
+                          icon: <Pencil size={13} />,
+                          onClick: () => openEdit(v),
+                        },
+                        {
+                          label: 'Delete',
+                          icon: <Trash2 size={13} />,
+                          danger: true,
+                          onClick: () => setConfirmKey(v.key),
+                        },
+                      ]}
+                    />
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
 

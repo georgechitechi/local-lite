@@ -441,7 +441,7 @@ export function DataBrowser({
             },
           ];
 
-    return [
+    const baseCols: Column<Record<string, any>>[] = [
       idCol,
       ...middleCols,
       {
@@ -453,6 +453,14 @@ export function DataBrowser({
           </span>
         ),
       },
+    ];
+
+    if (!config.allowDataBrowserEdit && !config.allowDataBrowserDelete) {
+      return baseCols;
+    }
+
+    return [
+      ...baseCols,
       {
         key: 'actions',
         header: '',
@@ -460,17 +468,25 @@ export function DataBrowser({
         render: (r) => (
           <ActionMenu
             items={[
-              {
-                label: 'Edit',
-                icon: <Pencil size={13} />,
-                onClick: () => openEdit(r),
-              },
-              {
-                label: 'Delete',
-                icon: <Trash2 size={13} />,
-                danger: true,
-                onClick: () => setConfirmDeleteId(String(r.id)),
-              },
+              ...(config.allowDataBrowserEdit
+                ? [
+                    {
+                      label: 'Edit',
+                      icon: <Pencil size={13} />,
+                      onClick: () => openEdit(r),
+                    },
+                  ]
+                : []),
+              ...(config.allowDataBrowserDelete
+                ? [
+                    {
+                      label: 'Delete',
+                      icon: <Trash2 size={13} />,
+                      danger: true,
+                      onClick: () => setConfirmDeleteId(String(r.id)),
+                    },
+                  ]
+                : []),
             ]}
           />
         ),

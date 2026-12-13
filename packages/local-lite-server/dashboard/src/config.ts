@@ -26,6 +26,12 @@ export const dashboardConfig = {
   /** Whether the "+ Insert Row" button is enabled in the Data Browser. */
   allowDataBrowserCreate: false,
 
+  /** Whether editing existing rows is enabled in the Data Browser. */
+  allowDataBrowserEdit: true,
+
+  /** Whether deleting rows is enabled in the Data Browser. */
+  allowDataBrowserDelete: true,
+
   /** Default rows per page in the Data Browser. */
   defaultDataBrowserPageSize: 10,
 
@@ -48,26 +54,50 @@ export const dashboardConfig = {
     'reference',
     'description',
   ] as readonly string[],
+
+  /** Whether backup import & server backup restore are enabled in the Backups page. */
+  enableBackupImport: true,
+
+  /** Whether deleting saved backup archives is enabled in the Backups page. */
+  enableBackupDelete: true,
+
+  /** Whether adding, editing, and deleting runtime environment variables is enabled. */
+  enableEnvEditor: true,
+
+  /** Whether creating buckets, uploading files, and deleting files is enabled. */
+  enableStorageUpload: true,
 } as const;
 
 export type DashboardConfig = {
   excludedDataBrowserTables: readonly string[];
   excludedDataBrowserColumns: readonly string[];
   allowDataBrowserCreate: boolean;
+  allowDataBrowserEdit: boolean;
+  allowDataBrowserDelete: boolean;
   defaultDataBrowserPageSize: number;
   foreignKeyOptionLimit: number;
   foreignKeyDisplayFields: readonly string[];
+  enableBackupImport: boolean;
+  enableBackupDelete: boolean;
+  enableEnvEditor: boolean;
+  enableStorageUpload: boolean;
 };
 
 /**
- * Merges local project overrides (from `dashboard.config.json`) on top of
+ * Merges local project overrides (from `dashboard.config.{ts,mjs,json}`) on top of
  * built-in `dashboardConfig` defaults. Any key present in `overrides` replaces
  * the corresponding default value.
  */
 export function mergeDashboardConfig(
-  overrides?: Partial<DashboardConfig> | null,
+  overrides?: (Partial<DashboardConfig> & { allowBackupImport?: boolean }) | null,
 ): DashboardConfig {
   if (!overrides || typeof overrides !== 'object') return dashboardConfig;
+  const backupImportOverride =
+    typeof overrides.enableBackupImport === 'boolean'
+      ? overrides.enableBackupImport
+      : typeof overrides.allowBackupImport === 'boolean'
+        ? overrides.allowBackupImport
+        : undefined;
   return {
     excludedDataBrowserTables: Array.isArray(
       overrides.excludedDataBrowserTables,
@@ -83,6 +113,14 @@ export function mergeDashboardConfig(
       typeof overrides.allowDataBrowserCreate === 'boolean'
         ? overrides.allowDataBrowserCreate
         : dashboardConfig.allowDataBrowserCreate,
+    allowDataBrowserEdit:
+      typeof overrides.allowDataBrowserEdit === 'boolean'
+        ? overrides.allowDataBrowserEdit
+        : dashboardConfig.allowDataBrowserEdit,
+    allowDataBrowserDelete:
+      typeof overrides.allowDataBrowserDelete === 'boolean'
+        ? overrides.allowDataBrowserDelete
+        : dashboardConfig.allowDataBrowserDelete,
     defaultDataBrowserPageSize:
       typeof overrides.defaultDataBrowserPageSize === 'number' &&
       overrides.defaultDataBrowserPageSize > 0
@@ -96,6 +134,22 @@ export function mergeDashboardConfig(
     foreignKeyDisplayFields: Array.isArray(overrides.foreignKeyDisplayFields)
       ? overrides.foreignKeyDisplayFields
       : dashboardConfig.foreignKeyDisplayFields,
+    enableBackupImport:
+      typeof backupImportOverride === 'boolean'
+        ? backupImportOverride
+        : dashboardConfig.enableBackupImport,
+    enableBackupDelete:
+      typeof overrides.enableBackupDelete === 'boolean'
+        ? overrides.enableBackupDelete
+        : dashboardConfig.enableBackupDelete,
+    enableEnvEditor:
+      typeof overrides.enableEnvEditor === 'boolean'
+        ? overrides.enableEnvEditor
+        : dashboardConfig.enableEnvEditor,
+    enableStorageUpload:
+      typeof overrides.enableStorageUpload === 'boolean'
+        ? overrides.enableStorageUpload
+        : dashboardConfig.enableStorageUpload,
   };
 }
 

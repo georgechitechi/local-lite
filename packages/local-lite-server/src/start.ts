@@ -204,6 +204,7 @@ export async function bootProjectApp(
     lenses,
     projections,
     crons,
+    cwd,
   );
 
   const outboxFile = resolveOutboxFile(undefined, cwd);

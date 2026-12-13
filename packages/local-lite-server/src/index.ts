@@ -72,3 +72,21 @@ export type { ServerSettings } from './config.js';
 export { createDatabase, ensureDatabaseExists } from './db/client.js';
 export type { Database } from './db/client.js';
 export type { AppDialect } from './config.js';
+export {
+  BackupImportError,
+  prepareBackupImport,
+  importBackup,
+  handleBackupImportPayload,
+  handleJsonBackupImportRequest,
+} from './services/backupImport.js';
+export type {
+  BackupImportPreview,
+  BackupImportRow,
+  PreparedBackupImport,
+} from './services/backupImport.js';
+export {
+  defineDashboardConfig,
+  loadDashboardConfigOverrides,
+  isBackupImportEnabled,
+} from './services/dashboardConfig.js';
+export type { DashboardConfigOptions } from './services/dashboardConfig.js';

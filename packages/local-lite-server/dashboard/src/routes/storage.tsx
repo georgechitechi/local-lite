@@ -7,6 +7,13 @@ export const Route = createFileRoute('/storage')({
 });
 
 function StorageRoute() {
-  const { token, setError, showToast } = useDashboard();
-  return <Storage token={token} onError={setError} onToast={showToast} />;
+  const { token, setError, showToast, config } = useDashboard();
+  return (
+    <Storage
+      token={token}
+      onError={setError}
+      onToast={showToast}
+      config={config}
+    />
+  );
 }

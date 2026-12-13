@@ -52,6 +52,7 @@ npm run dev
 | `migrate status` | Show core migration status and pending schema changes |
 | `migrate diff` | Print SQL statements for pending schema changes |
 | `codegen [--out file]` | Generate a typed client SDK (commands, lens pulls, snapshots, SSE) |
+| `backup [create\|list\|restore <file>]` | Create, list, or atomically merge JSON backups (sync-aware) |
 | `--version` / `-v` | Print installed package version |
 
 ---
@@ -61,8 +62,31 @@ npm run dev
 - `GET /health` — Database connectivity check
 - `POST /auth/*`, `POST /auth/google-token`, `POST /auth/github-token` — User accounts & OAuth
 - `GET / POST /sync`, `GET /sync/events` — Table-level delta sync & SSE
+- `POST /sync/backups/import`, `POST /api/backups/import` — Admin-only transactional JSON backup preview (`?preview=1`) & merge import
 - `GET /sync/lens/:name`, `GET /sync/lens/:name/events` — Scoped Sync Lens delta pull & SSE
 - `GET /sync/snapshot/:name` — Consistent NDJSON (or `?format=json`) lens snapshot
 - `GET /cmd`, `POST /cmd/:module/:name` — List & execute transactional commands
 - `POST /email` — Email relay; requires SMTP configuration, bearer auth, and `X-App-Secret` matching `EMAIL_API_SECRET`
 - `WS /ws` — Multiplexed WebSocket (`subscribeLens`, `call`, `presence.join` / `presence.broadcast`, `ping`)
+
+---
+
+## Dashboard & Admin Config (`dashboard.config.ts` / `dashboard.config.json`)
+
+Configure dashboard UI visibility and server-enforced admin capabilities in a project file (`src/dashboard.config.ts`, `dashboard.config.mjs`, or `dashboard.config.json`)—no `.env` variables required:
+
+```ts
+import { defineDashboardConfig } from 'local-lite-server';
+
+export default defineDashboardConfig({
+  excludedDataBrowserTables: ['audit_logs'],
+  excludedDataBrowserColumns: ['*_id'],
+  allowDataBrowserCreate: false,
+  allowDataBrowserEdit: true,
+  allowDataBrowserDelete: true,
+  enableBackupImport: true,
+  enableBackupDelete: true,
+  enableEnvEditor: true,
+  enableStorageUpload: true,
+});
+```

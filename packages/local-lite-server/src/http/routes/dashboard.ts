@@ -19,13 +19,20 @@ import {
   upsertTableRow,
 } from '../../core/changes.js';
 import { extractAuthToken, safeEqual } from '../../core/http.js';
-import { importUserModule, resolveProjectFile } from '../../core/resolve.js';
 import { createAdminSession } from '../adminSession.js';
 import { clampLimit } from '../../core/sql.js';
 import type { LensRegistry } from '../../db/lenses.js';
 import type { ProjectionRegistry } from '../../db/projections.js';
 import type { SchemaDictionary } from '../../db/schema.js';
 import { fromDbRow } from '../../db/tableStorage.js';
+import {
+  handleBackupImportPayload,
+  handleJsonBackupImportRequest,
+} from '../../services/backupImport.js';
+import {
+  isBackupImportEnabled,
+  loadDashboardConfigOverrides,
+} from '../../services/dashboardConfig.js';
 import type { CronWorker } from '../../services/crons.js';
 import type { AuthContext } from '../authContext.js';
 import type { WsStats } from '../ws.js';
@@ -48,6 +55,7 @@ export function dashboardRoutes(deps: {
   projections: ProjectionRegistry;
   cronWorker?: CronWorker;
   getWsStats: () => WsStats;
+  projectDir?: string;
 }) {
   const {
     authCtx,
@@ -61,7 +69,9 @@ export function dashboardRoutes(deps: {
     projections,
     cronWorker,
     getWsStats,
+    projectDir,
   } = deps;
+  const getDashboardConfig = () => loadDashboardConfigOverrides(projectDir);
   const startedAt = Date.now();
   const q = (n: string) => quoteIdent(n, db.dialect);
   const notDeleted = db.dialect === 'postgres' ? 'FALSE' : '0';
@@ -185,32 +195,7 @@ export function dashboardRoutes(deps: {
       GET: async ({ request }: { request: Request }) => {
         const gate = await requireAdmin(request);
         if (gate.error) return gate.error;
-        try {
-          const tsFile = resolveProjectFile(
-            undefined,
-            'DASHBOARD_CONFIG_PATH',
-            ['src/dashboard.config.ts', 'dashboard.config.ts', 'dashboard.config.mjs'],
-          );
-          if (tsFile) {
-            const mod = await importUserModule(tsFile, `?t=${Date.now()}`);
-            const cfg = (mod as any)?.default ?? mod;
-            if (cfg && typeof cfg === 'object' && !Array.isArray(cfg)) {
-              return Response.json(cfg);
-            }
-          }
-        } catch {
-          // Fall through to JSON fallback / defaults
-        }
-        try {
-          const raw = await fsp.readFile(path.join(process.cwd(), 'dashboard.config.json'), 'utf8');
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-            return Response.json(parsed);
-          }
-        } catch {
-          // Missing or invalid local config; fall back to built-in dashboard defaults.
-        }
-        return Response.json({});
+        return Response.json(await getDashboardConfig());
       },
     },
     '/api/endpoints': {
@@ -221,6 +206,7 @@ export function dashboardRoutes(deps: {
           { method: 'GET', path: '/health', group: 'core' },
           { method: 'GET', path: '/sync', group: 'sync' },
           { method: 'POST', path: '/sync', group: 'sync' },
+          { method: 'POST', path: '/sync/backups/import', group: 'sync' },
           { method: 'GET', path: '/sync/events', group: 'realtime' },
           { method: 'WS', path: '/ws', group: 'realtime' },
           { method: 'POST', path: '/auth/*', group: 'auth' },
@@ -360,6 +346,26 @@ export function dashboardRoutes(deps: {
         const fields = Object.hasOwn(schema, table) ? schema[table] : undefined;
         if (!fields) {
           return Response.json({ error: `Unknown table "${table}".` }, { status: 400 });
+        }
+
+        const cfg = await getDashboardConfig();
+        if (body.action === 'insert' && cfg.allowDataBrowserCreate === false) {
+          return Response.json(
+            { error: 'Row creation is disabled in dashboard.config.' },
+            { status: 403 },
+          );
+        }
+        if (body.action === 'update' && cfg.allowDataBrowserEdit === false) {
+          return Response.json(
+            { error: 'Row editing is disabled in dashboard.config.' },
+            { status: 403 },
+          );
+        }
+        if (body.action === 'remove' && cfg.allowDataBrowserDelete === false) {
+          return Response.json(
+            { error: 'Row deletion is disabled in dashboard.config.' },
+            { status: 403 },
+          );
         }
 
         if (body.action === 'insert' || body.action === 'update') {
@@ -835,6 +841,12 @@ export function dashboardRoutes(deps: {
       DELETE: async ({ request }: { request: Request }) => {
         const gate = await requireAdmin(request);
         if (gate.error) return gate.error;
+        if ((await getDashboardConfig()).enableBackupDelete === false) {
+          return Response.json(
+            { error: 'Backup deletion is disabled in dashboard.config.' },
+            { status: 403 },
+          );
+        }
         const file = path.basename(new URL(request.url).searchParams.get('file') || '');
         if (!file) return Response.json({ error: 'file required.' }, { status: 400 });
         const target = resolveSafePath(settings.backupDir, file);
@@ -844,6 +856,61 @@ export function dashboardRoutes(deps: {
           [file],
         );
         return Response.json({ success: true });
+      },
+    },
+    '/api/backups/import': {
+      POST: async ({ request }: { request: Request }) => {
+        const gate = await requireAdmin(request);
+        if (gate.error) return gate.error;
+        if (!isBackupImportEnabled(await getDashboardConfig())) {
+          return Response.json(
+            { error: 'Backup import is disabled in dashboard.config.' },
+            { status: 403 },
+          );
+        }
+        const url = new URL(request.url);
+        const origin = request.headers.get('origin');
+        if (origin && origin !== url.origin) {
+          return Response.json(
+            { error: 'Cross-origin import is not allowed' },
+            { status: 403 },
+          );
+        }
+        const file = url.searchParams.get('file');
+        if (file) {
+          const dir = path.resolve(settings.backupDir);
+          const target = resolveSafePath(dir, path.basename(file));
+          if (!target) {
+            return Response.json({ error: 'Backup not found.' }, { status: 404 });
+          }
+          const raw = await fsp.readFile(target, 'utf8').catch(() => null);
+          if (raw === null) {
+            return Response.json({ error: 'Backup not found.' }, { status: 404 });
+          }
+          let payload: unknown;
+          try {
+            payload = JSON.parse(raw);
+          } catch {
+            return Response.json({ error: 'Invalid JSON backup' }, { status: 400 });
+          }
+          return handleBackupImportPayload(payload, {
+            previewOnly: url.searchParams.get('preview') === '1',
+            schema,
+            db,
+            broker,
+            onApplied: () => {
+              statsCache = null;
+            },
+          });
+        }
+        return handleJsonBackupImportRequest(request, {
+          schema,
+          db,
+          broker,
+          onApplied: () => {
+            statsCache = null;
+          },
+        });
       },
     },
     '/api/env': {
@@ -867,6 +934,12 @@ export function dashboardRoutes(deps: {
       POST: async ({ request }: { request: Request }) => {
         const gate = await requireAdmin(request);
         if (gate.error) return gate.error;
+        if ((await getDashboardConfig()).enableEnvEditor === false) {
+          return Response.json(
+            { error: 'Environment variable editing is disabled in dashboard.config.' },
+            { status: 403 },
+          );
+        }
         const body = (await request.json().catch(() => null)) as any;
         const key = String(body?.key ?? '').trim().toUpperCase();
         if (!/^[A-Z][A-Z0-9_]{0,127}$/.test(key)) {
@@ -899,6 +972,12 @@ export function dashboardRoutes(deps: {
       DELETE: async ({ request }: { request: Request }) => {
         const gate = await requireAdmin(request);
         if (gate.error) return gate.error;
+        if ((await getDashboardConfig()).enableEnvEditor === false) {
+          return Response.json(
+            { error: 'Environment variable editing is disabled in dashboard.config.' },
+            { status: 403 },
+          );
+        }
         const key = new URL(request.url).searchParams.get('key') || '';
         if (!key) return Response.json({ error: 'key required.' }, { status: 400 });
         await db.execute(
@@ -951,6 +1030,12 @@ export function dashboardRoutes(deps: {
       POST: async ({ request }: { request: Request }) => {
         const gate = await requireAdmin(request);
         if (gate.error) return gate.error;
+        if ((await getDashboardConfig()).enableStorageUpload === false) {
+          return Response.json(
+            { error: 'Storage mutations are disabled in dashboard.config.' },
+            { status: 403 },
+          );
+        }
         const body = (await request.json().catch(() => null)) as any;
         const name = String(body?.name ?? '').trim().toLowerCase();
         if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(name)) {
@@ -972,6 +1057,12 @@ export function dashboardRoutes(deps: {
       DELETE: async ({ request }: { request: Request }) => {
         const gate = await requireAdmin(request);
         if (gate.error) return gate.error;
+        if ((await getDashboardConfig()).enableStorageUpload === false) {
+          return Response.json(
+            { error: 'Storage mutations are disabled in dashboard.config.' },
+            { status: 403 },
+          );
+        }
         const url = new URL(request.url);
         const bucket = url.searchParams.get('bucket');
         const key = url.searchParams.get('key');
@@ -998,6 +1089,12 @@ export function dashboardRoutes(deps: {
       POST: async ({ request }: { request: Request }) => {
         const gate = await requireAdmin(request);
         if (gate.error) return gate.error;
+        if ((await getDashboardConfig()).enableStorageUpload === false) {
+          return Response.json(
+            { error: 'Storage mutations are disabled in dashboard.config.' },
+            { status: 403 },
+          );
+        }
         const form = await request.formData().catch(() => null);
         const file = form?.get('file');
         const bucket = String(form?.get('bucket') ?? 'default')
