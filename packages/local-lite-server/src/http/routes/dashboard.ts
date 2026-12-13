@@ -349,7 +349,7 @@ export function dashboardRoutes(deps: {
         }
 
         const cfg = await getDashboardConfig();
-        if (body.action === 'insert' && cfg.allowDataBrowserCreate === false) {
+        if (body.action === 'insert' && cfg.allowDataBrowserCreate !== true) {
           return Response.json(
             { error: 'Row creation is disabled in dashboard.config.' },
             { status: 403 },

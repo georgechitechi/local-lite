@@ -2,6 +2,8 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { importUserModule, resolveProjectFile } from '../core/resolve.js';
 
+let dashboardConfigImportVersion = 0;
+
 export interface DashboardConfigOptions {
   /** Tables hidden from the Data Browser table selector. */
   excludedDataBrowserTables?: readonly string[];
@@ -46,50 +48,73 @@ export async function loadDashboardConfigOverrides(
   cwd = process.cwd(),
   explicitPath?: string,
 ): Promise<DashboardConfigOptions> {
-  try {
-    const tsFile = resolveProjectFile(
-      explicitPath,
-      'DASHBOARD_CONFIG',
-      [
-        'src/dashboard.config.ts',
-        'dashboard.config.ts',
-        'dashboard.config.mjs',
-      ],
-      cwd,
-    );
-    if (tsFile) {
-      if (tsFile.toLowerCase().endsWith('.json')) {
-        const raw = await fsp.readFile(tsFile, 'utf8');
-        const parsed = JSON.parse(raw) as unknown;
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-          return normalizeOverrides(parsed as Record<string, unknown>);
-        }
-      } else {
-        const mod = await importUserModule(tsFile, `?t=${Date.now()}`);
-        const cfg = (mod as { default?: unknown })?.default ?? mod;
-        if (cfg && typeof cfg === 'object' && !Array.isArray(cfg)) {
-          return normalizeOverrides(cfg as Record<string, unknown>);
-        }
-      }
+  const tsFile = resolveProjectFile(
+    explicitPath,
+    'DASHBOARD_CONFIG',
+    [
+      'src/dashboard.config.ts',
+      'dashboard.config.ts',
+      'dashboard.config.mjs',
+    ],
+    cwd,
+  );
+  if (tsFile) {
+    if (tsFile.toLowerCase().endsWith('.json')) {
+      const raw = await fsp.readFile(tsFile, 'utf8');
+      return normalizeOverrides(parseConfig(raw, tsFile));
     }
-  } catch {
-    // Fall through to JSON fallback / defaults
+    const mod = await importUserModule(
+      tsFile,
+      `?t=${Date.now()}-${dashboardConfigImportVersion++}`,
+    );
+    const cfg = (mod as { default?: unknown })?.default ?? mod;
+    if (!isRecord(cfg)) {
+      throw new Error(
+        `Invalid dashboard config in ${tsFile}: expected an object export.`,
+      );
+    }
+    return normalizeOverrides(cfg);
   }
 
+  const jsonPath = path.join(cwd, 'dashboard.config.json');
+  let raw: string;
   try {
-    const raw = await fsp.readFile(
-      path.join(cwd, 'dashboard.config.json'),
-      'utf8',
-    );
-    const parsed = JSON.parse(raw) as unknown;
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return normalizeOverrides(parsed as Record<string, unknown>);
+    raw = await fsp.readFile(jsonPath, 'utf8');
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      'code' in error &&
+      error.code === 'ENOENT'
+    ) {
+      return {};
     }
-  } catch {
-    // Missing or invalid local config; fall back to defaults
+    throw error;
   }
+  return normalizeOverrides(parseConfig(raw, jsonPath));
+}
 
-  return {};
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function parseConfig(
+  raw: string,
+  filePath: string,
+): Record<string, unknown> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    throw new Error(`Invalid JSON in dashboard config ${filePath}.`, {
+      cause: error,
+    });
+  }
+  if (!isRecord(parsed)) {
+    throw new Error(
+      `Invalid dashboard config in ${filePath}: expected an object.`,
+    );
+  }
+  return parsed;
 }
 
 function normalizeOverrides(

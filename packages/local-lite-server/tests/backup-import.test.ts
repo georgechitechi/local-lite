@@ -171,6 +171,40 @@ describe('Backup Import Engine & Endpoints', () => {
     ).toThrow(/duplicate/);
   });
 
+  it('preserves string scalar values in JSON fields', async () => {
+    const database = await createFixture();
+    try {
+      const prepared = prepareBackupImport(
+        {
+          tables: {
+            businesses: [
+              { id: 'json-string', name: 'String', metadata: 'hello' },
+              {
+                id: 'json-number-string',
+                name: 'Number string',
+                metadata: '123',
+              },
+            ],
+          },
+        },
+        schema,
+      );
+
+      expect(prepared.preview.importedRows).toBe(2);
+      await importBackup(prepared, database.executor);
+
+      const rows = await database.executor.query<any>(
+        'SELECT id, metadata FROM "businesses" ORDER BY id',
+      );
+      expect(rows.map((row: any) => row.metadata)).toEqual([
+        '"123"',
+        '"hello"',
+      ]);
+    } finally {
+      await database.close();
+    }
+  });
+
   for (const dialect of ['mysql', 'postgres'] as const) {
     it(`generates ${dialect} upserts and sync entries`, async () => {
       const calls: Array<{ sql: string; params: unknown[] }> = [];
@@ -471,6 +505,43 @@ describe('Backup Import Engine & Endpoints', () => {
         }),
       );
       expect(blockedByMjs.status).toBe(403);
+
+      // 6. Invalid config must not fall through to permissive defaults.
+      fs.writeFileSync(
+        path.join(tmpDir, 'dashboard.config.mjs'),
+        'export default { enableBackupImport: false;\n',
+      );
+      const invalidConfigRes = await app.fetch(
+        new Request('http://localhost/api/backups/import', {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer test-admin',
+            'Content-Type': 'application/json',
+          },
+          body: payload,
+        }),
+      );
+      expect(invalidConfigRes.status).toBe(500);
+
+      // 7. With no config file, row creation remains disabled like the dashboard's built-in default.
+      fs.rmSync(path.join(tmpDir, 'dashboard.config.mjs'));
+      fs.rmSync(cfgPath);
+      const defaultCreateRes = await app.fetch(
+        new Request('http://localhost/api/rows', {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer test-admin',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            action: 'insert',
+            table: 'businesses',
+            id: 'default-blocked',
+            data: { name: 'Blocked by default' },
+          }),
+        }),
+      );
+      expect(defaultCreateRes.status).toBe(403);
     } finally {
       await database.close();
       fs.rmSync(tmpDir, { recursive: true, force: true });

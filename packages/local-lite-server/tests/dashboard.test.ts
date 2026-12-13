@@ -118,6 +118,11 @@ describe('Full v2 Dashboard & APIs', () => {
       withTransaction: async (fn: any) => fn(db),
     };
 
+    const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lls-dashboard-'));
+    fs.writeFileSync(
+      path.join(configDir, 'dashboard.config.json'),
+      JSON.stringify({ allowDataBrowserCreate: true }),
+    );
     const app = createApp(
       loadSettings(env),
       db,
@@ -130,6 +135,8 @@ describe('Full v2 Dashboard & APIs', () => {
       defineProjections({
         countNotes: defineProjection({ on: 'notes', handler: () => {} }),
       }),
+      undefined,
+      configDir,
     );
 
     const authHeader = { Authorization: 'Bearer admin-key' };
@@ -238,6 +245,7 @@ describe('Full v2 Dashboard & APIs', () => {
         )
       ).status,
     ).toBe(404);
+    fs.rmSync(configDir, { recursive: true, force: true });
   });
 });
 

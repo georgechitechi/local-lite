@@ -68,7 +68,10 @@ function convertValue(type: string, value: unknown): unknown {
     }
     throw new BackupImportError('Expected a boolean');
   }
-  if (base === 'json' || base === 'string[]') {
+  if (base === 'json') {
+    return JSON.stringify(value);
+  }
+  if (base === 'string[]') {
     let parsed = value;
     if (typeof value === 'string') {
       try {
