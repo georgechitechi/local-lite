@@ -37,6 +37,11 @@ reviews to this guide.
 - `client.getAllTableNames()` → use `client.getTables()`.
 - `CloudBackupClient.deleteBackup()` → use `client.delete()`.
 - `ExpoFileDriver.getUri()` → use `driver.resolveUri()`.
+- `SupabaseAdapter`, `FirestoreAdapter`, `SupabaseAdapterOptions`, and
+  `FirestoreAdapterOptions` → use the corresponding `SupabaseRemoteAdapter`
+  and `FirestoreRemoteAdapter` classes and option types.
+- Local authentication uses PBKDF2-SHA256; PBKDF2-SHA512 credentials and
+  automatic migration of legacy hashes are not supported.
 
 ### 2. Consolidated backup and storage APIs
 - Use `backupDatabase()` and `restoreDatabase()`; the overlapping `createDatabaseBackup()`, `restoreDatabaseBackup()`, `performBackup()`, and `performRestore()` functions were removed.
@@ -44,6 +49,8 @@ reviews to this guide.
 - Use only `useCloudBackup()` from `local-lite/react`; provider-specific backup hook wrappers were removed. The hook returns `delete()`.
 - Use only `createSelfHostedStorage()` for self-hosted storage.
 - Rename-only email and OAuth type aliases were removed; use the canonical shared types.
+- Generic storage options no longer accept `uploadMutation` or arbitrary
+  provider-specific fields. Configure a provider-specific uploader explicitly.
 
 ### 3. Modernized local SQLite adapters & storage endpoint
 - `ExpoSQLiteAdapter`: Dropped legacy `closeSync` fallback; requires modern Expo SQLite (`runAsync` / `closeAsync`).

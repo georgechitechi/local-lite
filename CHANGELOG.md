@@ -4,33 +4,7 @@ All notable changes to `local-lite` are documented in this file.
 
 ## [4.0.0] - 2026-12-05
 
-### Breaking Changes (Clean v4.0 Revamp — Zero Legacy Aliases or Compat Shims)
-- **Consolidated public APIs:**
-  - Backup operations are now `backupDatabase()` and `restoreDatabase()`; removed the overlapping `createDatabaseBackup()`, `restoreDatabaseBackup()`, `performBackup()`, and `performRestore()` functions.
-  - `CloudBackupClient.backup()` and `.restore()` are required; compatibility fallbacks in React hooks were removed.
-  - React exposes only `useCloudBackup()`; removed provider-specific backup hook wrappers. Its deletion operation is returned as `delete()`.
-  - Self-hosted storage exposes only `createSelfHostedStorage()`.
-  - Removed rename-only email and OAuth type aliases.
-- **Removed duplicate API aliases:**
-  - `SyncShape.maxAgeMs` removed → use `maxAge` (accepts human-readable `'90d'`/`'12h'`/`'2w'`/`'1y'` or ms numbers).
-  - `uuidv4` alias removed from `local-lite/uuid` → use `generateUUID` (and `uuidv5`).
-  - `LocalFirstClient.getAllTableNames()` removed → use `client.getTables()`.
-  - `CloudBackupClient.deleteBackup()` removed → use `client.delete()`.
-  - `ExpoFileDriver.getUri()` removed → use `driver.resolveUri()`.
-  - `SupabaseAdapter` and `FirestoreAdapter` aliases removed; use `SupabaseRemoteAdapter` and `FirestoreRemoteAdapter`.
-  - `SupabaseAdapterOptions` and `FirestoreAdapterOptions` renamed to their canonical remote-adapter option types.
-  - Local authentication now supports PBKDF2-SHA256 only; PBKDF2-SHA512 and automatic legacy-hash migration were removed.
-- **Configuration cleanup:**
-  - Centralized sync defaults in `LocalFirstClient` and `SyncWorker`; `createSyncClient()` no longer duplicates them.
-  - Shared sync transport options between client and worker configuration.
-  - Removed provider-specific `uploadMutation` and the catch-all index signature from generic storage options. Configure provider-specific uploaders explicitly.
-- **Removed legacy adapter & server fallbacks:**
-  - `ExpoSQLiteAdapter`: Requires modern Expo SQLite (`runAsync`, `withExclusiveTransactionAsync` / `withTransactionAsync`, `closeAsync`); dropped `closeSync` fallback.
-  - `LibSQLAdapter`: Requires modern `client.transaction('write')`; dropped raw-SQL `BEGIN IMMEDIATE` fallback.
-  - `OpSQLiteAdapter`: Targets modern `@op-engineering/op-sqlite` (`rows: any[]` + `executeAsync`); dropped legacy WebSQL `rows._array` / `rows.item(i)` shims.
-  - `createStorageEndpoint()`: Removed legacy `allowUntrackedFiles` option; metadata records are always required.
-  - `EventEmitter.enableCrossTab()` removed → use built-in `multiTab` on `LocalFirstClient`.
-  - `createSyncEventsHandler()` requires `?scopeId=` by default (pass `allowGlobalStream: true` to opt in).
+See [Breaking Changes](./docs/breaking-changes.md#changes-in-400) for upgrade details.
 
 ### Added
 - Optional `select?: string[]` column projection on `findById()` and `findByIds()` (`LocalFirstClient` and `TransactionalClient`), plus single-column reads in `subscribeLiveField()` and `useLiveField()` to avoid unnecessary `SELECT *` hydration on scalar subscriptions.
@@ -75,15 +49,11 @@ All notable changes to `local-lite` are documented in this file.
 - **Security:** Constant-time `timingSafeEqual` for sync & email secrets, bounded PBKDF2 iteration cap (`MAX_PBKDF2_ITERATIONS = 2_000_000`) in `decryptBackupData()`, required `scopeId` by default in `createSyncEventsHandler()`, atomic OTP attempt increment in `SQLiteServerAuthStorage`, and raw-byte POST size checks before `JSON.parse()`.
 - **Single Runtime Dependency:** Implemented RFC 4122 `uuidv5` natively in `src/utils/uuid.ts` using `@noble/hashes`, removing the `uuid` npm dependency.
 
-### Changed / Behavioral Notes
-- **Removed deprecated `EventEmitter.enableCrossTab()`:** Use built-in `multiTab` on `LocalFirstClient` (auto-enabled in browsers) or `TabCoordinator` from `local-lite/core`.
-- **`createSyncEventsHandler()` requires `?scopeId=` by default:** Returns HTTP `400` if omitted unless `allowGlobalStream: true` is explicitly configured.
+See [Breaking Changes](./docs/breaking-changes.md#changes-in-340) for upgrade details.
 
 ## [3.3.0] - 2026-11-22
 
-### Breaking Changes
-- **Trimmed Root Barrel (`local-lite`):** Removed `export * from './config/index.js'` from [src/index.ts](./src/index.ts) so importing the root `local-lite` entry no longer pulls in config resolvers, all adapter classes, or `local-lite/email`.
-  - Import `createSyncClient`, `defineSyncConfig`, `resolveLocalAdapter`, `resolveRemoteAdapter`, `LocalLiteConfig`, and related config option types from `'local-lite/config'` instead.
+See [Breaking Changes](./docs/breaking-changes.md#changes-in-330) for upgrade details.
 
 ### Changed
 - **DevTools Tree Shaking (`local-lite/devtools`):** Replaced top-level `require('react-native')`, `require('react-native-safe-area-context')`, and `StyleSheet.create()` calls in `src/devtools/shared.ts`, `BenchmarkModal.tsx`, and `SyncInspector.tsx` with lazy getters so importing `local-lite/devtools` has no top-level React Native side effects.
@@ -110,18 +80,12 @@ All notable changes to `local-lite` are documented in this file.
 
 ## [3.2.0] - 2026-11-22
 
-### Changed
-- **100% Universal Core & Server:**
-  - Changed `SqlServerSyncStorage` default `scopeField` from `'business_id'` to `'scope_id'` and `createSyncEventsHandler` default `scopeQueryParam` from `'businessId'` to `'scopeId'`.
-  - Parameterized `scopeColumn` (default `'scope_id'`) in `src/schema/generator.ts` and `src/schema/sqlMigrations.ts`, and replaced `includeBusinessSyncIndexes` with `includeScopeSyncIndexes`.
-  - Removed hardcoded app-specific RPC routes (`business-access/*`, `contracts/*`, `tenant-self-service`, `payments/stk`) from `SelfHostedRemoteAdapter.call()`.
+See [Breaking Changes](./docs/breaking-changes.md#changes-in-320) for upgrade details.
 
 ## [3.1.1] - 2026-11-22
 
 ### Changed
-- **Universal Payments (`local-lite/payments` & `local-lite/payments/server`):**
-  - Replaced region-specific `createDarajaAdapter` and `formatKenyanPhone` with the generic `createPaymentAdapter(options)` factory supporting both offline/manual recording and custom online/regional providers.
-  - Removed domain-specific `businessId`, `tenantId`, `contractId`, and `merchantRequestId` columns from `PaymentInitiateInput`, `PaymentReservationRecord`, `PaymentWebhookResult`, and `createSqlPaymentStore`.
+- **Universal Payments:** See [Breaking Changes](./docs/breaking-changes.md#changes-in-320) for upgrade details.
 - **Documentation & Tooling:**
   - Added [docs/payments.md](./docs/payments.md) with `createPaymentAdapter()` and custom Daraja integration examples.
   - Added `EADDRINUSE` port fallback and single-line logging in `scripts/serve-docs.mjs`.
@@ -132,15 +96,9 @@ All notable changes to `local-lite` are documented in this file.
 ## [3.1.0] - 2026-11-22
 
 ### Changed
-- **ESM-only & Node 24+:** Switched package to native ESM (`"type": "module"`, `"sideEffects": false`) with `"engines": { "node": ">=24.0.0" }`.
-- **Removed Dashboard:** Removed `createDashboardHandler` (`local-lite/server`) and `local-lite dashboard` / `local-lite dev` CLI commands.
-- **Stricter TypeScript Defaults:** Replaced `any` defaults with `Record<string, unknown>` / `unknown` across live-query hooks, `useSearch`, `useSession`, `useKVStore`, `useSyncStatus`, `PostgresExecutor`, `FieldEncryptor`, and `AuditEntry`.
+- See [Breaking Changes](./docs/breaking-changes.md#changes-in-310) for upgrade details.
 - **CI & Quality Gate:** Added `node-code-cleaner` lint/format/circular-dependency gate, `publint`, and cross-platform CI matrix (Ubuntu, Windows, macOS on Node 24).
 
 ## [3.0.0]
 
-- Subpath-only feature and adapter exports across `local-lite/<subpath>`.
-- Firebase Modular SDK v11+ only (compat/v8 removed).
-- Strict `PushResult` return type on `RemoteDBAdapter.pushChanges()`.
-- Canonical `AuthUser` identity (`id`, `name`, `avatarUrl`).
-- See [docs/breaking-changes.md](./docs/breaking-changes.md) for full upgrade details.
+See [Breaking Changes](./docs/breaking-changes.md#changes-in-300) for upgrade details.
