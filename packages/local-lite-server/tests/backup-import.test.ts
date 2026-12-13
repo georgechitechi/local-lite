@@ -542,6 +542,27 @@ describe('Backup Import Engine & Endpoints', () => {
         }),
       );
       expect(defaultCreateRes.status).toBe(403);
+
+      fs.writeFileSync(
+        cfgPath,
+        JSON.stringify({ allowBackupImport: false }),
+      );
+      for (const route of ['/api/backups/import', '/sync/backups/import']) {
+        const response = await app.fetch(
+          new Request(`http://localhost${route}`, {
+            method: 'POST',
+            headers: {
+              Authorization: 'Bearer test-admin',
+              'Content-Type': 'application/json',
+            },
+            body: payload,
+          }),
+        );
+        expect(response.status).toBe(500);
+        expect(await response.json()).toMatchObject({
+          error: expect.stringContaining('use enableBackupImport'),
+        });
+      }
     } finally {
       await database.close();
       fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -252,6 +252,10 @@ describe('local-lite multi-bucket storage & createStorageEndpoint', () => {
         handler(new Request(String(input), init as RequestInit)),
     });
 
+    const obsoleteOptions = { bucket: 'public-assets', defaultBucket: 'old' };
+    expect(() => remote.createStorageUploader(obsoleteOptions)).toThrow(
+      'createStorageUploader option defaultBucket was removed; use bucket.',
+    );
     const uploader = remote.createStorageUploader({ bucket: 'public-assets' });
     const storage = new BlobStorageManager(createMockBlobDb() as any, {
       driver: new MemoryFileDriver(),

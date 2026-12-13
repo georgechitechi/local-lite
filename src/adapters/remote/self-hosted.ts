@@ -542,13 +542,20 @@ export class SelfHostedRemoteAdapter implements RemoteDBAdapter {
    * Automatically invoked by `LocalFirstClient` when `storage: { autoRemote: true }`.
    */
   createStorageUploader(
-    options: Partial<SelfHostedStorageOptions> & { bucket?: string } = {},
+    options: Partial<Omit<SelfHostedStorageOptions, 'defaultBucket'>> & {
+      bucket?: string;
+    } = {},
   ): SelfHostedStorageUploader {
+    if ('defaultBucket' in options) {
+      throw new Error(
+        'createStorageUploader option defaultBucket was removed; use bucket.',
+      );
+    }
     return createSelfHostedStorage({
       baseUrl: options.baseUrl ?? (() => this.url),
       getToken: options.getToken ?? (() => this.token),
       fetch: options.fetch ?? this.fetchFn,
-      defaultBucket: options.defaultBucket ?? options.bucket ?? 'public',
+      defaultBucket: options.bucket ?? 'public',
       uploadPath: options.uploadPath,
       filesPath: options.filesPath,
       signPath: options.signPath,

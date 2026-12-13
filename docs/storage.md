@@ -26,6 +26,10 @@ and `Paths` APIs from `expo-file-system`. Older `FileSystem` module APIs and the
 within its storage directory. Keep that directory writable only by trusted
 processes; path checks cannot prevent concurrent filesystem changes.
 
+For `SelfHostedRemoteAdapter.createStorageUploader()`, use `bucket` instead of
+the removed `defaultBucket` option. The standalone `createSelfHostedStorage()`
+factory continues to use `defaultBucket`.
+
 ---
 
 ## 1. Supabase Storage Setup

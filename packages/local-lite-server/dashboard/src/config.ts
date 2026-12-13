@@ -89,15 +89,9 @@ export type DashboardConfig = {
  * the corresponding default value.
  */
 export function mergeDashboardConfig(
-  overrides?: (Partial<DashboardConfig> & { allowBackupImport?: boolean }) | null,
+  overrides?: Partial<DashboardConfig> | null,
 ): DashboardConfig {
   if (!overrides || typeof overrides !== 'object') return dashboardConfig;
-  const backupImportOverride =
-    typeof overrides.enableBackupImport === 'boolean'
-      ? overrides.enableBackupImport
-      : typeof overrides.allowBackupImport === 'boolean'
-        ? overrides.allowBackupImport
-        : undefined;
   return {
     excludedDataBrowserTables: Array.isArray(
       overrides.excludedDataBrowserTables,
@@ -135,8 +129,8 @@ export function mergeDashboardConfig(
       ? overrides.foreignKeyDisplayFields
       : dashboardConfig.foreignKeyDisplayFields,
     enableBackupImport:
-      typeof backupImportOverride === 'boolean'
-        ? backupImportOverride
+      typeof overrides.enableBackupImport === 'boolean'
+        ? overrides.enableBackupImport
         : dashboardConfig.enableBackupImport,
     enableBackupDelete:
       typeof overrides.enableBackupDelete === 'boolean'

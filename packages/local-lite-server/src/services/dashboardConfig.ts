@@ -23,8 +23,6 @@ export interface DashboardConfigOptions {
   foreignKeyDisplayFields?: readonly string[];
   /** Whether backup import & server backup restore are enabled (default: `true`). */
   enableBackupImport?: boolean;
-  /** Alias for `enableBackupImport`. */
-  allowBackupImport?: boolean;
   /** Whether deleting saved backup archives from the dashboard is enabled (default: `true`). */
   enableBackupDelete?: boolean;
   /** Whether adding, editing, and deleting runtime environment variables in the dashboard is enabled (default: `true`). */
@@ -120,22 +118,14 @@ function parseConfig(
 function normalizeOverrides(
   raw: Record<string, unknown>,
 ): DashboardConfigOptions {
-  const out: DashboardConfigOptions = { ...(raw as DashboardConfigOptions) };
-  if (
-    typeof out.enableBackupImport !== 'boolean' &&
-    typeof raw.allowBackupImport === 'boolean'
-  ) {
-    out.enableBackupImport = raw.allowBackupImport;
+  if (Object.hasOwn(raw, 'allowBackupImport')) {
+    throw new Error(
+      'Dashboard config option allowBackupImport was removed; use enableBackupImport.',
+    );
   }
-  return out;
+  return raw as DashboardConfigOptions;
 }
 
 export function isBackupImportEnabled(cfg: DashboardConfigOptions): boolean {
-  if (typeof cfg.enableBackupImport === 'boolean') {
-    return cfg.enableBackupImport;
-  }
-  if (typeof cfg.allowBackupImport === 'boolean') {
-    return cfg.allowBackupImport;
-  }
-  return true;
+  return cfg.enableBackupImport !== false;
 }
