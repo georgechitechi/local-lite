@@ -6,6 +6,12 @@ const cwd = process.cwd();
 const pkgRoot = path.resolve(import.meta.dirname, '..');
 const outDir = path.resolve(cwd, process.argv[2] || 'dist/cpanel');
 
+if (fs.existsSync(path.resolve(cwd, 'dashboard.config.json'))) {
+  throw new Error(
+    'JSON dashboard config is not supported. Move its settings to src/dashboard.config.ts and remove dashboard.config.json.',
+  );
+}
+
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });
 
@@ -80,16 +86,10 @@ await bundleUserFile(['src/projections.ts', 'projections.ts'], 'projections.mjs'
 await bundleUserFile(['src/outbox.ts', 'outbox.ts'], 'outbox.mjs');
 await bundleUserFile(['src/routes.ts', 'routes.ts'], 'routes.mjs');
 await bundleUserFile(['src/crons.ts', 'crons.ts'], 'crons.mjs');
-const bundledDashboardConfig = await bundleUserFile(
+await bundleUserFile(
   ['src/dashboard.config.ts', 'dashboard.config.ts', 'dashboard.config.mjs'],
   'dashboard.config.mjs',
 );
-if (!bundledDashboardConfig) {
-  const jsonDashboardConfig = path.resolve(cwd, 'dashboard.config.json');
-  if (fs.existsSync(jsonDashboardConfig)) {
-    fs.copyFileSync(jsonDashboardConfig, path.join(outDir, 'dashboard.config.json'));
-  }
-}
 
 const publicDir = path.resolve(cwd, 'public');
 if (fs.existsSync(publicDir) && fs.statSync(publicDir).isDirectory()) {

@@ -71,6 +71,7 @@ For breaking changes and upgrade guidance by release, see the
 - `SelfHostedRemoteAdapter.createStorageUploader()` uses `bucket` in place of
   `defaultBucket`; dashboard configuration uses `enableBackupImport` in place
   of `allowBackupImport`. See the [Changelog](./CHANGELOG.md).
+- Server dashboard configuration is authored in `src/dashboard.config.ts`.
 
 ### What's new in 4.0.0
 

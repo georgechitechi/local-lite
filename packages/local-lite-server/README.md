@@ -78,9 +78,10 @@ it as an exactly-once guarantee.
 
 ---
 
-## Dashboard & Admin Config (`dashboard.config.ts` / `dashboard.config.json`)
+## Dashboard & Admin Config
 
-Configure dashboard UI visibility and server-enforced admin capabilities in a project file (`src/dashboard.config.ts`, `dashboard.config.mjs`, or `dashboard.config.json`)—no `.env` variables required:
+Configure dashboard UI visibility and server-enforced admin capabilities in
+`src/dashboard.config.ts`. Deployment bundles use `dashboard.config.mjs`:
 
 Row creation is disabled by default; set `allowDataBrowserCreate: true` to
 enable it. A present but invalid config fails instead of silently using defaults.

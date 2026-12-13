@@ -345,7 +345,8 @@ describe('Backup Import Engine & Endpoints', () => {
 
   it('enforces file-based dashboard.config capability toggles (enableBackupImport, row/env/storage guards)', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lls-cfg-'));
-    const cfgPath = path.join(tmpDir, 'dashboard.config.json');
+    const cfgPath = path.join(tmpDir, 'src', 'dashboard.config.ts');
+    fs.mkdirSync(path.dirname(cfgPath));
     const database = await createFixture();
     try {
       const settings = loadSettings({
@@ -371,7 +372,7 @@ describe('Backup Import Engine & Endpoints', () => {
 
       fs.writeFileSync(
         cfgPath,
-        JSON.stringify({
+        `export default ${JSON.stringify({
           enableBackupImport: false,
           enableBackupDelete: false,
           allowDataBrowserCreate: false,
@@ -379,7 +380,7 @@ describe('Backup Import Engine & Endpoints', () => {
           allowDataBrowserDelete: false,
           enableEnvEditor: false,
           enableStorageUpload: false,
-        }),
+        })};\n`,
       );
 
       // 1. /api/dashboard-config exposes the file overrides to the SPA
@@ -472,7 +473,7 @@ describe('Backup Import Engine & Endpoints', () => {
       // 4. Flipping enableBackupImport: true in the file immediately re-enables import without restart
       fs.writeFileSync(
         cfgPath,
-        JSON.stringify({ enableBackupImport: true }),
+        'export default { enableBackupImport: true };\n',
       );
       const allowedRes = await app.fetch(
         new Request('http://localhost/api/backups/import', {
@@ -489,7 +490,8 @@ describe('Backup Import Engine & Endpoints', () => {
         (await database.executor.query('SELECT * FROM "businesses"')).length,
       ).toBe(1);
 
-      // 5. Also supports ESM/TS config file (`dashboard.config.mjs`) with precedence over JSON
+      // 5. Also supports bundled ESM config.
+      fs.rmSync(cfgPath);
       fs.writeFileSync(
         path.join(tmpDir, 'dashboard.config.mjs'),
         'export default { enableBackupImport: false };\n',
@@ -525,7 +527,6 @@ describe('Backup Import Engine & Endpoints', () => {
 
       // 7. With no config file, row creation remains disabled like the dashboard's built-in default.
       fs.rmSync(path.join(tmpDir, 'dashboard.config.mjs'));
-      fs.rmSync(cfgPath);
       const defaultCreateRes = await app.fetch(
         new Request('http://localhost/api/rows', {
           method: 'POST',
@@ -545,7 +546,7 @@ describe('Backup Import Engine & Endpoints', () => {
 
       fs.writeFileSync(
         cfgPath,
-        JSON.stringify({ allowBackupImport: false }),
+        'export default { allowBackupImport: false };\n',
       );
       for (const route of ['/api/backups/import', '/sync/backups/import']) {
         const response = await app.fetch(

@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { createDatabase } from '../src/db/client.js';
 import { runMigrations } from '../src/db/migrations.js';
@@ -10,6 +12,7 @@ import { defineLens, defineLenses } from '../src/db/lenses.js';
 import { defineProjection, defineProjections } from '../src/db/projections.js';
 import { normalizeSchema } from '../src/db/schema.js';
 import { createApp } from '../src/server.js';
+import { loadDashboardConfigOverrides } from '../src/services/dashboardConfig.js';
 
 const env = {
   DB_DIALECT: 'mysql',
@@ -21,6 +24,47 @@ const env = {
 
 const schema = normalizeSchema({
   notes: { title: 'string' },
+});
+
+describe('dashboard config format', () => {
+  it('rejects JSON config without falling back or deleting build output', async () => {
+    const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lls-config-'));
+    try {
+      const legacyFile = path.join(configDir, 'dashboard.config.json');
+      fs.writeFileSync(legacyFile, '{"enableBackupImport":false}');
+      await expect(loadDashboardConfigOverrides(configDir)).rejects.toThrow(
+        'JSON dashboard config is not supported',
+      );
+      fs.mkdirSync(path.join(configDir, 'src'));
+      fs.writeFileSync(
+        path.join(configDir, 'src', 'dashboard.config.ts'),
+        'export default { enableBackupImport: false };\n',
+      );
+      await expect(loadDashboardConfigOverrides(configDir)).rejects.toThrow(
+        'JSON dashboard config is not supported',
+      );
+
+      const outputDir = path.join(configDir, 'out');
+      fs.mkdirSync(outputDir);
+      fs.writeFileSync(path.join(outputDir, 'keep.txt'), 'keep');
+      const build = spawnSync(
+        process.execPath,
+        [fileURLToPath(new URL('../scripts/build-cpanel.mjs', import.meta.url)), outputDir],
+        { cwd: configDir, encoding: 'utf8' },
+      );
+      expect(build.status).not.toBe(0);
+      expect(build.stderr).toContain('JSON dashboard config is not supported');
+      expect(fs.readFileSync(path.join(outputDir, 'keep.txt'), 'utf8')).toBe('keep');
+
+      fs.rmSync(legacyFile);
+      fs.writeFileSync(path.join(configDir, 'other.json'), '{}');
+      await expect(
+        loadDashboardConfigOverrides(configDir, 'other.json'),
+      ).rejects.toThrow('JSON dashboard config is not supported');
+    } finally {
+      fs.rmSync(configDir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('Full v2 Dashboard & APIs', () => {
@@ -120,8 +164,8 @@ describe('Full v2 Dashboard & APIs', () => {
 
     const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lls-dashboard-'));
     fs.writeFileSync(
-      path.join(configDir, 'dashboard.config.json'),
-      JSON.stringify({ allowDataBrowserCreate: true }),
+      path.join(configDir, 'dashboard.config.ts'),
+      'export default { allowDataBrowserCreate: true };\n',
     );
     const app = createApp(
       loadSettings(env),

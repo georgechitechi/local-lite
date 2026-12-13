@@ -61,6 +61,5 @@ Optional multi-project hosting routes requests through `/p/<slug>/...` or the
 
 Dashboard JSON backup imports use `POST /api/backups/import`; admin API clients
 can also use `POST /sync/backups/import`. Add `?preview=1` for a dry run.
-Uploaded requests have a 6,000,000-byte limit. Configure capabilities using
-`dashboard.config.json` or `src/dashboard.config.ts`; use `enableBackupImport`
-to control imports.
+Uploaded requests have a 6,000,000-byte limit. Configure capabilities in
+`src/dashboard.config.ts`; use `enableBackupImport` to control imports.

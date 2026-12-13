@@ -11,6 +11,9 @@ All notable changes to `local-lite` are documented in this file.
   `createSelfHostedStorage()` factory still accepts `defaultBucket`.
 - `local-lite-server` dashboard configuration rejects `allowBackupImport`.
   Use `enableBackupImport`.
+- `local-lite-server` no longer loads JSON dashboard configuration. Move
+  settings to `src/dashboard.config.ts` and remove `dashboard.config.json`;
+  cPanel builds bundle the TypeScript config as `dashboard.config.mjs`.
 
 ## [4.0.0] - 2026-12-05
 
