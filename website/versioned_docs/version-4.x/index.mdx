@@ -1,0 +1,196 @@
+---
+id: index
+slug: /
+title: Documentation Overview
+sidebar_label: Overview
+---
+
+import { CardGrid, DocCard } from '@site/src/components/DocCards';
+
+# ⚡ Local Lite Documentation
+
+Welcome to **`local-lite`**, a lightweight, vendor-agnostic **local-first synchronization engine** for React Native, Expo, Web, and Node.js applications.
+
+:::tip Client SDK vs Self-Hosted Server
+The ecosystem is split into two focused packages:
+- **`local-lite` (`v4.1`)** — Offline-first client engine, local SQLite drivers, reactive React/Vue/Svelte/Solid hooks, OAuth/local auth, FTS5 search, blob storage, backups, and embeddable `local-lite/server` route handlers.
+- **[`local-lite-server`](./local-lite-server.md) (`v0.3`)** — Standalone, batteries-included Node.js sync & command server for SQLite, MySQL, and PostgreSQL with RLS lenses, snapshots, SSE, WebSockets, and an admin dashboard.
+:::
+
+---
+
+## Start Here
+
+<CardGrid columns={2}>
+  <DocCard
+    title="Getting Started"
+    badge="5 min"
+    description="Install local-lite for Expo, Node 24, Electron, or Web and build your first reactive offline-first screen."
+    docId="getting-started"
+  />
+  <DocCard
+    title="Architecture & Concepts"
+    badge="Core"
+    description="Understand the Transactional Outbox pattern, SyncWorker push/pull loops, and echo-loop prevention."
+    docId="architecture"
+  />
+  <DocCard
+    title="Configuration Reference"
+    description="Configure defineSyncConfig(), syncScope user isolation, ordered schema migrations, shapes, and retry backoff."
+    docId="configuration"
+  />
+  <DocCard
+    title="Upgrade Guide (v3 → v4)"
+    badge="v4.0+"
+    description="Clean migration checklist covering removed aliases, consolidated backup/storage APIs, and v4.1 additions."
+    docId="upgrade-guide"
+  />
+</CardGrid>
+
+---
+
+## Client & Built-In Capabilities
+
+<CardGrid columns={3}>
+  <DocCard
+    title="Client API & Query Builder"
+    description="Atomic CRUD (insert, update, delete, batch, transaction), fluent SQL QueryBuilder, aggregations, and outbox telemetry."
+    docId="client-api"
+  />
+  <DocCard
+    title="Reactive UI Hooks"
+    badge="React / UI"
+    description="useLiveQuery, useLiveRow, O(1) useLiveField scalar subscriptions, useSyncStatus, and SyncInspector devtools."
+    docId="react-hooks"
+  />
+  <DocCard
+    title="Key-Value & Secrets Store"
+    description="Typed preferences with TTL expiration and optional AES-256-GCM + PBKDF2 zero-knowledge secret storage."
+    docId="kv-store"
+  />
+  <DocCard
+    title="Instant Full-Text Search"
+    badge="FTS5"
+    description="Prefix matching, BM25 relevance ranking, highlighted snippets, and debounced useSearch() queries."
+    docId="search"
+  />
+  <DocCard
+    title="Offline Media & Blob Storage"
+    description="Decoupled file drivers with SHA-256 metadata and cloud uploaders for Supabase, Convex, Firebase, and Self-Hosted."
+    docId="storage"
+  />
+  <DocCard
+    title="Offline Job Scheduler"
+    description="Persistent background jobs surviving app restarts with interval-based 5-field cron expressions and run history."
+    docId="scheduler"
+  />
+  <DocCard
+    title="Action Outbox & Email Queue"
+    description="Offline transactional emails, React Email JSX rendering, concurrency pools, rate limits, and idempotency keys."
+    docId="actions-email"
+  />
+  <DocCard
+    title="Payments Integration"
+    description="Server webhook handlers, idempotent fulfillment claims, and Stripe / mobile payment adapters."
+    docId="payments"
+  />
+</CardGrid>
+
+---
+
+## Adapters & Self-Hosted Sync
+
+<CardGrid columns={2}>
+  <DocCard
+    title="Self-Hosted Server (local-lite-server)"
+    badge="Recommended"
+    description="Full Node.js 24+ sync & command server with SQLite/MySQL/Postgres, RLS lenses, snapshots, WebSockets, and /admin dashboard."
+    docId="local-lite-server"
+  />
+  <DocCard
+    title="Server Primitives (local-lite/server)"
+    description="Embeddable Request/Response handlers, createSyncEndpoint, and createEmailEndpoint for custom frameworks and API routes."
+    docId="server"
+  />
+  <DocCard
+    title="Local SQLite Adapters"
+    description="Drivers for Expo SQLite, Node 24 built-in node:sqlite, Better-SQLite3, OP-SQLite, LibSQL, and SQLite WASM."
+    docId="adapters-local"
+  />
+  <DocCard
+    title="Remote Backend Adapters"
+    description="Connect to Self-Hosted servers, Supabase, Convex, Firebase Firestore, PostgreSQL, or in-memory test doubles."
+    docId="adapters-remote"
+  />
+  <DocCard
+    title="Conflict Resolution & Field Merge"
+    description="3-way field merge (createFieldMergeResolver), Last-Write-Wins (LWW) with clock healing, and manual conflict queues."
+    docId="conflict-resolution"
+  />
+  <DocCard
+    title="Cloud Architecture Reference"
+    description="Control-plane and multi-tenant project isolation patterns for hosting Local Lite backends at scale."
+    docId="local-lite-cloud-architecture"
+  />
+</CardGrid>
+
+---
+
+## Auth, Backups & Production Trust
+
+<CardGrid columns={3}>
+  <DocCard
+    title="Authentication & OAuth PKCE"
+    description="Zero-backend PKCE for Google, Microsoft, GitHub, and Apple plus built-in local email/password + OTP auth."
+    docId="auth"
+  />
+  <DocCard
+    title="Offline Sessions"
+    description="Signed offline session persistence, token refresh hooks, and secure adapter bindings."
+    docId="session"
+  />
+  <DocCard
+    title="API Keys & Signed Tokens"
+    description="Checksummed Stripe-style API keys, HMAC-SHA256 signed tokens, and local SQLite key management."
+    docId="api-keys"
+  />
+  <DocCard
+    title="Encrypted Cloud Backups"
+    description="AES-256-GCM zero-knowledge snapshots backed up to Google Drive, OneDrive, or universal binary exports."
+    docId="backups"
+  />
+  <DocCard
+    title="Maintenance & Portability"
+    description="Storage telemetry, outbox pruning, VACUUM, WAL checkpoints, integrity checks, and CSV/JSON export."
+    docId="maintenance-portability"
+  />
+  <DocCard
+    title="Benchmarks & Comparison"
+    badge="67 Benches"
+    description="Real on-disk WAL SQLite benchmark results and an objective comparison across local-first sync engines."
+    docId="benchmarks"
+  />
+  <DocCard
+    title="Sync Guarantees"
+    description="Explicit delivery, durability, convergence, and outbox-ordering contracts under failure."
+    docId="sync-guarantees"
+  />
+  <DocCard
+    title="Security Boundaries"
+    description="Client vs server trust boundaries, RLS pushdown, key handling, and constant-time secret verification."
+    docId="security-boundaries"
+  />
+  <DocCard
+    title="Support Matrix & Production Recipes"
+    description="Supported runtimes, SemVer deprecation policy, and tested blueprints for mobile and desktop apps."
+    docId="production-recipes"
+  />
+</CardGrid>
+
+---
+
+## Core Philosophy
+
+- **Local-First By Default:** Reads and writes execute against local SQLite with zero network latency. Screens never freeze on flaky cellular links or offline flights.
+- **Transactional Outbox:** Mutations update the user table and append a `sync_outbox` record inside one atomic SQLite transaction. Durability follows the guarantees documented in [Sync Guarantees](./sync-guarantees.md).
+- **Zero Lock-In:** Switch between your own self-hosted [`local-lite-server`](./local-lite-server.md), Supabase, Convex, Firebase, or local-only mode without rewriting UI components.

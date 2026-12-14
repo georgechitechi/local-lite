@@ -40,9 +40,14 @@ const config: Config = {
           routeBasePath: '/',
           sidebarPath: './sidebars.ts',
           editUrl: 'https://github.com/georgechitechi/local-lite/tree/main/website/',
-          lastVersion: 'current',
+          lastVersion: '4.x',
           versions: {
             current: {
+              label: 'dev (Next)',
+              path: 'dev',
+              banner: 'unreleased',
+            },
+            '4.x': {
               label: '4.x (Latest)',
               path: '4.x',
               banner: 'none',
@@ -106,14 +111,16 @@ const config: Config = {
           label: 'Docs',
         },
         {
-          to: '/4.x/local-lite-server',
-          label: 'Server',
+          type: 'doc',
+          docId: 'local-lite-server',
           position: 'left',
+          label: 'Server',
         },
         {
-          to: '/4.x/client-api',
-          label: 'API',
+          type: 'doc',
+          docId: 'client-api',
           position: 'left',
+          label: 'API',
         },
         {
           type: 'docsVersionDropdown',

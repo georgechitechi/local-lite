@@ -1,5 +1,9 @@
 import React from 'react';
 import Link from '@docusaurus/Link';
+import {
+  useActiveVersion,
+  useLatestVersion,
+} from '@docusaurus/plugin-content-docs/client';
 import styles from './DocCards.module.css';
 
 export interface CardGridProps {
@@ -25,7 +29,8 @@ export function CardGrid({
 export interface DocCardProps {
   title: string;
   description: string;
-  to: string;
+  to?: string;
+  docId?: string;
   badge?: string;
 }
 
@@ -33,10 +38,19 @@ export function DocCard({
   title,
   description,
   to,
+  docId,
   badge,
 }: DocCardProps): React.JSX.Element {
+  const activeVersion = useActiveVersion(undefined);
+  const latestVersion = useLatestVersion(undefined);
+  const targetVersion = activeVersion ?? latestVersion;
+  const resolvedDoc = docId
+    ? targetVersion.docs.find((doc) => doc.id === docId)
+    : undefined;
+  const href = resolvedDoc?.path ?? to ?? '/';
+
   return (
-    <Link className={styles.card} to={to}>
+    <Link className={styles.card} to={href}>
       <div className={styles.cardHeader}>
         <span className={styles.cardTitle}>{title}</span>
         {badge ? <span className={styles.badge}>{badge}</span> : null}

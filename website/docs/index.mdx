@@ -14,7 +14,7 @@ Welcome to **`local-lite`**, a lightweight, vendor-agnostic **local-first synchr
 :::tip Client SDK vs Self-Hosted Server
 The ecosystem is split into two focused packages:
 - **`local-lite` (`v4.1`)** — Offline-first client engine, local SQLite drivers, reactive React/Vue/Svelte/Solid hooks, OAuth/local auth, FTS5 search, blob storage, backups, and embeddable `local-lite/server` route handlers.
-- **[`local-lite-server`](/4.x/local-lite-server) (`v0.3`)** — Standalone, batteries-included Node.js sync & command server for SQLite, MySQL, and PostgreSQL with RLS lenses, snapshots, SSE, WebSockets, and an admin dashboard.
+- **[`local-lite-server`](./local-lite-server.md) (`v0.3`)** — Standalone, batteries-included Node.js sync & command server for SQLite, MySQL, and PostgreSQL with RLS lenses, snapshots, SSE, WebSockets, and an admin dashboard.
 :::
 
 ---
@@ -26,24 +26,24 @@ The ecosystem is split into two focused packages:
     title="Getting Started"
     badge="5 min"
     description="Install local-lite for Expo, Node 24, Electron, or Web and build your first reactive offline-first screen."
-    to="/4.x/getting-started"
+    docId="getting-started"
   />
   <DocCard
     title="Architecture & Concepts"
     badge="Core"
     description="Understand the Transactional Outbox pattern, SyncWorker push/pull loops, and echo-loop prevention."
-    to="/4.x/architecture"
+    docId="architecture"
   />
   <DocCard
     title="Configuration Reference"
     description="Configure defineSyncConfig(), syncScope user isolation, ordered schema migrations, shapes, and retry backoff."
-    to="/4.x/configuration"
+    docId="configuration"
   />
   <DocCard
     title="Upgrade Guide (v3 → v4)"
     badge="v4.0+"
     description="Clean migration checklist covering removed aliases, consolidated backup/storage APIs, and v4.1 additions."
-    to="/4.x/upgrade-guide"
+    docId="upgrade-guide"
   />
 </CardGrid>
 
@@ -55,44 +55,44 @@ The ecosystem is split into two focused packages:
   <DocCard
     title="Client API & Query Builder"
     description="Atomic CRUD (insert, update, delete, batch, transaction), fluent SQL QueryBuilder, aggregations, and outbox telemetry."
-    to="/4.x/client-api"
+    docId="client-api"
   />
   <DocCard
     title="Reactive UI Hooks"
     badge="React / UI"
     description="useLiveQuery, useLiveRow, O(1) useLiveField scalar subscriptions, useSyncStatus, and SyncInspector devtools."
-    to="/4.x/react-hooks"
+    docId="react-hooks"
   />
   <DocCard
     title="Key-Value & Secrets Store"
     description="Typed preferences with TTL expiration and optional AES-256-GCM + PBKDF2 zero-knowledge secret storage."
-    to="/4.x/kv-store"
+    docId="kv-store"
   />
   <DocCard
     title="Instant Full-Text Search"
     badge="FTS5"
     description="Prefix matching, BM25 relevance ranking, highlighted snippets, and debounced useSearch() queries."
-    to="/4.x/search"
+    docId="search"
   />
   <DocCard
     title="Offline Media & Blob Storage"
     description="Decoupled file drivers with SHA-256 metadata and cloud uploaders for Supabase, Convex, Firebase, and Self-Hosted."
-    to="/4.x/storage"
+    docId="storage"
   />
   <DocCard
     title="Offline Job Scheduler"
     description="Persistent background jobs surviving app restarts with interval-based 5-field cron expressions and run history."
-    to="/4.x/scheduler"
+    docId="scheduler"
   />
   <DocCard
     title="Action Outbox & Email Queue"
     description="Offline transactional emails, React Email JSX rendering, concurrency pools, rate limits, and idempotency keys."
-    to="/4.x/actions-email"
+    docId="actions-email"
   />
   <DocCard
     title="Payments Integration"
     description="Server webhook handlers, idempotent fulfillment claims, and Stripe / mobile payment adapters."
-    to="/4.x/payments"
+    docId="payments"
   />
 </CardGrid>
 
@@ -105,32 +105,32 @@ The ecosystem is split into two focused packages:
     title="Self-Hosted Server (local-lite-server)"
     badge="Recommended"
     description="Full Node.js 24+ sync & command server with SQLite/MySQL/Postgres, RLS lenses, snapshots, WebSockets, and /admin dashboard."
-    to="/4.x/local-lite-server"
+    docId="local-lite-server"
   />
   <DocCard
     title="Server Primitives (local-lite/server)"
     description="Embeddable Request/Response handlers, createSyncEndpoint, and createEmailEndpoint for custom frameworks and API routes."
-    to="/4.x/server"
+    docId="server"
   />
   <DocCard
     title="Local SQLite Adapters"
     description="Drivers for Expo SQLite, Node 24 built-in node:sqlite, Better-SQLite3, OP-SQLite, LibSQL, and SQLite WASM."
-    to="/4.x/adapters-local"
+    docId="adapters-local"
   />
   <DocCard
     title="Remote Backend Adapters"
     description="Connect to Self-Hosted servers, Supabase, Convex, Firebase Firestore, PostgreSQL, or in-memory test doubles."
-    to="/4.x/adapters-remote"
+    docId="adapters-remote"
   />
   <DocCard
     title="Conflict Resolution & Field Merge"
     description="3-way field merge (createFieldMergeResolver), Last-Write-Wins (LWW) with clock healing, and manual conflict queues."
-    to="/4.x/conflict-resolution"
+    docId="conflict-resolution"
   />
   <DocCard
     title="Cloud Architecture Reference"
     description="Control-plane and multi-tenant project isolation patterns for hosting Local Lite backends at scale."
-    to="/4.x/local-lite-cloud-architecture"
+    docId="local-lite-cloud-architecture"
   />
 </CardGrid>
 
@@ -142,48 +142,48 @@ The ecosystem is split into two focused packages:
   <DocCard
     title="Authentication & OAuth PKCE"
     description="Zero-backend PKCE for Google, Microsoft, GitHub, and Apple plus built-in local email/password + OTP auth."
-    to="/4.x/auth"
+    docId="auth"
   />
   <DocCard
     title="Offline Sessions"
     description="Signed offline session persistence, token refresh hooks, and secure adapter bindings."
-    to="/4.x/session"
+    docId="session"
   />
   <DocCard
     title="API Keys & Signed Tokens"
     description="Checksummed Stripe-style API keys, HMAC-SHA256 signed tokens, and local SQLite key management."
-    to="/4.x/api-keys"
+    docId="api-keys"
   />
   <DocCard
     title="Encrypted Cloud Backups"
     description="AES-256-GCM zero-knowledge snapshots backed up to Google Drive, OneDrive, or universal binary exports."
-    to="/4.x/backups"
+    docId="backups"
   />
   <DocCard
     title="Maintenance & Portability"
     description="Storage telemetry, outbox pruning, VACUUM, WAL checkpoints, integrity checks, and CSV/JSON export."
-    to="/4.x/maintenance-portability"
+    docId="maintenance-portability"
   />
   <DocCard
     title="Benchmarks & Comparison"
     badge="67 Benches"
     description="Real on-disk WAL SQLite benchmark results and an objective comparison across local-first sync engines."
-    to="/4.x/benchmarks"
+    docId="benchmarks"
   />
   <DocCard
     title="Sync Guarantees"
     description="Explicit delivery, durability, convergence, and outbox-ordering contracts under failure."
-    to="/4.x/sync-guarantees"
+    docId="sync-guarantees"
   />
   <DocCard
     title="Security Boundaries"
     description="Client vs server trust boundaries, RLS pushdown, key handling, and constant-time secret verification."
-    to="/4.x/security-boundaries"
+    docId="security-boundaries"
   />
   <DocCard
     title="Support Matrix & Production Recipes"
     description="Supported runtimes, SemVer deprecation policy, and tested blueprints for mobile and desktop apps."
-    to="/4.x/production-recipes"
+    docId="production-recipes"
   />
 </CardGrid>
 
