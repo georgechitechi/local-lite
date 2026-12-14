@@ -56,7 +56,7 @@ function buildDocsSidebar(base: '/4.x' | '/dev'): DefaultTheme.SidebarItem[] {
         { text: 'Production Recipes', link: `${base}/production-recipes` },
         {
           text: 'Changelog',
-          link: 'https://github.com/georgechitechi/local-lite/blob/main/CHANGELOG.md',
+          link: `${base}/changelog`,
         },
       ],
     },
