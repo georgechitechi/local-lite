@@ -94,16 +94,33 @@
   color: var(--vp-c-brand-1);
 }
 
-.ll-home-snippet {
-  max-width: 960px;
-  margin: 2.5rem auto 4rem;
-  padding: 0 24px;
+/* Hero code card: above CTA buttons on small screens, right column on desktop */
+.VPHero.has-image .image {
+  display: none !important;
 }
 
-.ll-home-snippet h2 {
-  font-size: 1.35rem;
-  font-weight: 700;
-  margin-bottom: 0.75rem;
+.ll-hero-code-mobile {
+  margin: 20px auto 0;
+}
+
+.VPHero.has-image .image-container {
+  width: 100% !important;
+  height: auto !important;
+  transform: none !important;
+}
+
+@media (min-width: 960px) {
+  .ll-hero-code-mobile {
+    display: none !important;
+  }
+
+  .VPHero.has-image .image {
+    margin: 0 !important;
+    padding-left: 32px;
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-end;
+  }
 }
 
 /* Keep sidebar text flush left across desktop and ultrawide screens */
