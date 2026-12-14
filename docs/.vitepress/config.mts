@@ -105,12 +105,21 @@ function buildApiSidebar(base: '/4.x' | '/dev'): DefaultTheme.SidebarItem[] {
       link: `${base}/api/`,
     },
     {
-      text: 'Core & Config',
+      text: 'Core & Schema',
       collapsed: false,
       items: [
         { text: 'Client API', link: `${base}/api/client` },
         { text: 'Configuration', link: `${base}/api/configuration` },
+        { text: 'Core Subsystems', link: `${base}/api/core-subsystems` },
+        { text: 'Schema & Migrations', link: `${base}/api/schema` },
+      ],
+    },
+    {
+      text: 'UI & Frameworks',
+      collapsed: false,
+      items: [
         { text: 'React Hooks', link: `${base}/api/react-hooks` },
+        { text: 'Vue, Svelte, Solid & Devtools', link: `${base}/api/frameworks` },
       ],
     },
     {
@@ -122,11 +131,13 @@ function buildApiSidebar(base: '/4.x' | '/dev'): DefaultTheme.SidebarItem[] {
       ],
     },
     {
-      text: 'Keys & Payments',
+      text: 'Modules & Utilities',
       collapsed: false,
       items: [
+        { text: 'Ephemeral Presence', link: `${base}/api/presence` },
         { text: 'API Keys & Tokens', link: `${base}/api/keys` },
         { text: 'Payments API', link: `${base}/api/payments` },
+        { text: 'Testing & UUID', link: `${base}/api/testing-utils` },
       ],
     },
   ];

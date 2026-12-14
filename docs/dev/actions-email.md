@@ -299,38 +299,19 @@ const action = await submitOrder({
 
 ---
 
-## Turnkey Email Server Endpoint (`local-lite/server`)
+## Turnkey Email Server Endpoint (`local-lite/server` & `local-lite-server`)
 
-If you want your mobile or web app to send emails securely without exposing API keys, deploy a 1-liner relay endpoint using `createEmailEndpoint`:
-
-```typescript
-import { createEmailEndpoint } from 'local-lite/server';
-
-// Next.js App Router (app/api/send-email/route.ts)
-const emailHandler = createEmailEndpoint({
-  provider: 'resend',
-  apiKey: process.env.RESEND_API_KEY!,
-  defaults: { from: 'Acme <noreply@acme.com>' },
-  secretToken: process.env.CLIENT_SYNC_TOKEN, // optional bearer token auth
-});
-
-export const POST = emailHandler.fetchHandler;
-
-// Express / Node.js
-import express from 'express';
-const app = express();
-app.use(express.json());
-app.post('/api/send-email', emailHandler.expressMiddleware);
-```
-
-Then configure your mobile app client to relay through it:
+To send emails from mobile or web apps without exposing provider API keys on the client, mount `createEmailEndpoint()` (see **[Server Primitives](./server/primitives)**) or use the built-in `POST /email` endpoint on **[`local-lite-server`](./server/cli-endpoints)**, then point your client at it:
 
 ```typescript
 defineSyncConfig({
   email: {
     provider: 'http',
-    endpoint: 'https://api.yourdomain.com/api/send-email',
-    headers: { Authorization: `Bearer ${process.env.CLIENT_SYNC_TOKEN}` },
+    endpoint: 'https://api.yourdomain.com/email',
+    headers: {
+      Authorization: `Bearer ${process.env.CLIENT_SYNC_TOKEN}`,
+      'X-App-Secret': process.env.EMAIL_API_SECRET!,
+    },
   },
 });
 ```

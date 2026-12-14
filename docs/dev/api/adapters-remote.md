@@ -282,24 +282,9 @@ export const config = defineSyncConfig({
 });
 ```
 
-### Server Setup (Node.js / Bun / Next.js / Edge)
-On your backend, mount `createSyncEndpoint()` from `local-lite/server`:
+### Server Setup
 
-```typescript
-import { createServer, defineServerConfig, createSyncEndpoint, MemoryServerSyncStorage } from 'local-lite/server';
-
-export const apiServer = createServer(
-  defineServerConfig({
-    config: {},
-    endpoints: {
-      '/api/sync': createSyncEndpoint({
-        secret: process.env.SYNC_SECRET_TOKEN,
-        storage: new MemoryServerSyncStorage(),
-      }),
-    },
-  })
-);
-```
+Deploy the standalone **[`local-lite-server`](../server/)** backend (SQLite, MySQL, or PostgreSQL) or embed `createSyncEndpoint()` in your own Node/Next.js/Express routes using **[Server Primitives](../server/primitives)**.
 
 For PostgreSQL-backed remote tables, `PostgresRemoteAdapter` applies incoming
 writes only when their `updated_at` timestamp is newer and reads in bounded
