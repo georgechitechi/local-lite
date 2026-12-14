@@ -3,8 +3,8 @@ title: Server Overview (dev)
 description: Unreleased self-hostable Local-First Sync & Command Engine for SQLite, MySQL, and PostgreSQL on Node.js 24+.
 ---
 
-::: warning Unreleased Documentation (dev)
-You are viewing unreleased `dev` server documentation. For the latest released stable documentation, switch to **[`4.x (Latest)`](/4.x/server/)**.
+::: warning Unreleased Documentation (Next)
+You are viewing unreleased `Next` server documentation. For the latest released stable documentation, switch to **[`4.x (Latest)`](/4.x/server/)**.
 :::
 
 # `local-lite-server` Overview

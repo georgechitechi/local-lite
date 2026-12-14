@@ -3,8 +3,8 @@ title: API Reference (dev)
 description: Unreleased API reference covering all 40 local-lite subpath entry points, client APIs, core subsystems, framework bindings, adapters, and utilities.
 ---
 
-::: warning Unreleased Documentation (dev)
-You are viewing unreleased `dev` API documentation. For the latest released stable API reference, switch to **[`4.x (Latest)`](/4.x/api/)**.
+::: warning Unreleased Documentation (Next)
+You are viewing unreleased `Next` API documentation. For the latest released stable API reference, switch to **[`4.x (Latest)`](/4.x/api/)**.
 :::
 
 # API Reference

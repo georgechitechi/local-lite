@@ -3,8 +3,8 @@ title: Getting Started (dev)
 description: Install local-lite and build a reactive offline-first SQLite app with background sync in 5 minutes.
 ---
 
-::: warning Unreleased Documentation (dev)
-You are viewing unreleased `dev` documentation. For the latest released stable documentation, switch to **[`4.x (Latest)`](/4.x/)**.
+::: warning Unreleased Documentation (Next)
+You are viewing unreleased `Next` documentation. For the latest released stable documentation, switch to **[`4.x (Latest)`](/4.x/)**.
 :::
 
 # Getting Started

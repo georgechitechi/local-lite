@@ -3,8 +3,8 @@ title: Full-Stack Offline Todo Tutorial
 description: Build a complete offline-first Todo app from scratch with local-lite, local-lite-server, RLS lenses, domain commands, and codegen.
 ---
 
-::: warning Unreleased Documentation (dev)
-You are viewing documentation for the unreleased **`dev`** branch. APIs here may change before release. For the current stable release, switch to **[4.x (Latest)](/4.x/tutorial)**.
+::: warning Unreleased Documentation (Next)
+You are viewing documentation for the unreleased **`Next`** docs. APIs here may change before release. For the current stable release, switch to **[4.x (Latest)](/4.x/tutorial)**.
 :::
 
 # Full-Stack Tutorial: Offline Todo App

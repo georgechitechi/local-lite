@@ -1,7 +1,7 @@
 import { defineConfig, type DefaultTheme } from 'vitepress';
 import { withMermaid } from 'vitepress-plugin-mermaid';
 
-function buildDocsSidebar(base: '/4.x' | '/dev'): DefaultTheme.SidebarItem[] {
+function buildDocsSidebar(base: '/4.x' | '/next'): DefaultTheme.SidebarItem[] {
   return [
     {
       text: 'Overview',
@@ -64,7 +64,7 @@ function buildDocsSidebar(base: '/4.x' | '/dev'): DefaultTheme.SidebarItem[] {
   ];
 }
 
-function buildServerSidebar(base: '/4.x' | '/dev'): DefaultTheme.SidebarItem[] {
+function buildServerSidebar(base: '/4.x' | '/next'): DefaultTheme.SidebarItem[] {
   return [
     {
       text: 'Server Overview',
@@ -99,7 +99,7 @@ function buildServerSidebar(base: '/4.x' | '/dev'): DefaultTheme.SidebarItem[] {
   ];
 }
 
-function buildApiSidebar(base: '/4.x' | '/dev'): DefaultTheme.SidebarItem[] {
+function buildApiSidebar(base: '/4.x' | '/next'): DefaultTheme.SidebarItem[] {
   return [
     {
       text: 'API Reference',
@@ -271,17 +271,17 @@ export default withMermaid(
         {
           text: 'Docs',
           link: '/4.x/',
-          activeMatch: '^/(4\\.x|dev)/(?!server/|api/)',
+          activeMatch: '^/(4\\.x|next)/(?!server/|api/)',
         },
         {
           text: 'Server',
           link: '/4.x/server/',
-          activeMatch: '^/(4\\.x|dev)/server/',
+          activeMatch: '^/(4\\.x|next)/server/',
         },
         {
           text: 'API',
           link: '/4.x/api/',
-          activeMatch: '^/(4\\.x|dev)/api/',
+          activeMatch: '^/(4\\.x|next)/api/',
         },
         {
           component: 'VersionSwitcher',
@@ -291,9 +291,9 @@ export default withMermaid(
         '/4.x/server/': buildServerSidebar('/4.x'),
         '/4.x/api/': buildApiSidebar('/4.x'),
         '/4.x/': buildDocsSidebar('/4.x'),
-        '/dev/server/': buildServerSidebar('/dev'),
-        '/dev/api/': buildApiSidebar('/dev'),
-        '/dev/': buildDocsSidebar('/dev'),
+        '/next/server/': buildServerSidebar('/next'),
+        '/next/api/': buildApiSidebar('/next'),
+        '/next/': buildDocsSidebar('/next'),
         '/3.x/': v3Sidebar,
       },
       socialLinks: [

@@ -71,7 +71,7 @@ function release(options) {
     if (target.isRoot && options.bump === 'major') {
       const major = Number(version.split('.')[0]);
       console.log(
-        `Copy docs/dev/ into docs/${major}.x/ and update docs/.vitepress/config.mts to publish the ${major}.x documentation version.`,
+        `Copy docs/next/ into docs/${major}.x/ and update docs/.vitepress/config.mts to publish the ${major}.x documentation version.`,
       );
     }
   } catch (error) {

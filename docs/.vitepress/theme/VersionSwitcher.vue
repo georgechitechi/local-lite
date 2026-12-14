@@ -3,13 +3,13 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, withBase } from 'vitepress';
 
 interface VersionOption {
-  id: 'dev' | '4.x' | '3.x';
+  id: 'next' | '4.x' | '3.x';
   label: string;
   basePath: string;
 }
 
 const VERSIONS: VersionOption[] = [
-  { id: 'dev', label: 'dev (Next)', basePath: '/dev/' },
+  { id: 'next', label: 'Next', basePath: '/next/' },
   { id: '4.x', label: '4.x (Latest)', basePath: '/4.x/' },
   { id: '3.x', label: '3.x', basePath: '/3.x/' },
 ];
@@ -26,20 +26,20 @@ const normalizedPath = computed(() => {
 
 const currentVersion = computed<VersionOption>(() => {
   const p = normalizedPath.value;
-  if (p === '/dev' || p.startsWith('/dev/')) return VERSIONS[0];
+  if (p === '/next' || p.startsWith('/next/')) return VERSIONS[0];
   if (p === '/3.x' || p.startsWith('/3.x/')) return VERSIONS[2];
   return VERSIONS[1];
 });
 
 function targetHref(target: VersionOption): string {
   const p = normalizedPath.value;
-  // Preserve sub-route when switching between 4.x and dev
+  // Preserve sub-route when switching between 4.x and next
   if (target.id !== '3.x') {
     if (p.startsWith('/4.x/')) {
       return withBase(`/${target.id}/${p.slice('/4.x/'.length)}`);
     }
-    if (p.startsWith('/dev/')) {
-      return withBase(`/${target.id}/${p.slice('/dev/'.length)}`);
+    if (p.startsWith('/next/')) {
+      return withBase(`/${target.id}/${p.slice('/next/'.length)}`);
     }
   }
   return withBase(target.basePath);
