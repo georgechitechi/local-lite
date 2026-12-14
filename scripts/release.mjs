@@ -71,7 +71,7 @@ function release(options) {
     if (target.isRoot && options.bump === 'major') {
       const major = Number(version.split('.')[0]);
       console.log(
-        `Run \`npm run docs:version -- ${major}.x\` to snapshot ${major}.x from \`dev\` and set \`lastVersion: '${major}.x'\` in website/docusaurus.config.ts.`,
+        `Copy docs/dev/ into docs/${major}.x/ and update docs/.vitepress/config.mts to publish the ${major}.x documentation version.`,
       );
     }
   } catch (error) {

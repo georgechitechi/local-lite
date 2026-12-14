@@ -4,7 +4,8 @@ node_modules/
 /dist/
 .env*
 build/
-.docusaurus/
+.vitepress/cache/
+.vitepress/dist/
 *.apk
 *.aab
 *.db

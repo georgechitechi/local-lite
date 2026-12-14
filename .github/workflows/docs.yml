@@ -5,7 +5,7 @@ on:
     branches:
       - main
     paths:
-      - 'website/**'
+      - 'docs/**'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
 
@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build Docusaurus
+    name: Build VitePress Docs
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -31,20 +31,20 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: website/package-lock.json
+          cache-dependency-path: docs/package-lock.json
 
       - name: Install dependencies
-        working-directory: website
+        working-directory: docs
         run: npm ci
 
       - name: Build site
-        working-directory: website
+        working-directory: docs
         run: npm run build
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: website/build
+          path: docs/.vitepress/dist
 
   deploy:
     name: Deploy to GitHub Pages

@@ -193,10 +193,13 @@ const v3Sidebar: DefaultTheme.SidebarItem[] = [
 
 export default withMermaid(
   defineConfig({
+    base: '/local-lite/',
     title: 'Local Lite',
     description:
       'Never let a lost connection break a promise. Offline-first SQLite sync for React Native, Expo, Web, and Node.js.',
-    head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }]],
+    head: [
+      ['link', { rel: 'icon', type: 'image/svg+xml', href: '/local-lite/favicon.svg' }],
+    ],
     cleanUrls: true,
     ignoreDeadLinks: false,
 

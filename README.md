@@ -17,20 +17,20 @@ Built around the **Transactional Outbox Pattern**, `local-lite` writes to SQLite
 * **[Quickstart & Setup](https://georgechitechi.github.io/local-lite/4.x/getting-started)** - 5-minute setup with Expo, React Native, or Node.js
 * **[Architecture](https://georgechitechi.github.io/local-lite/4.x/architecture)** - Transactional outbox pattern, SyncWorker loops, and event pipeline
 * **[Configuration Reference](https://georgechitechi.github.io/local-lite/4.x/configuration)** - Options for `defineSyncConfig()`, retries, user scoping, and loggers
-* **[Client API & Query Builder](https://georgechitechi.github.io/local-lite/4.x/client-api)** - CRUD, batching, custom transactions, fluent QueryBuilder, and native aggregations
-* **[Local SQLite Adapters](https://georgechitechi.github.io/local-lite/4.x/adapters-local)** - Expo SQLite, OP-SQLite, better-sqlite3, node:sqlite, and LibSQL
-* **[Remote Cloud Adapters](https://georgechitechi.github.io/local-lite/4.x/adapters-remote)** - Supabase, Convex, Cloud Firestore, and custom adapters
+* **[Client API & Query Builder](https://georgechitechi.github.io/local-lite/4.x/api/client)** - CRUD, batching, custom transactions, fluent QueryBuilder, and native aggregations
+* **[Local SQLite Adapters](https://georgechitechi.github.io/local-lite/4.x/api/adapters-local)** - Expo SQLite, OP-SQLite, better-sqlite3, node:sqlite, and LibSQL
+* **[Remote Cloud Adapters](https://georgechitechi.github.io/local-lite/4.x/api/adapters-remote)** - Supabase, Convex, Cloud Firestore, and custom adapters
 * **[Authentication (Google, Microsoft, GitHub, Apple)](https://georgechitechi.github.io/local-lite/4.x/auth)** - Direct PKCE & native Apple authentication clients & hooks
 * **[Database Backups & Encryption](https://georgechitechi.github.io/local-lite/4.x/backups)** - Google Drive, OneDrive, and Zero-Knowledge AES-256-GCM snapshots
 * **[Conflict Resolution & Field Merge](https://georgechitechi.github.io/local-lite/4.x/conflict-resolution)** - 3-Way field merging, LWW, Client-Wins, and Server-Wins
 * **[Maintenance & Data Portability](https://georgechitechi.github.io/local-lite/4.x/maintenance-portability)** - VACUUM, WAL checkpoints, outbox pruning, and JSON/CSV export/import
 * **[Action Outbox & Email Queue](https://georgechitechi.github.io/local-lite/4.x/actions-email)** - offline email queue, Nodemailer/HTTP dispatchers, React Email, and type-safe actions
-* **[Server Endpoints & Self-Hosted Sync](https://georgechitechi.github.io/local-lite/4.x/server)** - Turnkey sync backend and email relay endpoints for Express & Next.js
-* **[React & Expo Hooks](https://georgechitechi.github.io/local-lite/4.x/react-hooks)** - `useLiveQuery()`, `useLiveQueries()`, `useLiveRow()`, `useLiveField()`, `useLiveInfiniteQuery()`, `useMutations()`, `useSyncStatus()`, developer inspector tools, and backup/auth hooks
-* **[Sync Guarantees & Invariants](./website/docs/sync-guarantees.md)** - Exact delivery semantics, crash boundaries, LWW healing, and adapter contract
-* **[Security Boundaries & Threat Model](./website/docs/security-boundaries.md)** - Trust boundaries, AES-256-GCM scope, and [SECURITY.md](./SECURITY.md)
-* **[Support Matrix & Versioning](./website/docs/support-matrix.md)** - Supported runtimes, SQLite drivers, framework bindings, and SemVer policy
-* **[Production Recipes & Limitations](./website/docs/production-recipes.md)** - Diagnostics, conflict repair, dry-run pruning, and explicit limits
+* **[Self-Hosted Server & Primitives](https://georgechitechi.github.io/local-lite/4.x/server/)** - `local-lite-server` and embeddable `local-lite/server` sync & email endpoints
+* **[React & Expo Hooks](https://georgechitechi.github.io/local-lite/4.x/api/react-hooks)** - `useLiveQuery()`, `useLiveQueries()`, `useLiveRow()`, `useLiveField()`, `useLiveInfiniteQuery()`, `useMutations()`, `useSyncStatus()`, developer inspector tools, and backup/auth hooks
+* **[Sync Guarantees & Invariants](./docs/4.x/sync-guarantees.md)** - Exact delivery semantics, crash boundaries, LWW healing, and adapter contract
+* **[Security Boundaries & Threat Model](./docs/4.x/security-boundaries.md)** - Trust boundaries, AES-256-GCM scope, and [SECURITY.md](./SECURITY.md)
+* **[Support Matrix & Versioning](./docs/4.x/support-matrix.md)** - Supported runtimes, SQLite drivers, framework bindings, and SemVer policy
+* **[Production Recipes & Limitations](./docs/4.x/production-recipes.md)** - Diagnostics, conflict repair, dry-run pruning, and explicit limits
 
 
 ---
@@ -93,7 +93,7 @@ For breaking changes and upgrade guidance by release, see the
 
 - **100% Universal & Region-Agnostic:** Removed remaining domain/regional bindings (`createDarajaAdapter`, `businessId`/`tenantId`/`contractId`/`merchantRequestId` payment columns, hardcoded `SelfHostedRemoteAdapter` app RPC routes, and `includeBusinessSyncIndexes`).
 - **Configurable Scoping:** `SqlServerSyncStorage` defaults `scopeField` to `'scope_id'`, `createSyncEventsHandler` defaults `scopeQueryParam` to `'scopeId'`, and schema/migration generators accept `scopeColumn` (default `'scope_id'`).
-- **Generic Payments:** Added `createPaymentAdapter(options)` for offline or custom online/regional payment providers (see [Universal Payments](./website/docs/payments.md)).
+- **Generic Payments:** Added `createPaymentAdapter(options)` for offline or custom online/regional payment providers (see [Universal Payments](./docs/4.x/api/payments.md)).
 
 ### What's new in 3.1.0
 
