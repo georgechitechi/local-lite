@@ -14,6 +14,10 @@ const VERSIONS: VersionOption[] = [
   { id: '3.x', label: '3.x', basePath: '/3.x/' },
 ];
 
+defineProps<{
+  screenMenu?: boolean;
+}>();
+
 const route = useRoute();
 const open = ref(false);
 const rootEl = ref<HTMLElement | null>(null);
@@ -56,7 +60,11 @@ onBeforeUnmount(() => document.removeEventListener('click', handleDocumentClick)
 </script>
 
 <template>
-  <div ref="rootEl" class="ll-ver-wrap" @keydown.escape="open = false">
+  <div
+    ref="rootEl"
+    :class="['ll-ver-wrap', { 'is-screen': screenMenu }]"
+    @keydown.escape="open = false"
+  >
     <button
       type="button"
       class="ll-ver-trigger"
@@ -176,5 +184,48 @@ onBeforeUnmount(() => document.removeEventListener('click', handleDocumentClick)
   height: 6px;
   border-radius: 999px;
   background: var(--vp-c-brand-1);
+}
+
+/* Mobile full-screen nav drawer (VPNavScreen) */
+.ll-ver-wrap.is-screen,
+:global(.VPNavScreen) .ll-ver-wrap {
+  display: block;
+  width: 100%;
+  margin-left: 0;
+  border-bottom: 1px solid var(--vp-c-divider);
+}
+
+.ll-ver-wrap.is-screen .ll-ver-trigger,
+:global(.VPNavScreen) .ll-ver-trigger {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0 11px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 24px;
+  color: var(--vp-c-text-1);
+}
+
+.ll-ver-wrap.is-screen .ll-ver-menu,
+:global(.VPNavScreen) .ll-ver-menu {
+  position: static;
+  width: 100%;
+  min-width: 0;
+  padding: 0 0 12px 12px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ll-ver-wrap.is-screen .ll-ver-item,
+:global(.VPNavScreen) .ll-ver-item {
+  padding: 7px 10px;
+  font-size: 14px;
 }
 </style>
