@@ -12,6 +12,7 @@ function buildDocsSidebar(base: '/4.x' | '/dev'): DefaultTheme.SidebarItem[] {
       collapsed: false,
       items: [
         { text: 'Getting Started', link: `${base}/getting-started` },
+        { text: 'Full-Stack Tutorial', link: `${base}/tutorial` },
         { text: 'Architecture', link: `${base}/architecture` },
         { text: 'Upgrade Guide', link: `${base}/upgrade-guide` },
       ],
@@ -218,6 +219,44 @@ export default withMermaid(
       'Never let a lost connection break a promise. Offline-first SQLite sync for React Native, Expo, Web, and Node.js.',
     head: [
       ['link', { rel: 'icon', type: 'image/svg+xml', href: '/local-lite/favicon.svg' }],
+      ['meta', { property: 'og:type', content: 'website' }],
+      ['meta', { property: 'og:site_name', content: 'Local Lite' }],
+      ['meta', { property: 'og:title', content: 'Local Lite — Offline-First SQLite Sync Engine' }],
+      [
+        'meta',
+        {
+          property: 'og:description',
+          content:
+            'Never let a lost connection break a promise. Offline-first SQLite sync for React Native, Expo, Web, and Node.js.',
+        },
+      ],
+      ['meta', { property: 'og:url', content: 'https://georgechitechi.github.io/local-lite/' }],
+      [
+        'meta',
+        {
+          property: 'og:image',
+          content: 'https://georgechitechi.github.io/local-lite/og-card.png',
+        },
+      ],
+      ['meta', { property: 'og:image:width', content: '1200' }],
+      ['meta', { property: 'og:image:height', content: '630' }],
+      ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+      ['meta', { name: 'twitter:title', content: 'Local Lite — Offline-First SQLite Sync Engine' }],
+      [
+        'meta',
+        {
+          name: 'twitter:description',
+          content:
+            'Never let a lost connection break a promise. Offline-first SQLite sync for React Native, Expo, Web, and Node.js.',
+        },
+      ],
+      [
+        'meta',
+        {
+          name: 'twitter:image',
+          content: 'https://georgechitechi.github.io/local-lite/og-card.png',
+        },
+      ],
     ],
     cleanUrls: true,
     ignoreDeadLinks: false,
@@ -245,12 +284,7 @@ export default withMermaid(
           activeMatch: '^/(4\\.x|dev)/api/',
         },
         {
-          text: '4.x (Latest)',
-          items: [
-            { text: 'dev (Next)', link: '/dev/' },
-            { text: '4.x (Latest)', link: '/4.x/' },
-            { text: '3.x', link: '/3.x/' },
-          ],
+          component: 'VersionSwitcher',
         },
       ],
       sidebar: {
