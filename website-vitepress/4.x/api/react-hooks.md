@@ -392,7 +392,7 @@ export function MaintenanceScreen({ client }) {
 * `useGitHubAuth(gitHubAuthClient)`
 * `useAppleAuth(appleAuthClient)`
 
-Each hook returns `{ user, isSignedIn, loading, error, signIn, signOut }`. See **[Authentication](auth.md)** for complete details.
+Each hook returns `{ user, isSignedIn, loading, error, signIn, signOut }`. See **[Authentication](../auth.md)** for complete details.
 
 ---
 
