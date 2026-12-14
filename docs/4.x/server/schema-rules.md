@@ -29,13 +29,18 @@ export default defineSchema({
 
 ### Supported Field Types (`SchemaFieldType`)
 
-| Type | Nullable Variant | Stored As |
-| --- | --- | --- |
-| `'string'` | `'string \| null'` | Text / VARCHAR |
-| `'number'` | `'number \| null'` | Numeric / Double / Real |
-| `'boolean'` | `'boolean \| null'` | Boolean / TinyInt / Integer |
-| `'json'` | `'json \| null'` | JSON string / JSONB |
-| `'string[]'` | `'string[] \| null'` | JSON-encoded string array |
+| Type | SQLite | MySQL | PostgreSQL |
+| --- | --- | --- | --- |
+| `'string'` / `'string \| null'` | `TEXT` | `VARCHAR` / `TEXT` | `VARCHAR` / `TEXT` |
+| `'number'` / `'number \| null'` | `REAL` / `INTEGER` | `DOUBLE` / `BIGINT` | `DOUBLE PRECISION` / `BIGINT` |
+| `'boolean'` / `'boolean \| null'` | `INTEGER` | `TINYINT(1)` | `BOOLEAN` |
+| `'json'` / `'json \| null'` | `TEXT` | `JSON` | `JSONB` |
+| `'string[]'` / `'string[] \| null'` | `TEXT` | `JSON` | `JSONB` |
+
+Every table automatically includes:
+- `id` (`TEXT` on SQLite, `VARCHAR(128)` elsewhere; primary key)
+- `deleted` (`INTEGER`, `TINYINT(1)`, or `BOOLEAN`; soft-delete flag)
+- `updated_at` (`INTEGER` or `BIGINT`; monotonic server cursor)
 
 ### Naming Constraints
 
@@ -43,9 +48,17 @@ export default defineSchema({
 - Application table names **must not start with `_`** (reserved for internal tables such as `_server_changes`, `_server_outbox`, `_lls_schema_state`, and `_lls_crons`).
 - `id` is automatically normalized to `'string'` on every table.
 
+## How `_server_changes` Works
+
+Unlike schemaless JSON stores, `_server_changes` records only change metadata (`table_name`, `row_id`, operation, and cursor timestamp) with **no duplicated payload**:
+
+1. When a client calls `GET /sync?tables=notes&since=1234`, the server reads matching `(table_name, row_id)` pairs after `since`.
+2. It fetches the latest row state directly from the real SQL table (`notes`).
+3. It returns `UPDATE` (with the typed row payload) or `DELETE` (if `deleted` is set).
+
 ## Migrations
 
-When `AUTO_MIGRATE=true` (the default), `local-lite-server` acquires a database advisory lock on startup, runs internal core migrations, diffs your `schema.ts` against `_lls_schema_state`, and applies additive SQL changes safely.
+When `AUTO_MIGRATE=true` (the default), `local-lite-server` acquires a database advisory lock on startup, runs internal core migrations, diffs your `schema.ts` against `_lls_schema_state`, and runs additive `CREATE TABLE` / `ALTER TABLE ADD COLUMN` / `CREATE INDEX` statements. Existing tables and columns are **never dropped automatically**.
 
 For explicit CI/CD control, set `AUTO_MIGRATE=false` and run the CLI:
 

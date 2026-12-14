@@ -80,9 +80,67 @@ npx local-lite-server build:cpanel ./release/cpanel
 
 Upload the output directory alongside your production `.env` and point cPanel's startup file to `app.mjs` (or run `node app.mjs start`).
 
+## Deploying on a VPS (systemd + Nginx)
+
+Run `local-lite-server` directly on any Linux VPS with Node.js 24+ and MySQL 8+ or PostgreSQL 15+ (no Docker required).
+
+### 1. systemd Service (`/etc/systemd/system/local-lite-server.service`)
+
+```ini
+[Unit]
+Description=local-lite-server
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/local-lite-server
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node --env-file=.env /opt/local-lite-server/dist/cli.js start
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now local-lite-server
+```
+
+### 2. Nginx Reverse Proxy (SSE & WebSocket Ready)
+
+Disable proxy buffering for SSE (`/sync/events` and `/sync/lens/:name/events`) and forward `Upgrade` headers for `WS /ws`:
+
+```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    '' close;
+}
+
+server {
+    listen 80;
+    server_name api.yourdomain.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+    }
+}
+```
+
+Enable HTTPS with `sudo certbot --nginx -d api.yourdomain.com`.
+
 ## Multi-Project Hosting (`PROJECTS_DIR`)
 
-Host multiple isolated `local-lite-server` apps from a single Node.js process by pointing `PROJECTS_DIR` to a folder of project subdirectories (one directory per valid slug `^[a-z0-9][a-z0-9-_]{0,62}$`):
+Host multiple isolated `local-lite-server` apps from a single Node.js process by pointing `PROJECTS_DIR` to a folder of project subdirectories (one directory per valid slug `^[a-z0-9][a-z0-9-_]{0,62}$`). Requests route to a project via `/p/<slug>/...` or the `X-Project` header, and the host exposes `/api/projects`.
 
 ```text
 projects/

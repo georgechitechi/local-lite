@@ -34,11 +34,48 @@ Generate a zero-dependency TypeScript client typed to your exact `schema.ts`, `c
 npx local-lite-server codegen --out ../app/src/generatedClient.ts
 ```
 
-The generated SDK exposes typed helpers for:
-- Calling every command in `src/commands/` with `Idempotency-Key` support
-- Pulling incremental lens deltas (`GET /sync/lens/:name`)
-- Streaming NDJSON snapshots (`GET /sync/snapshot/:name`)
-- Subscribing to live lens SSE streams (`GET /sync/lens/:name/events`)
+The generated SDK exposes typed helpers for calling commands, pulling lenses, streaming snapshots, and subscribing to SSE:
+
+```ts
+import { createClient, type NotesRow } from './generatedClient';
+
+const api = createClient({
+  url: 'https://api.yourdomain.com',
+  getToken: () => localStorage.getItem('token'),
+});
+
+const { result: notes } = await api.runCommand<NotesRow[]>('notes/list', {});
+const unsubscribe = api.subscribeLens('myNotes', {}, (deltas) => {
+  console.log('Notes updated:', deltas);
+});
+```
+
+### Connecting `SelfHostedRemoteAdapter` & SSE
+
+```ts
+import { LocalFirstClient } from 'local-lite/core';
+import { SelfHostedRemoteAdapter } from 'local-lite/self-hosted';
+
+const remote = new SelfHostedRemoteAdapter({
+  url: 'https://api.yourdomain.com/sync',
+  token: userJwtOrApiKey,
+  tables: ['notes'],
+  pollIntervalMs: 5000,
+});
+
+const client = new LocalFirstClient({ local: mySqliteAdapter, remote });
+await client.initialize();
+
+// Optional SSE listener for immediate pull wakeups
+const es = new EventSource(
+  `https://api.yourdomain.com/sync/events?token=${encodeURIComponent(token)}&scopeId=${encodeURIComponent(scopeId)}`,
+);
+es.onmessage = () => void client.syncWorker.pullRemoteChanges().catch(console.error);
+```
+
+::: warning SSE `scopeId` & Query-String Tokens
+`scopeId` on `/sync/events` is a caller-selected filter, not an authorization check. Query-string `?token=` parameters can appear in reverse-proxy logs—redact or restrict access logs accordingly.
+:::
 
 ## Sync-Aware JSON Backups & Import
 
@@ -50,20 +87,23 @@ Backups can be created and restored via CLI (`npx local-lite-server backup creat
 
 ## Complete HTTP & WebSocket Endpoints Reference
 
+The Node HTTP server enforces a **6,000,000-byte** request body limit (`POST /sync` accepts up to **1,000** operations per batch; `GET /sync?tables=...&since=0&limit=500` pulls paginated deltas).
+
 | Endpoint | Auth | Purpose |
 | --- | --- | --- |
-| `GET /health` | Public | Database connectivity health check |
-| `POST /auth/signup`, `/signin`, `/refresh` | Public / User | Local user accounts & bearer token rotation (requires `APP_SECRET`) |
-| `POST /auth/forgot-password`, `/reset-password` | Public | 6-digit OTP password reset flow |
+| `GET /health` | Public | Database connectivity check (`{ ok: true, timestamp }`) |
+| `POST /auth/signup`, `/signin`, `/refresh` | Public / User | Local user accounts & bearer token rotation (requires `APP_SECRET`, rate-limited 20 req/min per IP) |
+| `POST /auth/forgot-password`, `/reset-password` | Public | 6-digit OTP password reset flow (requires `SMTP_*`) |
 | `POST /auth/google-token`, `/auth/github-token` | Public | Server-side OAuth code/refresh token exchange |
-| `GET` / `POST /sync` | Authenticated | Table-level delta pull & mutation push |
+| `GET` / `POST /login`, `POST /logout` | Public / Session | Admin console login, bootstrap, and session logout |
+| `GET` / `POST /sync` | Authenticated | Table-level delta pull (`?tables=&since=&limit=`) & mutation push |
 | `GET /sync/events?scopeId=<scope>` | Authenticated | Real-time change SSE stream |
 | `GET /sync/lens/:name` | Authenticated | Scoped Sync Lens incremental delta pull |
 | `GET /sync/lens/:name/events` | Authenticated | Scoped Sync Lens SSE stream |
 | `GET /sync/snapshot/:name` | Authenticated | Consistent NDJSON (or `?format=json`) lens snapshot |
-| `POST /sync/backups/import`, `/api/backups/import` | Admin | Transactional JSON backup preview (`?preview=1`) and merge import |
+| `POST /sync/backups/import`, `/api/backups/import` | Admin | Transactional JSON backup preview (`?preview=1`), merge import, or saved archive restore (`?file=<filename>`) |
 | `GET /cmd` | Authenticated | List registered domain commands |
-| `POST /cmd/:module/:name` | Authenticated | Execute a transactional domain command |
+| `POST /cmd/:module/:name` | Authenticated | Execute a transactional domain command (`Idempotency-Key` supported) |
 | `POST /email` | Bearer + `X-App-Secret` | Authenticated SMTP email relay (requires `SMTP_HOST` + `EMAIL_API_SECRET`) |
 | `WS /ws` | Header / Query / `auth` frame | Multiplexed WebSocket (lenses, commands, presence, ping) |
-| `GET /`, `/login` | Admin Session | Built-in web admin dashboard (when `DASHBOARD_ENABLED=true`) |
+| `GET /` & `/api/*` | Admin Session / Key | Dashboard UI and admin APIs (`/stats.json`, `/api/schema`, `/api/rows`, `/api/auth`, `/api/keys`, `/api/changes`, `/api/outbox`, `/api/crons`, `/api/env`, `/api/storage`, `/api/storage/upload`, `/api/storage/file`, `/api/backups`, `/api/endpoints`, `/api/projects`) |

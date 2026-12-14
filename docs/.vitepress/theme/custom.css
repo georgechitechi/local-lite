@@ -164,3 +164,20 @@
     padding-right: 32px !important;
   }
 }
+
+/* Reclaim unused right-aside space and widen doc content container */
+.VPDoc .aside {
+  display: none !important;
+}
+
+.VPDoc .container {
+  max-width: 1200px !important;
+  margin: 0 auto;
+}
+
+.VPDoc .content,
+.VPDoc.has-aside .content-container,
+.VPDoc .content-container {
+  max-width: 1120px !important;
+  width: 100%;
+}
