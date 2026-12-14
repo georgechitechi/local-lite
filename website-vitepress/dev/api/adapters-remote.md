@@ -19,7 +19,7 @@ description: Connect local-lite to local-lite-server, Supabase, Convex, Firebase
 | **Local-Only / Demo** | `localOnly` / `inMemoryRemote` | Local | Offline-only apps, prototypes, and automated tests |
 
 ::: tip Full Self-Hosted Backend
-Looking for CLI scaffolding, real SQL migrations, RLS Sync Lenses, transactional commands, and an admin dashboard? See the **[Self-Hosted Server Guide](./local-lite-server.md)**.
+Looking for CLI scaffolding, real SQL migrations, RLS Sync Lenses, transactional commands, and an admin dashboard? See the **[Self-Hosted Server Guide](../server/)**.
 :::
 
 ---

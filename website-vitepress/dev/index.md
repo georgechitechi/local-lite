@@ -14,7 +14,7 @@ Welcome to **`local-lite`**, a lightweight, vendor-agnostic **local-first synchr
 ::: tip Client SDK vs Self-Hosted Server
 The ecosystem is split into two focused packages:
 - **`local-lite` (`v4.1`)** — Offline-first client engine, local SQLite drivers, reactive React/Vue/Svelte/Solid hooks, OAuth/local auth, FTS5 search, blob storage, backups, and embeddable `local-lite/server` route handlers.
-- **[`local-lite-server`](./local-lite-server) (`v0.3`)** — Standalone, batteries-included Node.js sync & command server for SQLite, MySQL, and PostgreSQL with RLS lenses, snapshots, SSE, WebSockets, and an admin dashboard.
+- **[`local-lite-server`](./server/) (`v0.3`)** — Standalone, batteries-included Node.js sync & command server for SQLite, MySQL, and PostgreSQL with RLS lenses, snapshots, SSE, WebSockets, and an admin dashboard.
 :::
 
 ## Start Here
@@ -34,7 +34,7 @@ The ecosystem is split into two focused packages:
     </div>
     <span class="ll-card-link">Read guide →</span>
   </a>
-  <a class="ll-card" href="./configuration">
+  <a class="ll-card" href="./api/configuration">
     <div>
       <div class="ll-card-head"><span class="ll-card-title">Configuration Reference</span></div>
       <p class="ll-card-desc">Configure defineSyncConfig(), syncScope user isolation, ordered schema migrations, shapes, and retry backoff.</p>
@@ -53,14 +53,14 @@ The ecosystem is split into two focused packages:
 ## Client & Built-In Capabilities
 
 <div class="ll-card-grid cols-3">
-  <a class="ll-card" href="./client-api">
+  <a class="ll-card" href="./api/client">
     <div>
       <div class="ll-card-head"><span class="ll-card-title">Client API & Query Builder</span></div>
       <p class="ll-card-desc">Atomic CRUD, batching, ACID transactions, fluent SQL QueryBuilder, aggregations, and outbox telemetry.</p>
     </div>
     <span class="ll-card-link">Read guide →</span>
   </a>
-  <a class="ll-card" href="./react-hooks">
+  <a class="ll-card" href="./api/react-hooks">
     <div>
       <div class="ll-card-head"><span class="ll-card-title">Reactive UI Hooks</span><span class="ll-card-badge">React / UI</span></div>
       <p class="ll-card-desc">useLiveQuery, useLiveRow, O(1) useLiveField scalar subscriptions, useSyncStatus, and SyncInspector.</p>
@@ -102,7 +102,7 @@ The ecosystem is split into two focused packages:
     </div>
     <span class="ll-card-link">Read guide →</span>
   </a>
-  <a class="ll-card" href="./payments">
+  <a class="ll-card" href="./api/payments">
     <div>
       <div class="ll-card-head"><span class="ll-card-title">Payments Integration</span></div>
       <p class="ll-card-desc">Server webhook handlers, idempotent fulfillment claims, and Stripe / mobile payment adapters.</p>
@@ -114,28 +114,28 @@ The ecosystem is split into two focused packages:
 ## Adapters & Self-Hosted Sync
 
 <div class="ll-card-grid">
-  <a class="ll-card" href="./local-lite-server">
+  <a class="ll-card" href="./server/">
     <div>
       <div class="ll-card-head"><span class="ll-card-title">Self-Hosted Server (local-lite-server)</span><span class="ll-card-badge">Recommended</span></div>
       <p class="ll-card-desc">Full Node.js 24+ sync & command server with SQLite/MySQL/Postgres, RLS lenses, snapshots, WebSockets, and /admin dashboard.</p>
     </div>
     <span class="ll-card-link">Read guide →</span>
   </a>
-  <a class="ll-card" href="./server">
+  <a class="ll-card" href="./server/primitives">
     <div>
       <div class="ll-card-head"><span class="ll-card-title">Server Primitives (local-lite/server)</span></div>
       <p class="ll-card-desc">Embeddable Request/Response handlers, createSyncEndpoint, and createEmailEndpoint for custom frameworks.</p>
     </div>
     <span class="ll-card-link">Read guide →</span>
   </a>
-  <a class="ll-card" href="./adapters-local">
+  <a class="ll-card" href="./api/adapters-local">
     <div>
       <div class="ll-card-head"><span class="ll-card-title">Local SQLite Adapters</span></div>
       <p class="ll-card-desc">Drivers for Expo SQLite, Node 24 built-in node:sqlite, Better-SQLite3, OP-SQLite, LibSQL, and SQLite WASM.</p>
     </div>
     <span class="ll-card-link">Read guide →</span>
   </a>
-  <a class="ll-card" href="./adapters-remote">
+  <a class="ll-card" href="./api/adapters-remote">
     <div>
       <div class="ll-card-head"><span class="ll-card-title">Remote Backend Adapters</span></div>
       <p class="ll-card-desc">Connect to Self-Hosted servers, Supabase, Convex, Firebase Firestore, PostgreSQL, or in-memory test doubles.</p>
@@ -175,7 +175,7 @@ The ecosystem is split into two focused packages:
     </div>
     <span class="ll-card-link">Read guide →</span>
   </a>
-  <a class="ll-card" href="./api-keys">
+  <a class="ll-card" href="./api/keys">
     <div>
       <div class="ll-card-head"><span class="ll-card-title">API Keys & Signed Tokens</span></div>
       <p class="ll-card-desc">Checksummed Stripe-style API keys, HMAC-SHA256 signed tokens, and local SQLite key management.</p>

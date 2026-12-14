@@ -1,7 +1,7 @@
 import { defineConfig, type DefaultTheme } from 'vitepress';
 import { withMermaid } from 'vitepress-plugin-mermaid';
 
-function buildSidebar(base: '/4.x' | '/dev'): DefaultTheme.SidebarItem[] {
+function buildDocsSidebar(base: '/4.x' | '/dev'): DefaultTheme.SidebarItem[] {
   return [
     {
       text: 'Overview',
@@ -13,33 +13,19 @@ function buildSidebar(base: '/4.x' | '/dev'): DefaultTheme.SidebarItem[] {
       items: [
         { text: 'Getting Started', link: `${base}/getting-started` },
         { text: 'Architecture', link: `${base}/architecture` },
-        { text: 'Configuration', link: `${base}/configuration` },
         { text: 'Upgrade Guide', link: `${base}/upgrade-guide` },
       ],
     },
     {
-      text: 'Client & Features',
+      text: 'Client Modules',
       collapsed: false,
       items: [
-        { text: 'Client API', link: `${base}/client-api` },
-        { text: 'React Hooks', link: `${base}/react-hooks` },
         { text: 'KV Store', link: `${base}/kv-store` },
         { text: 'Full-Text Search', link: `${base}/search` },
         { text: 'Blob Storage', link: `${base}/storage` },
         { text: 'Job Scheduler', link: `${base}/scheduler` },
         { text: 'Actions & Email', link: `${base}/actions-email` },
-        { text: 'Payments', link: `${base}/payments` },
-      ],
-    },
-    {
-      text: 'Adapters & Sync',
-      collapsed: false,
-      items: [
-        { text: 'Local Adapters', link: `${base}/adapters-local` },
-        { text: 'Remote Adapters', link: `${base}/adapters-remote` },
         { text: 'Conflict Resolution', link: `${base}/conflict-resolution` },
-        { text: 'Self-Hosted Server', link: `${base}/local-lite-server` },
-        { text: 'Server Primitives', link: `${base}/server` },
       ],
     },
     {
@@ -48,7 +34,7 @@ function buildSidebar(base: '/4.x' | '/dev'): DefaultTheme.SidebarItem[] {
       items: [
         { text: 'Authentication', link: `${base}/auth` },
         { text: 'Sessions', link: `${base}/session` },
-        { text: 'API Keys & Tokens', link: `${base}/api-keys` },
+        { text: 'Security Boundaries', link: `${base}/security-boundaries` },
       ],
     },
     {
@@ -66,13 +52,73 @@ function buildSidebar(base: '/4.x' | '/dev'): DefaultTheme.SidebarItem[] {
       collapsed: true,
       items: [
         { text: 'Sync Guarantees', link: `${base}/sync-guarantees` },
-        { text: 'Security Boundaries', link: `${base}/security-boundaries` },
         { text: 'Support Matrix', link: `${base}/support-matrix` },
         { text: 'Production Recipes', link: `${base}/production-recipes` },
         {
           text: 'Changelog',
           link: 'https://github.com/georgechitechi/local-lite/blob/main/CHANGELOG.md',
         },
+      ],
+    },
+  ];
+}
+
+function buildServerSidebar(base: '/4.x' | '/dev'): DefaultTheme.SidebarItem[] {
+  return [
+    {
+      text: 'Server Overview',
+      link: `${base}/server/`,
+    },
+    {
+      text: 'Self-Hosted Engine',
+      collapsed: false,
+      items: [
+        { text: 'Schema & RLS Rules', link: `${base}/server/schema-rules` },
+        { text: 'Sync Lenses & Snapshots', link: `${base}/server/lenses` },
+        { text: 'Commands & Projections', link: `${base}/server/commands` },
+      ],
+    },
+    {
+      text: 'Operations & Embedding',
+      collapsed: false,
+      items: [
+        { text: 'CLI & Endpoints', link: `${base}/server/cli-endpoints` },
+        { text: 'createApp & Dashboard', link: `${base}/server/dashboard` },
+        { text: 'Server Primitives', link: `${base}/server/primitives` },
+      ],
+    },
+  ];
+}
+
+function buildApiSidebar(base: '/4.x' | '/dev'): DefaultTheme.SidebarItem[] {
+  return [
+    {
+      text: 'API Reference',
+      link: `${base}/api/`,
+    },
+    {
+      text: 'Core & Config',
+      collapsed: false,
+      items: [
+        { text: 'Client API', link: `${base}/api/client` },
+        { text: 'Configuration', link: `${base}/api/configuration` },
+        { text: 'React Hooks', link: `${base}/api/react-hooks` },
+      ],
+    },
+    {
+      text: 'Adapters',
+      collapsed: false,
+      items: [
+        { text: 'Local Adapters', link: `${base}/api/adapters-local` },
+        { text: 'Remote Adapters', link: `${base}/api/adapters-remote` },
+      ],
+    },
+    {
+      text: 'Keys & Payments',
+      collapsed: false,
+      items: [
+        { text: 'API Keys & Tokens', link: `${base}/api/keys` },
+        { text: 'Payments API', link: `${base}/api/payments` },
       ],
     },
   ];
@@ -161,9 +207,21 @@ export default withMermaid(
         provider: 'local',
       },
       nav: [
-        { text: 'Docs', link: '/4.x/' },
-        { text: 'Server', link: '/4.x/local-lite-server' },
-        { text: 'API', link: '/4.x/client-api' },
+        {
+          text: 'Docs',
+          link: '/4.x/',
+          activeMatch: '^/(4\\.x|dev)/(?!server/|api/)',
+        },
+        {
+          text: 'Server',
+          link: '/4.x/server/',
+          activeMatch: '^/(4\\.x|dev)/server/',
+        },
+        {
+          text: 'API',
+          link: '/4.x/api/',
+          activeMatch: '^/(4\\.x|dev)/api/',
+        },
         {
           text: '4.x (Latest)',
           items: [
@@ -174,8 +232,12 @@ export default withMermaid(
         },
       ],
       sidebar: {
-        '/4.x/': buildSidebar('/4.x'),
-        '/dev/': buildSidebar('/dev'),
+        '/4.x/server/': buildServerSidebar('/4.x'),
+        '/4.x/api/': buildApiSidebar('/4.x'),
+        '/4.x/': buildDocsSidebar('/4.x'),
+        '/dev/server/': buildServerSidebar('/dev'),
+        '/dev/api/': buildApiSidebar('/dev'),
+        '/dev/': buildDocsSidebar('/dev'),
         '/3.x/': v3Sidebar,
       },
       socialLinks: [

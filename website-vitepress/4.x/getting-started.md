@@ -293,14 +293,14 @@ Need visibility into outbox queues, failed mutations, or benchmarks? Mount `<Syn
     </div>
     <span class="ll-card-link">Read guide →</span>
   </a>
-  <a class="ll-card" href="./local-lite-server">
+  <a class="ll-card" href="./server/">
     <div>
       <div class="ll-card-head"><span class="ll-card-title">Self-Hosted Server Guide</span><span class="ll-card-badge">v0.3</span></div>
       <p class="ll-card-desc">Deploy your own Node.js sync & command server with RLS lenses, snapshots, SSE, and WebSockets.</p>
     </div>
     <span class="ll-card-link">Read guide →</span>
   </a>
-  <a class="ll-card" href="./client-api">
+  <a class="ll-card" href="./api/client">
     <div>
       <div class="ll-card-head"><span class="ll-card-title">Client API & Query Builder</span></div>
       <p class="ll-card-desc">Explore fluent SQL joins, batching, soft deletes, FTS5 search, and row/field projections.</p>

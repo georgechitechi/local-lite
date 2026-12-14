@@ -438,4 +438,4 @@ await client.actions.cancel(emailAction.id);
 await client.actions.prune({ completedOlderThanMs: 86400000 });
 ```
 
-See the dedicated [**Action Outbox & Email Queue Guide**](./actions-email.md) for full architecture, cloud function integration, and options reference.
+See the dedicated [**Action Outbox & Email Queue Guide**](../actions-email.md) for full architecture, cloud function integration, and options reference.
