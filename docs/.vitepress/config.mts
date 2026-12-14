@@ -70,20 +70,28 @@ function buildServerSidebar(base: '/4.x' | '/dev'): DefaultTheme.SidebarItem[] {
       link: `${base}/server/`,
     },
     {
-      text: 'Self-Hosted Engine',
+      text: 'Setup & Data Model',
       collapsed: false,
       items: [
+        { text: 'Configuration & Databases', link: `${base}/server/configuration` },
         { text: 'Schema & RLS Rules', link: `${base}/server/schema-rules` },
-        { text: 'Sync Lenses & Snapshots', link: `${base}/server/lenses` },
-        { text: 'Commands & Projections', link: `${base}/server/commands` },
+      ],
+    },
+    {
+      text: 'Sync, Commands & Auth',
+      collapsed: false,
+      items: [
+        { text: 'Lenses, Snapshots & WS', link: `${base}/server/lenses` },
+        { text: 'Commands, Outbox & Crons', link: `${base}/server/commands` },
+        { text: 'Auth, Keys & Custom Routes', link: `${base}/server/auth-routes` },
       ],
     },
     {
       text: 'Operations & Embedding',
       collapsed: false,
       items: [
-        { text: 'CLI & Endpoints', link: `${base}/server/cli-endpoints` },
-        { text: 'createApp & Dashboard', link: `${base}/server/dashboard` },
+        { text: 'CLI, Codegen & Endpoints', link: `${base}/server/cli-endpoints` },
+        { text: 'Deployment & Dashboard', link: `${base}/server/deployment` },
         { text: 'Server Primitives', link: `${base}/server/primitives` },
       ],
     },
