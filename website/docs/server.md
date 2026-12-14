@@ -1,3 +1,8 @@
+---
+title: Server Primitives (local-lite/server)
+description: Framework-neutral Request/Response routing, createSyncEndpoint, and createEmailEndpoint handlers.
+---
+
 # Server API Routing
 
 :::tip Looking for the Full Self-Hosted Sync Server?

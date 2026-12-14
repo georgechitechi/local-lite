@@ -1,4 +1,9 @@
-# ⚙️ Configuration Reference
+---
+title: Configuration Reference
+description: Complete options reference for defineSyncConfig() including tables, migrations, remote adapters, shapes, and retries.
+---
+
+# Configuration Reference
 
 The configuration engine uses `defineSyncConfig(config)` to provide full TypeScript autocompletion and compile-time validation.
 

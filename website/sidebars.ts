@@ -12,11 +12,6 @@ const sidebars: SidebarsConfig = {
         { type: 'doc', id: 'architecture', label: 'Architecture' },
         { type: 'doc', id: 'configuration', label: 'Configuration' },
         { type: 'doc', id: 'upgrade-guide', label: 'Upgrade Guide' },
-        {
-          type: 'link',
-          label: 'Changelog',
-          href: 'https://github.com/georgechitechi/local-lite/blob/main/CHANGELOG.md',
-        },
       ],
     },
     {
@@ -44,7 +39,6 @@ const sidebars: SidebarsConfig = {
         { type: 'doc', id: 'conflict-resolution', label: 'Conflict Resolution' },
         { type: 'doc', id: 'local-lite-server', label: 'Self-Hosted Server' },
         { type: 'doc', id: 'server', label: 'Server Primitives' },
-        { type: 'doc', id: 'local-lite-cloud-architecture', label: 'Cloud Architecture' },
       ],
     },
     {
@@ -74,6 +68,11 @@ const sidebars: SidebarsConfig = {
         { type: 'doc', id: 'security-boundaries', label: 'Security Boundaries' },
         { type: 'doc', id: 'support-matrix', label: 'Support Matrix' },
         { type: 'doc', id: 'production-recipes', label: 'Production Recipes' },
+        {
+          type: 'link',
+          label: 'Changelog',
+          href: 'https://github.com/georgechitechi/local-lite/blob/main/CHANGELOG.md',
+        },
       ],
     },
   ],

@@ -1,12 +1,18 @@
-# ⚛️ React & Expo Hooks
+---
+title: React & Expo Hooks
+description: Reactive React and React Native hooks for live queries, single-field O(1) subscriptions, mutations, sync telemetry, and devtools.
+---
 
-`local-lite` provides first-class reactive hooks and UI developer tools for React, React Native, and Expo applications via `local-lite/react`.
+# React & Expo Hooks
+
+`local-lite/react` provides reactive hooks with LRU read caching and structural sharing so unchanged rows preserve object identity across updates.
 
 ```typescript
 import {
   useLiveQuery,
   useLiveQueries,
   useLiveRow,
+  useLiveField,
   useLiveInfiniteQuery,
   useMutations,
   useSyncStatus,
@@ -19,13 +25,26 @@ import {
 } from 'local-lite/react';
 ```
 
+## Hooks Quick Reference
+
+| Hook | Purpose |
+| --- | --- |
+| `useLiveQuery` | Reactive table or custom SQL query with structural sharing |
+| `useLiveQueries` | Multiple parallel live queries in one atomic commit |
+| `useLiveRow` | Row-scoped subscription (`onRow`) for a single record |
+| `useLiveField` | O(1) scalar column subscription with zero-SQL fast path |
+| `useLiveInfiniteQuery` | Cursor/page infinite scrolling list query |
+| `useMutations` | Null-safe memoized CRUD helpers |
+| `useSyncStatus` | Live `pendingCount`, `isSyncing`, `isOnline`, and outbox state |
+| `useDatabaseMaintenance` | Storage metrics, pruning, `VACUUM`, and WAL checkpoints |
+
 ---
 
 ## 1. `useLiveQuery`
 
 `useLiveQuery` executes a reactive SQLite query against your local database. It re-runs when the table is modified locally or via an incoming remote delta and uses an in-memory LRU read-through cache.
 
-### Signature:
+### Signature
 ```typescript
 function useLiveQuery<T = any>(
   client: LocalFirstClient | null | undefined,
@@ -38,7 +57,7 @@ function useLiveQuery<T = any>(
 };
 ```
 
-### Usage Examples:
+### Usage Examples
 
 ```tsx
 import { useLiveQuery } from 'local-lite/react';
@@ -89,7 +108,7 @@ When a screen requires data from multiple tables (e.g. projects, tasks, and user
 * Committing results in a **single atomic React state update**.
 * Coalescing multi-table change events so dependent computations execute only once.
 
-### Signature:
+### Signature
 ```typescript
 function useLiveQueries<T extends Record<string, any[]> = Record<string, any[]>>(
   client: LocalFirstClient | null | undefined,
@@ -103,7 +122,7 @@ function useLiveQueries<T extends Record<string, any[]> = Record<string, any[]>>
 };
 ```
 
-### Usage Example:
+### Usage Example
 ```tsx
 import { useLiveQueries } from 'local-lite/react';
 
@@ -137,7 +156,7 @@ export function DashboardScreen({ client }) {
 
 Queries a single row by primary key with **row-level invalidation**. Unlike table-level queries that re-render whenever *any* row in the table changes, `useLiveRow` only triggers re-renders when mutations affect this specific `rowId`.
 
-### Signature:
+### Signature
 ```typescript
 function useLiveRow<T = any>(
   client: LocalFirstClient | null | undefined,
@@ -151,7 +170,7 @@ function useLiveRow<T = any>(
 };
 ```
 
-### Usage Example:
+### Usage Example
 ```tsx
 import { useLiveRow } from 'local-lite/react';
 
@@ -172,11 +191,26 @@ export function TodoItemDetails({ client, todoId }) {
 
 ---
 
+## 3a. `useLiveField` (O(1) Single-Column Subscription)
+
+Subscribe to a single column on a single row (`<tableName>:field:<rowId>:<field>`). `useLiveField` reads only that column and uses a 0-SQL in-memory fast path when committed mutation events include the field:
+
+```tsx
+import { useLiveField } from 'local-lite/react';
+
+export function TodoStatusBadge({ client, todoId }) {
+  const { value: completed } = useLiveField(client, 'todos', todoId, 'completed');
+  return <Text>{completed ? 'Done' : 'Pending'}</Text>;
+}
+```
+
+---
+
 ## 4. `useLiveInfiniteQuery` (Paginated Infinite Scrolling)
 
 Progressively loads pages of records with automatic live updates when underlying items are inserted, edited, or deleted.
 
-### Signature:
+### Signature
 ```typescript
 function useLiveInfiniteQuery<T = any>(
   client: LocalFirstClient | null | undefined,
@@ -192,7 +226,7 @@ function useLiveInfiniteQuery<T = any>(
 };
 ```
 
-### Usage Example:
+### Usage Example
 ```tsx
 import { useLiveInfiniteQuery } from 'local-lite/react';
 
@@ -230,7 +264,7 @@ export function InfiniteFeed({ client }) {
 
 Provides memoized, null-safe helper methods for performing database operations without checking `if (!client)` manually.
 
-### Signature:
+### Signature
 ```typescript
 const {
   insert,
@@ -243,7 +277,7 @@ const {
 } = useMutations(client);
 ```
 
-### Usage Example:
+### Usage Example
 ```tsx
 import { useMutations } from 'local-lite/react';
 
@@ -280,7 +314,7 @@ export function TaskEditor({ client }) {
 
 Inspects real-time sync worker activity, network connectivity, and pending outbox mutations.
 
-### Signature:
+### Signature
 ```typescript
 function useSyncStatus(client: LocalFirstClient | null | undefined): {
   isOnline: boolean;           // True when internet connectivity is active
@@ -294,7 +328,7 @@ function useSyncStatus(client: LocalFirstClient | null | undefined): {
 };
 ```
 
-### Usage Example:
+### Usage Example
 ```tsx
 import { useSyncStatus } from 'local-lite/react';
 

@@ -1,16 +1,26 @@
-# 💾 Local SQLite Adapters
+---
+title: Local SQLite Adapters
+description: Configure Expo SQLite, Node 24 built-in node:sqlite, Better-SQLite3, OP-SQLite, LibSQL, and SQLite WASM drivers.
+---
 
-`local-lite` supports any SQLite driver across mobile, desktop, and web environments.
+# Local SQLite Adapters
 
-The configuration helper automatically detects the driver passed to `config.database`. Alternatively, you can import and instantiate any adapter directly.
+`local-lite` supports local SQLite drivers across mobile, desktop, edge, and browser environments. `defineSyncConfig()` automatically detects the driver passed to `config.database`, or you can instantiate any adapter class directly.
 
-Pruning uses a transaction to read SQLite's deleted-row count. When calling the
-low-level store methods with an execute-only object, use a transaction connection
-and avoid interleaving other writes on that connection.
+## Which Driver Should I Use?
 
-For the Node, better-sqlite3, sql.js, SQLite WASM, and Expo adapters, operations
-issued through the adapter wait for an active transaction. Inside a transaction
-callback, use its provided transaction object rather than the adapter itself.
+| Target Platform | Recommended Package | Adapter Class | Notes |
+| --- | --- | --- | --- |
+| **Expo (iOS / Android)** | `expo-sqlite` | `ExpoSQLiteAdapter` | Modern async API (`runAsync` / `withExclusiveTransactionAsync`) |
+| **Bare React Native** | `@op-engineering/op-sqlite` | `OpSQLiteAdapter` | Fast JSI SQLite (`executeAsync`) |
+| **Node.js 24+** | Built-in `node:sqlite` | `NodeSQLiteAdapter` | Zero external dependencies or native builds |
+| **Node.js / Electron** | `better-sqlite3` | `BetterSQLite3Adapter` | Synchronous C++ binding with WAL mode |
+| **Edge / Turso** | `@libsql/client` | `LibSQLAdapter` | Local files or embedded LibSQL replicas |
+| **Web / PWA** | `@sqlite.org/sqlite-wasm` / `sql.js` | `SqliteWasmAdapter` / `SqlJsAdapter` | Browser storage via OPFS or IndexedDB |
+
+:::info Transaction Connection Rules
+For Node, Better-SQLite3, `sql.js`, SQLite WASM, and Expo adapters, operations issued directly through the adapter queue behind an active transaction. Inside a `client.transaction(async (tx) => ...)` callback, always use the scoped `tx` object rather than calling the outer adapter directly.
+:::
 
 ---
 
@@ -22,7 +32,7 @@ Recommended for **Expo & React Native** apps.
 npx expo install expo-sqlite
 ```
 
-### Auto-Detection via `defineSyncConfig`:
+### Auto-Detection via `defineSyncConfig`
 ```typescript
 import { defineSyncConfig } from 'local-lite/config';
 import * as SQLite from 'expo-sqlite';
@@ -33,7 +43,7 @@ export const config = defineSyncConfig({
 });
 ```
 
-### Standalone Adapter:
+### Standalone Adapter
 ```typescript
 import { ExpoSQLiteAdapter } from 'local-lite/expo-sqlite';
 import * as SQLite from 'expo-sqlite';
@@ -52,7 +62,7 @@ High-performance JSI SQLite driver for **bare React Native** apps.
 npm install @op-engineering/op-sqlite
 ```
 
-### Usage:
+### Usage
 ```typescript
 import { defineSyncConfig } from 'local-lite/config';
 import { open } from '@op-engineering/op-sqlite';
@@ -75,7 +85,7 @@ Synchronous, ultra-fast SQLite driver for **Node.js, Electron, Next.js, and serv
 npm install better-sqlite3
 ```
 
-### Usage:
+### Usage
 ```typescript
 import { defineSyncConfig } from 'local-lite/config';
 import Database from 'better-sqlite3';
@@ -94,7 +104,7 @@ export const config = defineSyncConfig({
 
 Zero-dependency SQLite bundled directly inside Node.js 24+; local-lite itself requires Node.js 24+.
 
-### Usage:
+### Usage
 ```typescript
 import { defineSyncConfig } from 'local-lite/config';
 import { DatabaseSync } from 'node:sqlite';
@@ -117,7 +127,7 @@ Supports edge workers, local files, and embedded replicas via Turso / LibSQL.
 npm install @libsql/client
 ```
 
-### Usage:
+### Usage
 ```typescript
 import { defineSyncConfig } from 'local-lite/config';
 import { createClient } from '@libsql/client';
@@ -142,7 +152,7 @@ Pure WebAssembly SQLite for client-side web applications and PWAs.
 npm install sql.js
 ```
 
-### Usage:
+### Usage
 ```typescript
 import { defineSyncConfig } from 'local-lite/config';
 import initSqlJs from 'sql.js';

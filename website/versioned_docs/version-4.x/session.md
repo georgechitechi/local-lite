@@ -1,3 +1,8 @@
+---
+title: Offline Sessions
+description: Persistent SQLite session state, signed session tokens, and reactive useSession hooks for offline-first apps.
+---
+
 # Offline-First Session Management (`client.session` & `useSession`)
 
 In traditional web applications, authentication depends on continuous pings to a remote authorization server. When the device loses internet connectivity, token refresh calls fail, causing apps to mistakenly clear the session and boot users back to the login screen.

@@ -1,10 +1,11 @@
 ---
 id: local-lite-server
-title: Self-Hosted Server (local-lite-server)
+title: Self-Hosted Server
 sidebar_label: Self-Hosted Server
+description: Deploy local-lite-server on Node.js 24+ with SQLite, MySQL, or PostgreSQL for delta sync, RLS lenses, commands, and realtime events.
 ---
 
-# 🖥️ Self-Hosted Server (`local-lite-server`)
+# Self-Hosted Server (`local-lite-server`)
 
 `local-lite-server` is a standalone, self-hostable **Local-First Sync & Command Engine** for **SQLite**, **MySQL**, and **PostgreSQL**. Zero Docker—just Node.js (`>= 24.0.0`) and your SQL database.
 

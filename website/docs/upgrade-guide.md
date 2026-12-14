@@ -1,10 +1,11 @@
 ---
 id: upgrade-guide
-title: Upgrading from v3 to v4
-sidebar_label: Upgrade Guide (v3 → v4)
+title: Upgrade Guide
+sidebar_label: Upgrade Guide
+description: Migrate smoothly from Local Lite v3.x to v4.x across client APIs, storage, backups, adapters, and local-lite-server.
 ---
 
-# 🔄 Upgrading from v3 to v4
+# Upgrading from v3 to v4
 
 Local Lite `v4.x` removes legacy shims, duplicate aliases, and insecure fallback modes so every entry point is strict, lean, and tree-shakeable. Follow this checklist when upgrading from `3.x`.
 

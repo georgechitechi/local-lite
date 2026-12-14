@@ -1,3 +1,8 @@
+---
+title: Sync Guarantees
+description: Explicit delivery, durability, ordering, crash-recovery, and convergence invariants for local-lite sync engines.
+---
+
 # Sync Guarantees & Invariants
 
 This document defines the exact delivery, ordering, crash-recovery, and conflict guarantees of `local-lite` so teams can rely on them in production and implement custom remote adapters safely.

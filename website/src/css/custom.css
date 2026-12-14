@@ -10,7 +10,7 @@
   --ifm-color-primary-lightest: #7dd3fc;
   --ifm-font-family-base: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --ifm-font-family-monospace: 'JetBrains Mono', Consolas, Monaco, monospace;
-  --ifm-code-font-size: 92%;
+  --ifm-code-font-size: 90%;
   --ifm-heading-font-weight: 700;
   --ifm-navbar-shadow: none;
   --ifm-global-radius: 10px;
@@ -19,6 +19,7 @@
   --ll-surface-elevated: #f8fafc;
   --ll-surface-tint: rgba(2, 132, 199, 0.08);
   --ll-text-muted: #475569;
+  --ll-code-bg: #f1f5f9;
   --docusaurus-highlighted-code-line-bg: rgba(2, 132, 199, 0.1);
 }
 
@@ -32,7 +33,7 @@
   --ifm-color-primary-lightest: #e0f2fe;
   --ifm-background-color: #090d16;
   --ifm-background-surface-color: #0f172a;
-  --ifm-navbar-background-color: rgba(9, 13, 22, 0.85);
+  --ifm-navbar-background-color: rgba(9, 13, 22, 0.86);
   --ifm-toc-border-color: #1e293b;
   --ifm-color-emphasis-200: #1e293b;
   --ll-border-subtle: rgba(148, 163, 184, 0.14);
@@ -40,6 +41,7 @@
   --ll-surface-elevated: #111c33;
   --ll-surface-tint: rgba(56, 189, 248, 0.1);
   --ll-text-muted: #94a3b8;
+  --ll-code-bg: rgba(30, 41, 59, 0.72);
   --docusaurus-highlighted-code-line-bg: rgba(56, 189, 248, 0.14);
 }
 
@@ -62,12 +64,12 @@
 /* Sidebar polish */
 .menu {
   padding: 0.75rem 0.65rem;
-  font-size: 0.9rem;
+  font-size: 0.89rem;
 }
 
 .menu__link {
   border-radius: 8px;
-  padding: 0.42rem 0.75rem;
+  padding: 0.4rem 0.75rem;
   transition: background-color 140ms ease, color 140ms ease;
 }
 
@@ -81,22 +83,65 @@
   border-right: 1px solid var(--ll-border-subtle) !important;
 }
 
+/* Breadcrumbs & Version banner */
+.breadcrumbs {
+  margin-bottom: 0.9rem;
+}
+
+.breadcrumbs__link {
+  font-size: 0.82rem;
+}
+
+.badge--secondary {
+  border: 1px solid var(--ll-border-subtle);
+  background: var(--ll-surface-elevated);
+  color: var(--ll-text-muted);
+  font-weight: 600;
+}
+
+.theme-doc-version-banner {
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  background: var(--ll-surface-tint);
+  color: var(--ifm-font-color-base);
+  border-radius: 10px;
+  box-shadow: none;
+}
+
 /* Typography & Markdown content */
+.markdown {
+  line-height: 1.72;
+}
+
 .markdown h1 {
-  font-size: clamp(1.85rem, 3vw, 2.35rem);
+  font-size: clamp(1.9rem, 3vw, 2.35rem);
   letter-spacing: -0.03em;
   line-height: 1.15;
+  margin-bottom: 1rem;
 }
 
 .markdown h2 {
+  font-size: 1.45rem;
   letter-spacing: -0.02em;
-  padding-top: 0.35rem;
+  margin-top: 2.2rem;
+  padding-top: 0.25rem;
+  padding-bottom: 0.45rem;
   border-bottom: 1px solid var(--ll-border-subtle);
-  padding-bottom: 0.4rem;
 }
 
 .markdown h3 {
+  font-size: 1.15rem;
   letter-spacing: -0.015em;
+  margin-top: 1.6rem;
+}
+
+.markdown p code,
+.markdown li code,
+.markdown td code {
+  background: var(--ll-code-bg);
+  border: 1px solid var(--ll-border-subtle);
+  border-radius: 6px;
+  padding: 0.12em 0.38em;
+  font-size: 86%;
 }
 
 /* Code blocks */
@@ -120,9 +165,9 @@
 }
 
 .markdown table th {
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   background: var(--ll-surface-elevated);
 }
 
@@ -157,4 +202,18 @@
   border-radius: 8px 8px 0 0;
   font-size: 0.9rem;
   padding: 0.55rem 1rem;
+}
+
+/* Pagination cards */
+.pagination-nav__link {
+  border-radius: 12px;
+  border: 1px solid var(--ll-border-subtle);
+  background: var(--ll-surface);
+  padding: 1rem 1.2rem;
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.pagination-nav__link:hover {
+  border-color: var(--ifm-color-primary);
+  transform: translateY(-1px);
 }

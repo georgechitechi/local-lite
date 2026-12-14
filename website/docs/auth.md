@@ -1,14 +1,21 @@
-# 🔑 Authentication (Local SQLite, Google, Microsoft / OneDrive, GitHub & Apple)
+---
+title: Authentication
+description: Offline-first local SQLite auth (PBKDF2-SHA256) and zero-backend PKCE OAuth for Google, Microsoft, GitHub, and Apple.
+---
 
-`local-lite` provides zero-backend, PKCE-secured authentication clients and React hooks out of the box for the four most popular identity providers, plus a **fully local SQLite authentication engine**:
-* **Local SQLite Auth Engine** (`LocalAuthEngine`, `useLocalAuth`) — 100% offline, PBKDF2-SHA256 password crypto, account lockout, tokens, and users table
-* **Multi-Provider Identity Unification** (`UnifiedAuthManager`) — Derives a canonical deterministic `id` from verified email where available
-* **Google** (`GoogleAuthClient`, `useGoogleAuth`)
-* **Microsoft / OneDrive** (`MicrosoftAuthClient`, `useMicrosoftAuth`; OneDrive backups use `OneDriveBackupClient`)
-* **GitHub** (`GitHubAuthClient`, `useGitHubAuth`)
-* **Apple** (`AppleAuthClient`, `useAppleAuth`)
+# Authentication
 
-Built specifically for local-first architectures, these clients allow your Expo, React Native, Web, or Desktop application to authenticate users directly without requiring an intermediate backend auth server.
+`local-lite` includes both an offline-first **local SQLite authentication engine** and zero-backend **OAuth 2.0 PKCE** clients with React hooks and deterministic cross-provider identity unification (`UnifiedAuthManager`).
+
+## Supported Providers
+
+| Provider | Client / Engine | React Hook | Primary Capabilities |
+| --- | --- | --- | --- |
+| **Local SQLite** | `LocalAuthEngine` | `useLocalAuth` | Offline accounts, PBKDF2-SHA256, lockout, OTP password reset |
+| **Google** | `GoogleAuthClient` | `useGoogleAuth` | PKCE OAuth, UserInfo, Google Drive backup scopes |
+| **Microsoft** | `MicrosoftAuthClient` | `useMicrosoftAuth` | PKCE OAuth, Graph profile, OneDrive backup scopes |
+| **GitHub** | `GitHubAuthClient` | `useGitHubAuth` | PKCE OAuth with verified email resolution |
+| **Apple** | `AppleAuthClient` | `useAppleAuth` | Native iOS Sign in with Apple + web OAuth |
 
 ```typescript
 import {
@@ -26,21 +33,17 @@ import {
 } from 'local-lite/react';
 ```
 
----
-
-## 🌟 Common Architecture & Security
-
-* **🛡️ PKCE Security (RFC 7636):** Automatic cryptographically secure 32-byte `code_verifier`, SHA-256 (`S256`) code challenge generation, and CSRF state validation.
-* **👤 Direct Profile Fetching:** Retrieves verified user profile (`id`, `name`, `email`, `picture`) directly from the provider's standard UserInfo / Graph / API endpoints.
-* **🔄 Transparent Token Refreshing:** Inspects token expiration and uses `refresh_token` automatically when within 60 seconds of expiry.
-* **💾 Pluggable Storage:** Use in-memory stores by default or pass any key-value storage adapter (AsyncStorage, SQLite kv-store, SecureStore, etc.) to keep sessions across app restarts.
-* **⚛️ Reactive React Hooks:** Hooks provide reactive user state, sign-in, sign-out, and auto-subscriptions.
+:::info Shared Security & Token Architecture
+- **PKCE S256 (RFC 7636):** 32-byte CSPRNG `code_verifier`, SHA-256 challenge, and CSRF `state` validation across OAuth providers.
+- **Automatic Refresh:** Inspects expiry and exchanges `refresh_token` automatically within 60 seconds of expiration.
+- **Pluggable Storage:** Pass AsyncStorage, SecureStore, MMKV, or encrypted `kvStore` bindings to persist sessions across restarts.
+:::
 
 ---
 
 ## 1. Google Authentication
 
-### Setup in Expo / React Native:
+### Setup in Expo / React Native
 ```typescript
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
@@ -68,7 +71,7 @@ export const googleAuth = new GoogleAuthClient({
 
 The Microsoft Identity Platform (v2.0) supports OAuth 2.0 PKCE for public clients without a client secret.
 
-### Setup in Expo / React Native:
+### Setup in Expo / React Native
 ```typescript
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
@@ -91,7 +94,7 @@ export const oneDriveAuth = new MicrosoftAuthClient({
 });
 ```
 
-### Profile Returned (`MicrosoftUser`):
+### Profile Returned (`MicrosoftUser`)
 ```typescript
 export interface MicrosoftUser extends AuthUser {
   provider: 'microsoft';
@@ -111,7 +114,7 @@ export interface MicrosoftUser extends AuthUser {
 
 Authenticates users via GitHub OAuth and automatically fetches the user's profile and primary verified email address (handling private email profiles seamlessly).
 
-### Setup in Expo / React Native:
+### Setup in Expo / React Native
 ```typescript
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
@@ -134,7 +137,7 @@ export const gitHubAuth = new GitHubAuthClient({
 });
 ```
 
-### Profile Returned (`GitHubUser`):
+### Profile Returned (`GitHubUser`)
 ```typescript
 export interface GitHubUser {
   id: string;
@@ -150,7 +153,7 @@ export interface GitHubUser {
 
 ---
 
-## ⚛️ React Hooks Usage
+## React Hooks Usage
 
 ```tsx
 import React from 'react';
@@ -179,7 +182,7 @@ export function LoginButtons() {
 
 `AppleAuthClient` supports both native iOS credentials (`expo-apple-authentication` / `ASAuthorizationAppleIDCredential`) and OAuth authorization flows. Because Apple provides full name and email **only on the very first sign-in**, `AppleAuthClient` automatically caches and preserves user details across sessions.
 
-### Setup with `expo-apple-authentication`:
+### Setup with `expo-apple-authentication`
 ```typescript
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { AppleAuthClient } from 'local-lite/auth';
@@ -204,7 +207,7 @@ export const appleAuth = new AppleAuthClient({
 });
 ```
 
-### React Hook Example:
+### React Hook Example
 ```tsx
 import { useAppleAuth } from 'local-lite/react';
 import { appleAuth } from './auth';
@@ -227,7 +230,7 @@ export function AppleLoginButton() {
 
 ---
 
-## 💾 Session Persistence Adapters
+## Session Persistence Adapters
 
 All auth clients accept a `storage` option compatible with any key-value store (AsyncStorage, SQLite kv-store, MMKV, or SecureStore):
 
@@ -261,7 +264,7 @@ const appleTokenStore = createAppleAuthTokenStore(storage);
 
 ---
 
-## 🔒 5. Fully Local Authentication Engine (`auth/local`)
+## 5. Fully Local Authentication Engine (`auth/local`)
 
 For standalone offline-first apps, local-only modes, or self-contained credentials without third-party OAuth, `local-lite` provides a zero-backend **LocalAuthEngine** storing credentials directly in SQLite.
 
@@ -271,7 +274,7 @@ import { LocalAuthEngine } from 'local-lite/auth/local';
 import { useLocalAuth } from 'local-lite/react';
 ```
 
-### Features & Security:
+### Features & Security
 * **🛡️ High-Level Crypto Credentials:** PBKDF2 with SHA-256 key derivation, 1,000 rounds by default (fast execution on mobile Hermes and WebCrypto), using one v4 credential format.
 * **⏱️ Constant-Time Verification:** Password comparison uses timing-safe XOR operations to defeat side-channel timing attacks.
 * **🚫 Brute-Force & Lockout Protection:** Automatically tracks consecutive failed login attempts and locks accounts temporarily (default: 5 failed attempts locks for 15 minutes).
@@ -280,7 +283,7 @@ import { useLocalAuth } from 'local-lite/react';
 * **🔄 Pluggable Remote Auth Exchange:** `remoteAuthHandler` automatically exchanges local credentials with your backend to retrieve and cache remote sync JWTs.
 * **📱 Integrated Offline Sessions:** Automatically creates and persists sessions in `SessionManager` so users stay logged in offline.
 
-### Basic Usage:
+### Basic Usage
 
 ```typescript
 // Standalone or via client.auth:
@@ -317,7 +320,7 @@ await client.auth.unlockAccount(user.id);
 await client.auth.signOut();
 ```
 
-### React Hook (`useLocalAuth`):
+### React Hook (`useLocalAuth`)
 
 ```tsx
 import { useLocalAuth } from 'local-lite/react';
@@ -347,7 +350,7 @@ export function AuthScreen({ client }) {
 
 ---
 
-## 🔗 6. Multi-Provider Identity Unification (`UnifiedAuthManager`)
+## 6. Multi-Provider Identity Unification (`UnifiedAuthManager`)
 
 When combining local authentication with third-party OAuth providers, `UnifiedAuthManager` automatically generates a deterministic UUIDv5 canonical identity linked to the user's verified email address:
 

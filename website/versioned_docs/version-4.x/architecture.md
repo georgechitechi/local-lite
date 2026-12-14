@@ -1,4 +1,9 @@
-# 🏛️ Architecture & Concepts
+---
+title: Architecture & Concepts
+description: How Local Lite combines a Transactional Outbox, SyncWorker pipeline, and echo-free pull loop over local SQLite.
+---
+
+# Architecture & Concepts
 
 `local-lite` is designed around the **Transactional Outbox Pattern**, a proven distributed systems architecture adapted for local-first client applications.
 

@@ -1,6 +1,26 @@
-# 🌐 Remote Backend Adapters
+---
+title: Remote Backend Adapters
+description: Connect local-lite to local-lite-server, Supabase, Convex, Firebase Firestore, PostgreSQL, or custom sync APIs.
+---
 
-`local-lite` supports multiple cloud synchronization backends out of the box.
+# Remote Backend Adapters
+
+`local-lite` synchronizes your local SQLite database with any remote backend through a compact, pluggable `RemoteDBAdapter` contract.
+
+## Choosing a Remote Backend
+
+| Backend | Config Key | Realtime | Best For |
+| --- | --- | --- | --- |
+| **Self-Hosted (`local-lite-server`)** | `server` | SSE + WebSocket | Full SQL control (SQLite / MySQL / Postgres), RLS lenses, commands |
+| **Supabase** | `supabase` | Postgres Realtime | Managed Postgres with Row-Level Security |
+| **Convex** | `convex` | Reactive Queries | Serverless TypeScript documents & RPC mutations |
+| **Firebase Firestore** | `firebase` | Snapshot Listeners | Google Cloud / mobile apps already on Firestore |
+| **PostgreSQL Direct** | `remote` (`PostgresRemoteAdapter`) | Poll / Watermark | Direct Node server sync against Postgres |
+| **Local-Only / Demo** | `localOnly` / `inMemoryRemote` | Local | Offline-only apps, prototypes, and automated tests |
+
+:::tip Full Self-Hosted Backend
+Looking for CLI scaffolding, real SQL migrations, RLS Sync Lenses, transactional commands, and an admin dashboard? See the **[Self-Hosted Server Guide](./local-lite-server.md)**.
+:::
 
 ---
 

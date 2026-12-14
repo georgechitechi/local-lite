@@ -1,3 +1,8 @@
+---
+title: Offline Job Scheduler
+description: Persistent offline job scheduling surviving app restarts with cron expressions and execution telemetry.
+---
+
 # Offline Job Scheduler & Background Cron (`client.scheduler`)
 
 Local-first applications need to run background maintenance, compute recurring reminders, check rent due dates, and prune expired tokens even when completely offline. `client.scheduler` provides a persistent, offline-first cron and periodic task runner.

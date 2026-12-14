@@ -1,3 +1,8 @@
+---
+title: Real-World Benchmarks
+description: On-disk WAL SQLite benchmark measurements across PK lookups, bulk writes, outbox coalescing, FTS5, and multi-tab sync.
+---
+
 # local-lite Real-World Benchmark Results
 
 ## Environment

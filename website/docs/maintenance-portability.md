@@ -1,4 +1,9 @@
-# 🧹 Database Maintenance & Universal Data Portability
+---
+title: Database Maintenance & Portability
+description: Reclaim SQLite space with VACUUM and WAL checkpoints, prune old outbox entries, and export/import CSV or JSON.
+---
+
+# Database Maintenance & Portability
 
 Keep your local SQLite database lean, responsive, and easily exportable.
 
@@ -15,7 +20,7 @@ import { useDatabaseMaintenance } from 'local-lite/react';
 
 ---
 
-## 🧹 1. Database Maintenance (`client.maintenance`)
+## 1. Database Maintenance (`client.maintenance`)
 
 `LocalFirstClient` includes a dedicated `DatabaseMaintenance` instance:
 
@@ -51,7 +56,7 @@ console.log('Database health:', isHealthy ? 'OK' : 'Corrupted');
 
 ---
 
-## ⚛️ 2. React Maintenance Hook (`useDatabaseMaintenance`)
+## 2. React Maintenance Hook (`useDatabaseMaintenance`)
 
 Manage database health directly from your settings screen:
 
@@ -96,11 +101,11 @@ export function StorageSettings({ client }) {
 
 ---
 
-## 📤 3. Universal Data Portability (JSON & CSV)
+## 3. Universal Data Portability (JSON & CSV)
 
 Allow users to export and import their data at any time for GDPR compliance, account switching, local backups, or spreadsheet analysis.
 
-### JSON Export & Import:
+### JSON Export & Import
 ```typescript
 // Export specific tables (or all managed tables) to JSON string
 const jsonString = await client.exportToJson(['milestones', 'vaccines'], {
@@ -116,7 +121,7 @@ const summary = await client.importFromJson(jsonString, {
 console.log('Import summary:', summary.tables, summary.rowCounts);
 ```
 
-### RFC-4180 CSV Export & Import:
+### RFC-4180 CSV Export & Import
 ```typescript
 // Export a single table to CSV
 const csvData = await client.exportToCsv('vaccines', {

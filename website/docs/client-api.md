@@ -1,11 +1,27 @@
-# 💻 Client API & Query Builder
+---
+title: Client API & Query Builder
+description: Reference for LocalFirstClient CRUD, atomic batches, ACID transactions, fluent SQL queries, aggregations, and sync telemetry.
+---
 
-The `LocalFirstClient` is the core synchronization and database interface for `local-lite`. It manages local SQLite operations, the transactional outbox queue, background synchronization, and reactive listeners.
+# Client API & Query Builder
+
+`LocalFirstClient` is the core database and synchronization engine for `local-lite`. Every normal write executes locally in SQLite alongside a transactional outbox entry so local reads remain instantaneous even offline.
 
 ```typescript
 import { LocalFirstClient } from 'local-lite';
 // or from 'local-lite/config' via createSyncClient(config)
 ```
+
+## Method Quick Reference
+
+| Category | Key Methods |
+| --- | --- |
+| **Lifecycle** | `initialize()`, `stop()`, `close()`, `reset()` |
+| **CRUD & Mutations** | `insert()`, `insertMany()`, `update()`, `updateMany()`, `delete()`, `mutate()`, `trackMutation()` |
+| **Transactions** | `batch()`, `transaction(tx => ...)` |
+| **Reads & Queries** | `findById()`, `findByIds()`, `findMany()`, `from()` (`QueryBuilder`) |
+| **Aggregations** | `count()`, `sum()`, `avg()`, `aggregate()` |
+| **Diagnostics & Sync** | `sync()`, `getDiagnostics()`, `getMetrics()`, `retryFailedMutations()`, `clearFailedMutations()` |
 
 ---
 
@@ -160,19 +176,27 @@ await client.transaction(async (txClient) => {
 ## 4. Reading Data & Declarative Queries
 
 ### `client.findById(table, id, options?): Promise<T | null>`
-Fetches a single record by its primary key. Excludes soft-deleted records by default.
+Fetches a single record by its primary key. Excludes soft-deleted records by default, and supports optional `select` column projection so large JSON/text columns aren't hydrated unnecessarily:
 
 ```typescript
 const todo = await client.findById('todos', 'todo-1');
+// Project only specific columns:
+const summary = await client.findById('todos', 'todo-1', {
+  select: ['id', 'title', 'completed'],
+});
 // Include soft-deleted rows:
-const deletedTodo = await client.findById('todos', 'todo-1', { includeDeleted: true });
+const deletedTodo = await client.findById('todos', 'todo-1', {
+  includeDeleted: true,
+});
 ```
 
 ### `client.findByIds(table, ids, options?): Promise<T[]>`
-Fetches multiple records by their primary keys in a single `WHERE id IN (...)` query.
+Fetches multiple records by their primary keys in a single `WHERE id IN (...)` query (supports `select` and `includeDeleted`):
 
 ```typescript
-const items = await client.findByIds('todos', ['todo-1', 'todo-2', 'todo-3']);
+const items = await client.findByIds('todos', ['todo-1', 'todo-2', 'todo-3'], {
+  select: ['id', 'title'],
+});
 ```
 
 ### `client.findMany(table, options?): Promise<T[]>`
@@ -192,7 +216,7 @@ const activeWork = await client.findMany('tasks', {
 });
 ```
 
-### Supported Query Operators:
+### Supported Query Operators
 
 | Operator | Syntax | Description | Example |
 | :--- | :--- | :--- | :--- |
@@ -242,14 +266,14 @@ const report = await client
 
 Compute metrics natively in SQLite without fetching all rows into memory:
 
-### Simple Aggregates:
+### Simple Aggregates
 ```typescript
 const totalUsers = await client.count('users', { where: { active: 1 } });
 const totalRevenue = await client.sum('orders', 'total', { where: { status: 'PAID' } });
 const avgRating = await client.avg('reviews', 'rating');
 ```
 
-### Multi-Metric Aggregation:
+### Multi-Metric Aggregation
 Calculate count, sums, averages, minimums, and maximums in a single query:
 
 ```typescript
@@ -368,6 +392,9 @@ await client.clearFailedMutations();
 // 5. Inspect and reset pull cursor
 const lastSyncedAt = await client.getLastSyncedAt();
 await client.resetSyncCursor(); // Forces next pull to re-fetch all cloud data
+
+// 6. Capture redacted support diagnostics (zero row payloads or secrets)
+const diagnostics = await client.getDiagnostics();
 ```
 
 For retry and clear, omitting IDs selects all failed records; an empty ID array

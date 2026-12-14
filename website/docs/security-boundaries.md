@@ -1,3 +1,8 @@
+---
+title: Security Boundaries
+description: Client vs server trust boundaries, SQLCipher and AES-256-GCM protections, OAuth PKCE, and redaction guidelines.
+---
+
 # Security Boundaries & Threat Model
 
 This document clarifies what `local-lite` protects, what remains the host application's responsibility, and how trust boundaries are enforced.

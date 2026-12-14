@@ -29,11 +29,6 @@
           "type": "doc",
           "id": "upgrade-guide",
           "label": "Upgrade Guide"
-        },
-        {
-          "type": "link",
-          "label": "Changelog",
-          "href": "https://github.com/georgechitechi/local-lite/blob/main/CHANGELOG.md"
         }
       ]
     },
@@ -113,11 +108,6 @@
           "type": "doc",
           "id": "server",
           "label": "Server Primitives"
-        },
-        {
-          "type": "doc",
-          "id": "local-lite-cloud-architecture",
-          "label": "Cloud Architecture"
         }
       ]
     },
@@ -191,6 +181,11 @@
           "type": "doc",
           "id": "production-recipes",
           "label": "Production Recipes"
+        },
+        {
+          "type": "link",
+          "label": "Changelog",
+          "href": "https://github.com/georgechitechi/local-lite/blob/main/CHANGELOG.md"
         }
       ]
     }

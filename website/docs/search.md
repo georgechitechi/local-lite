@@ -1,3 +1,8 @@
+---
+title: Full-Text Search (FTS5)
+description: Offline SQLite FTS5 indexing with prefix matching, BM25 ranking, snippets, and debounced useSearch() queries.
+---
+
 # Instant Full-Text Search (`client.search`)
 
 `local-lite` provides high-performance Full-Text Search (FTS5) for your local tables. Search through thousands of property listings, tenant notes, documents, and messages offline in milliseconds with BM25 ranking and keyword highlighting snippets.

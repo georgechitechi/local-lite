@@ -1,4 +1,9 @@
-# 📦 Cloud Backups & Zero-Knowledge Encryption
+---
+title: Cloud Backups & Encryption
+description: Encrypted AES-256-GCM cloud backups for Google Drive and OneDrive plus universal binary snapshots.
+---
+
+# Cloud Backups & Zero-Knowledge Encryption
 
 `local-lite` includes zero-backend cloud backup and client-side zero-knowledge database encryption out of the box.
 
@@ -19,7 +24,7 @@ import {
 
 ---
 
-## ☁️ 1. Supported Cloud Storage Providers
+## 1. Supported Cloud Storage Providers
 
 Snapshots are exported to user-owned cloud storage:
 * **Google Drive** (`GoogleDriveBackupClient`, `GoogleDriveBackupStorage` using a `backups` folder in Drive and the `drive.file` scope, not `appDataFolder`)
@@ -27,9 +32,9 @@ Snapshots are exported to user-owned cloud storage:
 
 ---
 
-## 🚀 2. Setting Up Backup Clients
+## 2. Setting Up Backup Clients
 
-### Google Drive Client:
+### Google Drive Client
 
 Provide `secureStorage` as an app-owned secure key-value adapter whose
 `getItem`, `setItem`, and `removeItem` methods support storing JavaScript objects.
@@ -54,7 +59,7 @@ export const googleDriveBackup = new GoogleDriveBackupClient({
 });
 ```
 
-### OneDrive Client:
+### OneDrive Client
 ```typescript
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
@@ -79,7 +84,7 @@ export const oneDriveBackup = new OneDriveBackupClient({
 
 ---
 
-## 💾 3. Backing Up and Restoring via `client`
+## 3. Backing Up and Restoring via `client`
 
 You can create and restore backups directly through your initialized `LocalFirstClient`:
 
@@ -102,16 +107,16 @@ if (backups.length > 0) await client.restore(googleDriveBackup, backups[0].id);
 
 ---
 
-## 🔐 4. Zero-Knowledge Encryption (AES-256-GCM + PBKDF2)
+## 4. Zero-Knowledge Encryption (AES-256-GCM + PBKDF2)
 
 For sensitive applications (medical records, finances, personal notes), data can be encrypted on-device before uploading to the cloud. Neither Google, Microsoft, nor anyone intercepting the file can read the snapshot.
 
-### Security Specifications:
+### Security Specifications
 * **Key Derivation:** PBKDF2 with SHA-256, 100,000 iterations by default (configurable from 100,000 to 2,000,000), and a unique 16-byte cryptographic salt per backup.
 * **Authenticated Encryption:** AES-256-GCM with a unique 12-byte initialization vector (IV) and 16-byte authentication tag preventing tampering.
 * **Header Structure:** Self-describing `LLENC1` magic bytes header packing the salt, IV, and iteration count for automatic decryption validation.
 
-### Usage:
+### Usage
 ```typescript
 // Create encrypted backup with passphrase:
 const encryptedFileName = await client.backup(googleDriveBackup, {
@@ -134,7 +139,7 @@ If the passphrase is incorrect or the file was modified in transit, decryption i
 
 ---
 
-## ⚛️ 5. React Hooks for Cloud Backups
+## 5. React Hooks for Cloud Backups
 
 Use `useCloudBackup` to manage cloud backups reactively in your UI:
 
@@ -205,7 +210,7 @@ export function CloudBackupScreen({ client }) {
 
 ---
 
-## 🗄️ 6. Universal Database Snapshots (`exportDatabase` & `importDatabase`)
+## 6. Universal Database Snapshots (`exportDatabase` & `importDatabase`)
 
 `LocalFirstClient` exports bytes using a native adapter export when available;
 otherwise it serializes application tables as a portable JSON snapshot. The

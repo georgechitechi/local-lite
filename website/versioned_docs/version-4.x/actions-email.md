@@ -1,10 +1,15 @@
-# 📨 Generic Action Outbox & Inbuilt Email Queue
+---
+title: Actions & Email Queue
+description: Offline-queued transactional emails, React Email JSX rendering, rate-limited dispatchers, and crash-safe action contracts.
+---
+
+# Action Outbox & Email Queue
 
 In addition to database table synchronization, `local-lite` provides a dedicated **Generic Action Outbox** (`client.actions`). This engine is specifically designed for offline-queued commands and asynchronous side effects—such as **transactional emails, push notifications, webhooks, or payment intents**—that must execute reliably without data loss when network connectivity is intermittent.
 
 ---
 
-## 🎯 Why an Action Outbox?
+## Why an Action Outbox?
 
 Standard database record synchronization (CRUD) and external actions (RPC) have fundamentally different requirements:
 
@@ -20,7 +25,7 @@ Standard database record synchronization (CRUD) and external actions (RPC) have 
 
 ---
 
-## 📧 Inbuilt Email Queueing
+## Inbuilt Email Queueing
 
 `local-lite` offers first-class, typed helpers for enqueuing and dispatching emails:
 
@@ -76,7 +81,7 @@ console.log('Enqueued email ID:', emailAction.id);
 
 ---
 
-## 🚀 Dispatching Emails
+## Dispatching Emails
 
 `local-lite` provides a unified **`local-lite/email`** module supporting both **Nodemailer (SMTP/Sendmail/SES)** and **HTTP APIs (Resend, SendGrid, Postmark, webhooks)** directly—without requiring Convex, Supabase, or external database adapters.
 
@@ -183,7 +188,7 @@ mailbox.clear();
 
 ---
 
-## 🎨 React Email & Mobile Attachments
+## React Email & Mobile Attachments
 
 `local-lite/email` provides built-in rendering and attachment processing:
 
@@ -222,7 +227,7 @@ await client.actions.sendEmail({
 
 ---
 
-## 🛡️ Concurrency & Rate Limiting
+## Concurrency & Rate Limiting
 
 Prevent overwhelming email servers or hitting provider API rate limits (e.g. Resend's 10 req/sec limit or SMTP connection limits):
 
@@ -258,7 +263,7 @@ const result = await client.actions.flush({
 
 ---
 
-## 🔒 Type-Safe Action Contracts (`defineAction`)
+## Type-Safe Action Contracts (`defineAction`)
 
 Define end-to-end type-safe offline actions with runtime schema validation (supports Zod, TypeBox, or custom validator functions):
 
@@ -294,7 +299,7 @@ const action = await submitOrder({
 
 ---
 
-## 🌐 Turnkey Email Server Endpoint (`local-lite/server`)
+## Turnkey Email Server Endpoint (`local-lite/server`)
 
 If you want your mobile or web app to send emails securely without exposing API keys, deploy a 1-liner relay endpoint using `createEmailEndpoint`:
 
@@ -342,7 +347,7 @@ The updated `COMPLETED` status syncs back down to SQLite, updating your local cl
 
 ---
 
-## ⚡ Generic Offline Actions
+## Generic Offline Actions
 
 You can use the action engine for any arbitrary offline command:
 
@@ -375,7 +380,7 @@ await client.actions.enqueue({
 
 ---
 
-## 🛠️ Action Management & Operations
+## Action Management & Operations
 
 ### Manual Flush
 Trigger an immediate execution of all pending actions whose handlers are registered:
@@ -422,7 +427,7 @@ The result is the number of records deleted.
 
 ---
 
-## 🛡️ Reliability & Crash Recovery
+## Reliability & Crash Recovery
 
 1. **Local Deduplication:**
    A sequential enqueue with an existing `idempotencyKey` returns the stored action. Concurrent enqueues and retries after a crash require receiver-side idempotency to prevent duplicate side effects.

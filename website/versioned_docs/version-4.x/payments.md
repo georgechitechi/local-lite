@@ -1,4 +1,9 @@
-# 💳 Universal Payments (`local-lite/payments`)
+---
+title: Universal Payments
+description: Payment adapter registry, Stripe and regional provider integrations, and idempotent server webhook handlers.
+---
+
+# Universal Payments (`local-lite/payments`)
 
 `local-lite/payments` provides a region-agnostic payment registry, built-in adapters (`createStripeCheckoutAdapter`, `createPaystackAdapter`, `createManualPaymentAdapter`), a generic `createPaymentAdapter(options)` factory for any custom or regional provider, and turnkey server handlers (`local-lite/payments/server`).
 

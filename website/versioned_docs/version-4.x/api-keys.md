@@ -1,10 +1,15 @@
-# 🔐 API Keys & Signed Tokens Wrapper
+---
+title: API Keys & Signed Tokens
+description: Generate and verify checksummed Stripe-style API keys, HMAC-SHA256 signed tokens, and local SQLite key stores.
+---
+
+# API Keys & Signed Tokens
 
 `local-lite` provides a zero-dependency **API Key & Signed Token toolkit** for generating, verifying, hashing, and renewing keys and tokens. It does not replace your primary authentication (e.g. Supabase Auth, Google, Microsoft), but provides utilities for issuing developer API keys, tenant scanner keys, mobile session tokens, or signed renewal tokens.
 
 ---
 
-## ⚡ 1. Generating & Verifying Checksummed API Keys
+## 1. Generating & Verifying Checksummed API Keys
 
 Modern API keys (like GitHub `ghp_...` or Stripe `sk_live_...`) contain embedded checksums so their authenticity and integrity can be verified instantaneously without querying a database.
 
@@ -31,7 +36,7 @@ const isValid = verifyApiKey(incomingKey, storedHash);
 
 ---
 
-## ✍️ 2. Signed Tokens & Renewal (HMAC-SHA256)
+## 2. Signed Tokens & Renewal (HMAC-SHA256)
 
 For self-contained tokens that embed data (such as `{ businessId, role }`), expiration dates, and renewal capabilities without needing database lookups:
 
@@ -64,7 +69,7 @@ const renewedToken = renewSignedToken(token, SECRET, {
 
 ---
 
-## 💾 3. SQLite Key Manager (`client.keys.*`)
+## 3. SQLite Key Manager (`client.keys.*`)
 
 `local-lite` includes an optional SQLite store (`_local_api_keys`) managed directly via `client.keys`:
 
@@ -108,7 +113,7 @@ The result is the number of keys deleted.
 
 ---
 
-## 🔒 Security Guarantees
+## Security Guarantees
 
 * **Timing-Safe Comparison:** Hash and signature comparisons use constant-time operations (`timingSafeEqual`) to prevent side-channel timing attacks.
 * **Plaintext Safety:** Plaintext keys are never stored by `ApiKeyManager`; only SHA-256 digests are written to disk.

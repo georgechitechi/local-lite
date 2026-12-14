@@ -1,3 +1,8 @@
+---
+title: Production Recipes
+description: Diagnostic snapshots, manual conflict resolution, safe dry-run pruning, encrypted recovery, and explicit limitations.
+---
+
 # Production Recipes & Explicit Limitations
 
 ## Failure-Oriented Recipes

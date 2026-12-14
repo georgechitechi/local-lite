@@ -1,3 +1,8 @@
+---
+title: Support Matrix
+description: Supported Node.js, Expo, browser, SQLite driver, framework, and local-lite-server versions plus SemVer deprecation policy.
+---
+
 # Support Matrix & Versioning Policy
 
 ## Supported Runtimes & Drivers

@@ -1,3 +1,8 @@
+---
+title: Offline Media & Blob Storage
+description: Decoupled binary storage across Node, Expo, and Memory file drivers with Supabase, Convex, Firebase, and Self-Hosted uploaders.
+---
+
 # Offline Media & Blob Storage (`client.storage`)
 
 In local-first applications, large files like inspection photos, tenant contracts, audio recordings, and PDF documents should never bloat your SQLite queries or database caches. `client.storage` keeps binary files efficiently on disk (or in-memory / cache) while tracking rich metadata and offline sync states in SQLite (`_local_blobs`).

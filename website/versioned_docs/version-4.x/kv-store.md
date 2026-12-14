@@ -1,3 +1,8 @@
+---
+title: Key-Value & Encrypted Store
+description: Store typed preferences, TTL keys, and AES-256-GCM + PBKDF2 zero-knowledge secrets inside SQLite.
+---
+
 # Fast Key-Value & Encrypted Preferences (`client.kvStore`)
 
 `local-lite` includes a built-in, lightning-fast key-value store directly inside your SQLite database (`_local_kv_store`), providing zero-overhead storage for application state, user preferences, offline session flags, and zero-knowledge encrypted secrets.

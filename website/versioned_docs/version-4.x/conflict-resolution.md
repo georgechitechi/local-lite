@@ -1,6 +1,15 @@
-# 🛡️ Conflict Resolution
+---
+title: Conflict Resolution
+description: Resolve concurrent offline edits with 3-way field merge, Last-Write-Wins with clock healing, or manual conflict queues.
+---
 
-When multiple offline clients modify the same record concurrently, `local-lite` resolves conflicts during the pull phase.
+# Conflict Resolution
+
+When multiple offline clients modify the same record concurrently, `local-lite` resolves conflicts deterministically during the pull phase.
+
+:::tip LWW Clock-Drift Convergence Healing
+In `local-lite` v4, when `SQLiteServerSyncStorage` or `MemoryServerSyncStorage` rejects a stale/slow-clock client write via Last-Write-Wins, it re-emits the winning server record with a fresh cursor so the losing client heals on its next pull instead of diverging.
+:::
 
 ---
 
@@ -10,18 +19,19 @@ Specify your strategy directly in `defineSyncConfig`:
 
 ```typescript
 export const config = defineSyncConfig({
-  conflictResolver: 'field-merge', // Options: 'last-write-wins' | 'server-wins' | 'client-wins' | 'field-merge'
+  conflictResolver: 'field-merge', // 'last-write-wins' | 'server-wins' | 'client-wins' | 'field-merge' | 'manual'
 });
 ```
 
-### Strategy Summary:
+### Strategy Matrix
 
-| Strategy | Description | Best For |
-| :--- | :--- | :--- |
-| **`field-merge`** (Recommended) | 3-Way field-level merge. Merges disjoint fields from both local and remote offline edits, and uses timestamps or custom rules for conflicting fields. | Collaborative apps where multiple users edit different properties of the same item. |
-| **`last-write-wins`** (Default) | Compares mutation timestamps. The mutation with the most recent timestamp wins the entire record. | Standard apps where record replacement is acceptable. |
-| **`server-wins`** | Any incoming remote record overrides uncommitted local edits. | Authoritative server data (banking, ticket inventory). |
-| **`client-wins`** | Local changes always override incoming remote changes. | Personal draft tools, private preferences. |
+| Strategy | Behavior | Best For |
+| --- | --- | --- |
+| **`field-merge`** (Recommended) | 3-way field-level merge combining disjoint edits with per-field rules for overlaps. | Collaborative apps editing different properties of one item |
+| **`last-write-wins`** (Default) | Compares mutation timestamps; newer timestamp wins the row. | Standard apps where record-level replacement fits |
+| **`server-wins`** | Incoming remote records override uncommitted local edits. | Authoritative server state (inventory, billing) |
+| **`client-wins`** | Local edits override incoming remote updates. | Single-user drafts and local preferences |
+| **`manual`** | Queues conflicting edits into `client.conflicts` (`ConflictQueueManager`). | Financial or compliance workflows needing human review |
 
 ---
 

@@ -1,8 +1,15 @@
+---
+title: Market Comparison
+description: How local-lite compares with Legend-State, PowerSync, RxDB, WatermelonDB, ElectricSQL, and TinyBase.
+---
+
 # Market Comparison
 
 How **`local-lite`** compares to other popular local-first and offline-sync libraries in the JavaScript, React Native, and Web ecosystem.
 
-> **Transparency note:** Performance figures for `local-lite` are measured directly on real on-disk WAL-mode SQLite (`node:sqlite`, Node v26, `--scale heavy`) using the reproducible suite in [`benchmarks/`](https://github.com/georgechitechi/local-lite/blob/main/benchmarks/README.md). Competitor capabilities reflect their public documentation and typical architectural characteristics.
+:::note Transparency Note
+Performance figures for `local-lite` are measured directly on real on-disk WAL-mode SQLite (`node:sqlite`, Node v26, `--scale heavy`) using the reproducible suite in [`benchmarks/`](https://github.com/georgechitechi/local-lite/blob/main/benchmarks/README.md). Competitor capabilities reflect their public documentation and typical architectural characteristics.
+:::
 
 ---
 
@@ -47,12 +54,13 @@ Run `npm run bench:heavy` on your own hardware to reproduce these numbers (full 
 
 ## When to Choose `local-lite` vs. Alternatives
 
-### Choose **`local-lite`** when you want:
+### Choose **`local-lite`** when you want
+
 - **Zero vendor lock-in & 100% MIT licensing:** Switch between Supabase, Convex, Firestore, PostgreSQL, or a self-hosted Node/Next.js/Express server without rewriting your app or paying for SQLite/encryption plugins.
 - **Native SQLite speed everywhere:** Near-zero overhead over raw SQLite across React Native, Expo, Web (OPFS/WASM), and Node 24+.
 - **Complete offline application primitives in one tree-shakable package:** Transactional outbox with coalescing, CRDT field merge + manual conflict queue, FTS5 search, AES-256-GCM field & backup encryption, multi-tab coordination, and 40 modular subpath entry points.
 
-### Consider alternatives when you specifically need:
+### Consider alternatives when you specifically need
 - **Legend-State (`@legendapp/state`):** Ultra-fast, fine-grained React / React Native UI state management with lightweight MMKV/IndexedDB sync where your dataset fits comfortably in JS memory and you don't need relational SQLite queries, JOINs, SQL indexes, or FTS5 search.
 - **PowerSync or ElectricSQL:** Server-side PostgreSQL WAL logical replication with declarative partial-sync "Shapes" for multi-million-row Postgres databases where you don't want to maintain pull endpoints.
 - **WatermelonDB:** A mature React Native JSI lazy-loaded record model specifically tuned for massive React Native `FlatList` views.
