@@ -58,9 +58,8 @@ export default defineDashboardConfig({
 });
 ```
 
-::: warning Strict TypeScript Config Only
+::: info Safe Defaults & Validation
 - Row creation in the Data Browser is **disabled by default** (`allowDataBrowserCreate: false`).
-- JSON dashboard config (`dashboard.config.json`) is **not supported** and throws an error during `build:cpanel`.
 - A present but invalid config file fails startup immediately rather than silently falling back to defaults.
 :::
 
