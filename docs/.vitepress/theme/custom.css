@@ -198,3 +198,13 @@
   max-width: 1120px !important;
   width: 100%;
 }
+
+/* Full-width mobile navigation drawer */
+.VPNavScreen {
+  padding: 0 24px !important;
+}
+
+.VPNavScreen .container {
+  max-width: 100% !important;
+  width: 100%;
+}
