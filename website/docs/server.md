@@ -1,5 +1,9 @@
 # Server API Routing
 
+:::tip Looking for the Full Self-Hosted Sync Server?
+If you want a standalone Node.js server with CLI scaffolding (`npx local-lite-server init`), SQL schema migrations, RLS Sync Lenses, domain commands, WebSockets, and an admin dashboard, see **[Self-Hosted Server (`local-lite-server`)](./local-lite-server.md)**. Use `local-lite/server` (this page) when embedding framework-neutral `Request`/`Response` handlers inside your own API routes.
+:::
+
 `local-lite/server` creates framework-neutral `Request`/`Response` API handlers from one server configuration. Define route paths, methods, app services, and optional middleware once, then export generated handlers from your framework's route files or use the single `fetch()` dispatcher.
 
 The server module does not choose or create a database client. Pass server-side services for the configured backend (for example, a Supabase or Convex adapter) through `config`. Keep provider selection consistent with the backend used by `local-lite` sync. Never pass a device's SQLite client or mobile-only configuration to a server handler.

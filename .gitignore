@@ -4,6 +4,7 @@ node_modules/
 /dist/
 .env*
 build/
+.docusaurus/
 *.apk
 *.aab
 *.db

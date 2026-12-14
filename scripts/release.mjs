@@ -69,8 +69,10 @@ function release(options) {
     console.log(`Published ${target.data.name}@${version}.`);
     console.log(`Create the release commit and tag v${version} when ready.`);
     if (target.isRoot && options.bump === 'major') {
-      const major = version.split('.')[0];
-      console.log(`Run \`npm run docs:snapshot -- ${major}.x\` to create the new major docs version.`);
+      const prevMajor = Math.max(0, Number(version.split('.')[0]) - 1);
+      console.log(
+        `Run \`npm run docs:version -- ${prevMajor}.x\` and add ${version.split('.')[0]}.x to website/docusaurus.config.ts when starting the new major docs.`,
+      );
     }
   } catch (error) {
     restore();

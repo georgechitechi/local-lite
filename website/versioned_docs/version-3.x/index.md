@@ -1,3 +1,8 @@
+---
+slug: /
+title: Documentation
+---
+
 # ⚡ local-lite Documentation
 
 Welcome to the official documentation for **`local-lite`**, a lightweight, vendor-agnostic **local-first synchronization engine** for React Native, Expo, Web, and Node.js applications.
