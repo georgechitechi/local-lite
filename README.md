@@ -27,10 +27,10 @@ Built around the **Transactional Outbox Pattern**, `local-lite` writes to SQLite
 * **[Action Outbox & Email Queue](https://georgechitechi.github.io/local-lite/#/actions-email)** - offline email queue, Nodemailer/HTTP dispatchers, React Email, and type-safe actions
 * **[Server Endpoints & Self-Hosted Sync](https://georgechitechi.github.io/local-lite/#/server)** - Turnkey sync backend and email relay endpoints for Express & Next.js
 * **[React & Expo Hooks](https://georgechitechi.github.io/local-lite/#/react-hooks)** - `useLiveQuery()`, `useLiveQueries()`, `useLiveRow()`, `useLiveField()`, `useLiveInfiniteQuery()`, `useMutations()`, `useSyncStatus()`, developer inspector tools, and backup/auth hooks
-* **[Sync Guarantees & Invariants](./docs/sync-guarantees.md)** - Exact delivery semantics, crash boundaries, LWW healing, and adapter contract
-* **[Security Boundaries & Threat Model](./docs/security-boundaries.md)** - Trust boundaries, AES-256-GCM scope, and [SECURITY.md](./SECURITY.md)
-* **[Support Matrix & Versioning](./docs/support-matrix.md)** - Supported runtimes, SQLite drivers, framework bindings, and SemVer policy
-* **[Production Recipes & Limitations](./docs/production-recipes.md)** - Diagnostics, conflict repair, dry-run pruning, and explicit limits
+* **[Sync Guarantees & Invariants](./docs/4.x/sync-guarantees.md)** - Exact delivery semantics, crash boundaries, LWW healing, and adapter contract
+* **[Security Boundaries & Threat Model](./docs/4.x/security-boundaries.md)** - Trust boundaries, AES-256-GCM scope, and [SECURITY.md](./SECURITY.md)
+* **[Support Matrix & Versioning](./docs/4.x/support-matrix.md)** - Supported runtimes, SQLite drivers, framework bindings, and SemVer policy
+* **[Production Recipes & Limitations](./docs/4.x/production-recipes.md)** - Diagnostics, conflict repair, dry-run pruning, and explicit limits
 
 
 ---
@@ -93,7 +93,7 @@ For breaking changes and upgrade guidance by release, see the
 
 - **100% Universal & Region-Agnostic:** Removed remaining domain/regional bindings (`createDarajaAdapter`, `businessId`/`tenantId`/`contractId`/`merchantRequestId` payment columns, hardcoded `SelfHostedRemoteAdapter` app RPC routes, and `includeBusinessSyncIndexes`).
 - **Configurable Scoping:** `SqlServerSyncStorage` defaults `scopeField` to `'scope_id'`, `createSyncEventsHandler` defaults `scopeQueryParam` to `'scopeId'`, and schema/migration generators accept `scopeColumn` (default `'scope_id'`).
-- **Generic Payments:** Added `createPaymentAdapter(options)` for offline or custom online/regional payment providers (see [Universal Payments](./docs/payments.md)).
+- **Generic Payments:** Added `createPaymentAdapter(options)` for offline or custom online/regional payment providers (see [Universal Payments](./docs/4.x/payments.md)).
 
 ### What's new in 3.1.0
 

@@ -68,6 +68,10 @@ function release(options) {
 
     console.log(`Published ${target.data.name}@${version}.`);
     console.log(`Create the release commit and tag v${version} when ready.`);
+    if (target.isRoot && options.bump === 'major') {
+      const major = version.split('.')[0];
+      console.log(`Run \`npm run docs:snapshot -- ${major}.x\` to create the new major docs version.`);
+    }
   } catch (error) {
     restore();
     throw error;

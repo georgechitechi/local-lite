@@ -3,13 +3,13 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>Offline-First SQLite Sync Engine</title>
+  <title>Local Lite Documentation</title>
   <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
   <meta name="description"
     content="Never let a lost connection break a promise. Local-first sync engine for Expo, React Native, and Node.js.">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
   <link rel="icon"
-    href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220%22%20viewBox=%220%200%20100%20100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>">
+    href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>">
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -41,6 +41,76 @@
 
     .app-name {
       display: none !important;
+    }
+
+    .ll-version-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.85rem 1rem 0.65rem;
+      border-bottom: 1px solid var(--borderColor, rgba(148, 163, 184, 0.18));
+    }
+
+    .ll-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--textColor, inherit) !important;
+      text-decoration: none !important;
+      white-space: nowrap;
+    }
+
+    .ll-version-select {
+      appearance: auto;
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.4rem;
+      border: 1px solid var(--borderColor, rgba(148, 163, 184, 0.28));
+      background: var(--codeBackgroundColor, rgba(148, 163, 184, 0.08));
+      color: var(--textColor, inherit);
+      font-family: var(--docsify-font-family);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .ll-version-select:focus {
+      outline: 2px solid var(--accent, #38bdf8);
+      outline-offset: 1px;
+    }
+
+    .ll-version-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem 1rem;
+      margin: 0 0 1.5rem;
+      padding: 0.8rem 1rem;
+      border-radius: 0.5rem;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-left: 4px solid var(--highlightColor, #f59e0b);
+      background: rgba(245, 158, 11, 0.08);
+      font-size: 0.88rem;
+      line-height: 1.45;
+    }
+
+    .ll-version-banner strong {
+      font-weight: 700;
+    }
+
+    .ll-version-banner a {
+      font-weight: 600;
+      color: var(--accent, #38bdf8) !important;
+      text-decoration: none !important;
+      white-space: nowrap;
+    }
+
+    .ll-version-banner a:hover {
+      text-decoration: underline !important;
     }
 
     .markdown-section h1 {
@@ -86,62 +156,267 @@
 
 <body>
   <div id="app">Loading documentation...</div>
+  <script src="versions.js"></script>
   <script>
-    window.$docsify = {
-      name: 'Local Lite',
-      repo: 'https://github.com/georgechitechi/local-lite',
-      loadSidebar: true,
-      subMaxLevel: 3,
-      auto2top: true,
-      homepage: 'README.md',
-      search: {
-        maxAge: 86400000,
-        paths: 'auto',
-        placeholder: 'Search documentation...',
-        noData: 'No results found',
-        depth: 4
-      },
-      copyCode: {
-        buttonText: 'Copy',
-        successText: 'Copied!'
-      },
-      darklightTheme: {
-        siteFont: 'Inter',
-        defaultTheme: 'dark',
-        codeFontFamily: 'JetBrains Mono',
-        bodyFontSize: '15px',
-        dark: {
-          accent: '#38bdf8',
-          toogleBackground: '#ffffff',
-          background: '#090d16',
-          textColor: '#e2e8f0',
-          codeTextColor: '#f8fafc',
-          codeBackgroundColor: '#0f172a',
-          borderColor: '#1e293b',
-          blockQuoteColor: '#38bdf8',
-          highlightColor: '#f59e0b',
-          sidebarSublabel: '#94a3b8'
-        },
-        light: {
-          accent: '#0284c7',
-          toogleBackground: '#0f172a',
-          background: '#ffffff',
-          textColor: '#0f172a',
-          codeTextColor: '#0f172a',
-          codeBackgroundColor: '#f8fafc',
-          borderColor: '#e2e8f0',
-          blockQuoteColor: '#0284c7',
-          highlightColor: '#f59e0b',
-          sidebarSublabel: '#64748b'
-        }
-      },
-      pagination: {
-        previousText: 'Previous',
-        nextText: 'Next',
-        crossChapter: true,
-        crossChapterText: true
+    (function () {
+      var versionsConfig = window.LOCAL_LITE_DOCS_VERSIONS || {
+        latest: '4.x',
+        versions: [{ id: '4.x', label: '4.x (Latest)', tag: 'v4.1.x', status: 'latest' }]
+      };
+      var latestVersion = versionsConfig.latest;
+      var versionMap = Object.create(null);
+      for (var i = 0; i < versionsConfig.versions.length; i++) {
+        versionMap[versionsConfig.versions[i].id] = versionsConfig.versions[i];
       }
-    }
+
+      function escapeHtml(value) {
+        return String(value)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function parseHashRoute(rawInput) {
+        var raw = String(rawInput || '').replace(/^#/, '');
+        if (!raw || raw === '/') {
+          return { version: null, page: '', query: '', needsTrailingSlash: false };
+        }
+        var qIdx = raw.indexOf('?');
+        var pathPart = qIdx === -1 ? raw : raw.slice(0, qIdx);
+        var query = qIdx === -1 ? '' : raw.slice(qIdx);
+        var trimmed = pathPart.replace(/^\/+/, '');
+        var parts = trimmed ? trimmed.split('/') : [];
+
+        if (parts.length > 0 && versionMap[parts[0]]) {
+          var page = parts.slice(1).join('/');
+          return {
+            version: parts[0],
+            page: page,
+            query: query,
+            needsTrailingSlash: parts.length === 1 && !pathPart.endsWith('/')
+          };
+        }
+
+        return {
+          version: null,
+          page: trimmed,
+          query: query,
+          needsTrailingSlash: false
+        };
+      }
+
+      function buildHash(version, page, query) {
+        var suffix = page ? page.replace(/^\/+/, '') : '';
+        return '#/' + version + '/' + suffix + (query || '');
+      }
+
+      function pageExists(version, page) {
+        var cleanPage = String(page || '')
+          .replace(/\.md$/i, '')
+          .replace(/^\/+|\/+$/g, '');
+        if (!cleanPage || cleanPage.toUpperCase() === 'README') {
+          return Promise.resolve(true);
+        }
+        return fetch(version + '/' + cleanPage + '.md')
+          .then(function (res) { return res.ok; })
+          .catch(function () { return false; });
+      }
+
+      function navigateAndReload(targetHash) {
+        try {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search + targetHash);
+        } catch (err) {
+          window.location.hash = targetHash;
+        }
+        window.location.reload();
+      }
+
+      function switchToVersion(nextVersion, preserveQuery) {
+        var route = parseHashRoute(window.location.hash);
+        pageExists(nextVersion, route.page).then(function (exists) {
+          var targetHash = exists
+            ? buildHash(nextVersion, route.page, preserveQuery ? route.query : '')
+            : buildHash(nextVersion, '', '');
+          navigateAndReload(targetHash);
+        });
+      }
+
+      // Normalize initial hash so #/ and legacy #/page URLs resolve inside the latest version.
+      var initialRoute = parseHashRoute(window.location.hash);
+      if (!initialRoute.version || initialRoute.needsTrailingSlash) {
+        var normalizedHash = buildHash(
+          initialRoute.version || latestVersion,
+          initialRoute.page,
+          initialRoute.query
+        );
+        try {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search + normalizedHash);
+        } catch (err) {
+          window.location.hash = normalizedHash;
+        }
+        initialRoute = parseHashRoute(normalizedHash);
+      }
+
+      var activeVersion = initialRoute.version || latestVersion;
+
+      function versioningPlugin(hook, vm) {
+        hook.mounted(function () {
+          var sidebar = document.querySelector('.sidebar');
+          if (!sidebar || document.getElementById('ll-version-bar')) return;
+
+          var bar = document.createElement('div');
+          bar.id = 'll-version-bar';
+          bar.className = 'll-version-bar';
+
+          var brand = document.createElement('a');
+          brand.className = 'll-brand';
+          brand.href = '#/' + latestVersion + '/';
+          brand.textContent = '⚡ Local Lite';
+
+          var select = document.createElement('select');
+          select.id = 'll-version-select';
+          select.className = 'll-version-select';
+          select.setAttribute('aria-label', 'Documentation version');
+
+          for (var i = 0; i < versionsConfig.versions.length; i++) {
+            var item = versionsConfig.versions[i];
+            var opt = document.createElement('option');
+            opt.value = item.id;
+            opt.textContent = item.label;
+            if (item.id === activeVersion) opt.selected = true;
+            select.appendChild(opt);
+          }
+
+          select.addEventListener('change', function () {
+            var chosen = select.value;
+            if (chosen && chosen !== activeVersion) {
+              switchToVersion(chosen, false);
+            }
+          });
+
+          bar.appendChild(brand);
+          bar.appendChild(select);
+
+          var searchEl = sidebar.querySelector('.search');
+          if (searchEl) {
+            sidebar.insertBefore(bar, searchEl);
+          } else {
+            sidebar.insertBefore(bar, sidebar.firstChild);
+          }
+        });
+
+        hook.afterEach(function (html, next) {
+          var route = parseHashRoute(vm && vm.route ? vm.route.path : window.location.hash);
+          var ver = route.version || activeVersion;
+          var meta = versionMap[ver];
+
+          if (ver !== latestVersion) {
+            var tagText = meta && meta.tag ? ' (' + meta.tag + ')' : '';
+            var targetHref = buildHash(latestVersion, route.page, '');
+            var banner =
+              '<div class="ll-version-banner" role="note">' +
+              '<span>You are viewing documentation for <strong>v' + escapeHtml(ver) + escapeHtml(tagText) + '</strong>, which is not the latest release.</span>' +
+              '<a href="' + escapeHtml(targetHref) + '" data-ll-switch-latest="1">Switch to v' + escapeHtml(latestVersion) + ' (Latest) &rarr;</a>' +
+              '</div>';
+            next(banner + html);
+            return;
+          }
+
+          next(html);
+        });
+
+        hook.doneEach(function () {
+          var route = parseHashRoute(window.location.hash);
+          if (!route.version || route.needsTrailingSlash) {
+            var target = buildHash(route.version || activeVersion, route.page, route.query);
+            try {
+              window.history.replaceState(null, '', window.location.pathname + window.location.search + target);
+            } catch (err) {
+              window.location.hash = target;
+            }
+            route = parseHashRoute(target);
+          }
+
+          if (route.version && route.version !== activeVersion) {
+            navigateAndReload(buildHash(route.version, route.page, route.query));
+            return;
+          }
+
+          var select = document.getElementById('ll-version-select');
+          if (select && select.value !== activeVersion) {
+            select.value = activeVersion;
+          }
+
+          var switchLinks = document.querySelectorAll('[data-ll-switch-latest]');
+          for (var i = 0; i < switchLinks.length; i++) {
+            switchLinks[i].addEventListener('click', function (ev) {
+              ev.preventDefault();
+              switchToVersion(latestVersion, false);
+            });
+          }
+        });
+      }
+
+      window.$docsify = {
+        name: 'Local Lite',
+        repo: 'https://github.com/georgechitechi/local-lite',
+        relativePath: true,
+        loadSidebar: true,
+        subMaxLevel: 3,
+        auto2top: true,
+        homepage: latestVersion + '/README.md',
+        search: {
+          maxAge: 86400000,
+          paths: 'auto',
+          placeholder: 'Search ' + activeVersion + ' docs...',
+          noData: 'No results found',
+          depth: 4,
+          namespace: 'local-lite-' + activeVersion
+        },
+        copyCode: {
+          buttonText: 'Copy',
+          successText: 'Copied!'
+        },
+        darklightTheme: {
+          siteFont: 'Inter',
+          defaultTheme: 'dark',
+          codeFontFamily: 'JetBrains Mono',
+          bodyFontSize: '15px',
+          dark: {
+            accent: '#38bdf8',
+            toogleBackground: '#ffffff',
+            background: '#090d16',
+            textColor: '#e2e8f0',
+            codeTextColor: '#f8fafc',
+            codeBackgroundColor: '#0f172a',
+            borderColor: '#1e293b',
+            blockQuoteColor: '#38bdf8',
+            highlightColor: '#f59e0b',
+            sidebarSublabel: '#94a3b8'
+          },
+          light: {
+            accent: '#0284c7',
+            toogleBackground: '#0f172a',
+            background: '#ffffff',
+            textColor: '#0f172a',
+            codeTextColor: '#0f172a',
+            codeBackgroundColor: '#f8fafc',
+            borderColor: '#e2e8f0',
+            blockQuoteColor: '#0284c7',
+            highlightColor: '#f59e0b',
+            sidebarSublabel: '#64748b'
+          }
+        },
+        pagination: {
+          previousText: 'Previous',
+          nextText: 'Next',
+          crossChapter: true,
+          crossChapterText: true
+        },
+        plugins: [versioningPlugin]
+      };
+    })();
   </script>
   <!-- Docsify Core -->
   <script src="//cdn.jsdelivr.net/npm/docsify@4/lib/docsify.min.js"></script>
