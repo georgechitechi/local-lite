@@ -213,12 +213,12 @@ const v3Sidebar: DefaultTheme.SidebarItem[] = [
 
 export default withMermaid(
   defineConfig({
-    base: '/local-lite/',
+    base: '/',
     title: 'Local Lite',
     description:
       'Never let a lost connection break a promise. Offline-first SQLite sync for React Native, Expo, Web, and Node.js.',
     head: [
-      ['link', { rel: 'icon', type: 'image/svg+xml', href: '/local-lite/favicon.svg' }],
+      ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
       ['meta', { property: 'og:type', content: 'website' }],
       ['meta', { property: 'og:site_name', content: 'Local Lite' }],
       ['meta', { property: 'og:title', content: 'Local Lite — Offline-First SQLite Sync Engine' }],
@@ -230,12 +230,12 @@ export default withMermaid(
             'Never let a lost connection break a promise. Offline-first SQLite sync for React Native, Expo, Web, and Node.js.',
         },
       ],
-      ['meta', { property: 'og:url', content: 'https://local-lite.github.io/local-lite/' }],
+      ['meta', { property: 'og:url', content: 'https://local-lite.github.io/' }],
       [
         'meta',
         {
           property: 'og:image',
-          content: 'https://local-lite.github.io/local-lite/og-card.png',
+          content: 'https://local-lite.github.io/og-card.png',
         },
       ],
       ['meta', { property: 'og:image:width', content: '1200' }],
@@ -254,7 +254,7 @@ export default withMermaid(
         'meta',
         {
           name: 'twitter:image',
-          content: 'https://local-lite.github.io/local-lite/og-card.png',
+          content: 'https://local-lite.github.io/og-card.png',
         },
       ],
     ],

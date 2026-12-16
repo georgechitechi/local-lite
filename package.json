@@ -17,7 +17,7 @@
     "firestore",
     "crdt"
   ],
-  "homepage": "https://local-lite.github.io/local-lite/",
+  "homepage": "https://local-lite.github.io/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/local-lite/local-lite.git"

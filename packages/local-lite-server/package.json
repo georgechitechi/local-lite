@@ -4,7 +4,7 @@
   "description": "Local-first SQL sync & command engine for SQLite, MySQL, and PostgreSQL. Zero Docker.",
   "license": "MIT",
   "author": "George Chitechi",
-  "homepage": "https://local-lite.github.io/local-lite/",
+  "homepage": "https://local-lite.github.io/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/local-lite/local-lite.git",

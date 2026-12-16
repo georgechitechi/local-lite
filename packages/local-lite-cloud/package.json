@@ -5,7 +5,7 @@
   "description": "Provider-neutral hosted control-plane contracts for local-lite projects and scopes.",
   "license": "MIT",
   "author": "George Chitechi",
-  "homepage": "https://local-lite.github.io/local-lite/",
+  "homepage": "https://local-lite.github.io/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/local-lite/local-lite.git",
