@@ -1,7 +1,7 @@
 # local-lite-server
 
 Self-hostable **Local-First Sync & Command Engine** for **SQLite**, **MySQL**,
-and **PostgreSQL**, powered by [`local-lite`](https://github.com/georgechitechi/local-lite).
+and **PostgreSQL**, powered by [`local-lite`](https://github.com/local-lite/local-lite).
 Zero Docker—just Node.js (`>= 24.0.0`) and your SQL database.
 
 ---

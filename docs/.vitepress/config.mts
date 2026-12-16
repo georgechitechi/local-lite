@@ -230,12 +230,12 @@ export default withMermaid(
             'Never let a lost connection break a promise. Offline-first SQLite sync for React Native, Expo, Web, and Node.js.',
         },
       ],
-      ['meta', { property: 'og:url', content: 'https://georgechitechi.github.io/local-lite/' }],
+      ['meta', { property: 'og:url', content: 'https://local-lite.github.io/local-lite/' }],
       [
         'meta',
         {
           property: 'og:image',
-          content: 'https://georgechitechi.github.io/local-lite/og-card.png',
+          content: 'https://local-lite.github.io/local-lite/og-card.png',
         },
       ],
       ['meta', { property: 'og:image:width', content: '1200' }],
@@ -254,7 +254,7 @@ export default withMermaid(
         'meta',
         {
           name: 'twitter:image',
-          content: 'https://georgechitechi.github.io/local-lite/og-card.png',
+          content: 'https://local-lite.github.io/local-lite/og-card.png',
         },
       ],
     ],
@@ -297,7 +297,7 @@ export default withMermaid(
         '/3.x/': v3Sidebar,
       },
       socialLinks: [
-        { icon: 'github', link: 'https://github.com/georgechitechi/local-lite' },
+        { icon: 'github', link: 'https://github.com/local-lite/local-lite' },
       ],
     },
 

@@ -1,6 +1,6 @@
 # ⚡ local-lite
 
-[![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-0284c7.svg?style=flat-square)](https://georgechitechi.github.io/local-lite/)
+[![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-0284c7.svg?style=flat-square)](https://local-lite.github.io/local-lite/)
 [![npm version](https://img.shields.io/npm/v/local-lite.svg?style=flat-square)](https://www.npmjs.com/package/local-lite)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://opensource.org/licenses/MIT)
 
@@ -12,21 +12,21 @@ Built around the **Transactional Outbox Pattern**, `local-lite` writes to SQLite
 
 ## 📖 Documentation
 
-> 🌐 **Interactive Documentation Site:** **[https://georgechitechi.github.io/local-lite/](https://georgechitechi.github.io/local-lite/)**
+> 🌐 **Interactive Documentation Site:** **[https://local-lite.github.io/local-lite/](https://local-lite.github.io/local-lite/)**
 
-* **[Quickstart & Setup](https://georgechitechi.github.io/local-lite/4.x/getting-started)** - 5-minute setup with Expo, React Native, or Node.js
-* **[Architecture](https://georgechitechi.github.io/local-lite/4.x/architecture)** - Transactional outbox pattern, SyncWorker loops, and event pipeline
-* **[Configuration Reference](https://georgechitechi.github.io/local-lite/4.x/configuration)** - Options for `defineSyncConfig()`, retries, user scoping, and loggers
-* **[Client API & Query Builder](https://georgechitechi.github.io/local-lite/4.x/api/client)** - CRUD, batching, custom transactions, fluent QueryBuilder, and native aggregations
-* **[Local SQLite Adapters](https://georgechitechi.github.io/local-lite/4.x/api/adapters-local)** - Expo SQLite, OP-SQLite, better-sqlite3, node:sqlite, and LibSQL
-* **[Remote Cloud Adapters](https://georgechitechi.github.io/local-lite/4.x/api/adapters-remote)** - Supabase, Convex, Cloud Firestore, and custom adapters
-* **[Authentication (Google, Microsoft, GitHub, Apple)](https://georgechitechi.github.io/local-lite/4.x/auth)** - Direct PKCE & native Apple authentication clients & hooks
-* **[Database Backups & Encryption](https://georgechitechi.github.io/local-lite/4.x/backups)** - Google Drive, OneDrive, and Zero-Knowledge AES-256-GCM snapshots
-* **[Conflict Resolution & Field Merge](https://georgechitechi.github.io/local-lite/4.x/conflict-resolution)** - 3-Way field merging, LWW, Client-Wins, and Server-Wins
-* **[Maintenance & Data Portability](https://georgechitechi.github.io/local-lite/4.x/maintenance-portability)** - VACUUM, WAL checkpoints, outbox pruning, and JSON/CSV export/import
-* **[Action Outbox & Email Queue](https://georgechitechi.github.io/local-lite/4.x/actions-email)** - offline email queue, Nodemailer/HTTP dispatchers, React Email, and type-safe actions
-* **[Self-Hosted Server & Primitives](https://georgechitechi.github.io/local-lite/4.x/server/)** - `local-lite-server` and embeddable `local-lite/server` sync & email endpoints
-* **[React & Expo Hooks](https://georgechitechi.github.io/local-lite/4.x/api/react-hooks)** - `useLiveQuery()`, `useLiveQueries()`, `useLiveRow()`, `useLiveField()`, `useLiveInfiniteQuery()`, `useMutations()`, `useSyncStatus()`, developer inspector tools, and backup/auth hooks
+* **[Quickstart & Setup](https://local-lite.github.io/local-lite/4.x/getting-started)** - 5-minute setup with Expo, React Native, or Node.js
+* **[Architecture](https://local-lite.github.io/local-lite/4.x/architecture)** - Transactional outbox pattern, SyncWorker loops, and event pipeline
+* **[Configuration Reference](https://local-lite.github.io/local-lite/4.x/configuration)** - Options for `defineSyncConfig()`, retries, user scoping, and loggers
+* **[Client API & Query Builder](https://local-lite.github.io/local-lite/4.x/api/client)** - CRUD, batching, custom transactions, fluent QueryBuilder, and native aggregations
+* **[Local SQLite Adapters](https://local-lite.github.io/local-lite/4.x/api/adapters-local)** - Expo SQLite, OP-SQLite, better-sqlite3, node:sqlite, and LibSQL
+* **[Remote Cloud Adapters](https://local-lite.github.io/local-lite/4.x/api/adapters-remote)** - Supabase, Convex, Cloud Firestore, and custom adapters
+* **[Authentication (Google, Microsoft, GitHub, Apple)](https://local-lite.github.io/local-lite/4.x/auth)** - Direct PKCE & native Apple authentication clients & hooks
+* **[Database Backups & Encryption](https://local-lite.github.io/local-lite/4.x/backups)** - Google Drive, OneDrive, and Zero-Knowledge AES-256-GCM snapshots
+* **[Conflict Resolution & Field Merge](https://local-lite.github.io/local-lite/4.x/conflict-resolution)** - 3-Way field merging, LWW, Client-Wins, and Server-Wins
+* **[Maintenance & Data Portability](https://local-lite.github.io/local-lite/4.x/maintenance-portability)** - VACUUM, WAL checkpoints, outbox pruning, and JSON/CSV export/import
+* **[Action Outbox & Email Queue](https://local-lite.github.io/local-lite/4.x/actions-email)** - offline email queue, Nodemailer/HTTP dispatchers, React Email, and type-safe actions
+* **[Self-Hosted Server & Primitives](https://local-lite.github.io/local-lite/4.x/server/)** - `local-lite-server` and embeddable `local-lite/server` sync & email endpoints
+* **[React & Expo Hooks](https://local-lite.github.io/local-lite/4.x/api/react-hooks)** - `useLiveQuery()`, `useLiveQueries()`, `useLiveRow()`, `useLiveField()`, `useLiveInfiniteQuery()`, `useMutations()`, `useSyncStatus()`, developer inspector tools, and backup/auth hooks
 * **[Sync Guarantees & Invariants](./docs/4.x/sync-guarantees.md)** - Exact delivery semantics, crash boundaries, LWW healing, and adapter contract
 * **[Security Boundaries & Threat Model](./docs/4.x/security-boundaries.md)** - Trust boundaries, AES-256-GCM scope, and [SECURITY.md](./SECURITY.md)
 * **[Support Matrix & Versioning](./docs/4.x/support-matrix.md)** - Supported runtimes, SQLite drivers, framework bindings, and SemVer policy
@@ -132,7 +132,7 @@ npx local-lite install-skills --dir path/to/dir --force
 ```
 
 Without npm, fetch them from GitHub:
-`npx degit georgechitechi/local-lite/skills .github/skills`.
+`npx degit local-lite/local-lite/skills .github/skills`.
 
 ## Features
 

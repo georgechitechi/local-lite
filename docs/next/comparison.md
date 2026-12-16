@@ -8,7 +8,7 @@ description: How local-lite compares with Legend-State, PowerSync, RxDB, Waterme
 How **`local-lite`** compares to other popular local-first and offline-sync libraries in the JavaScript, React Native, and Web ecosystem.
 
 ::: info Transparency Note
-Performance figures for `local-lite` are measured directly on real on-disk WAL-mode SQLite (`node:sqlite`, Node v26, `--scale heavy`) using the reproducible suite in [`benchmarks/`](https://github.com/georgechitechi/local-lite/blob/main/benchmarks/README.md). Competitor capabilities reflect their public documentation and typical architectural characteristics.
+Performance figures for `local-lite` are measured directly on real on-disk WAL-mode SQLite (`node:sqlite`, Node v26, `--scale heavy`) using the reproducible suite in [`benchmarks/`](https://github.com/local-lite/local-lite/blob/main/benchmarks/README.md). Competitor capabilities reflect their public documentation and typical architectural characteristics.
 :::
 
 ---

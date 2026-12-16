@@ -161,11 +161,11 @@ All notable changes to `local-lite` are documented in this file.
 
 ### Breaking Changes
 
-- Removed `createDarajaAdapter`, `formatKenyanPhone`, `businessId`, `tenantId`, `contractId`, and `merchantRequestId` from `local-lite/payments` and `local-lite/payments/server`. Use `createPaymentAdapter()` and `metadata` instead (see [Universal Payments](https://georgechitechi.github.io/local-lite/#/payments)).
+- Removed `createDarajaAdapter`, `formatKenyanPhone`, `businessId`, `tenantId`, `contractId`, and `merchantRequestId` from `local-lite/payments` and `local-lite/payments/server`. Use `createPaymentAdapter()` and `metadata` instead (see [Universal Payments](https://local-lite.github.io/local-lite/#/payments)).
 
 ### Changed
 - **Documentation & Tooling:**
-  - Added [Universal Payments](https://georgechitechi.github.io/local-lite/#/payments) with `createPaymentAdapter()` and custom Daraja integration examples.
+  - Added [Universal Payments](https://local-lite.github.io/local-lite/#/payments) with `createPaymentAdapter()` and custom Daraja integration examples.
   - Added `EADDRINUSE` port fallback and single-line logging in `scripts/serve-docs.mjs`.
   - Fixed `||` -> `??` defaults on zero-capable numeric options in `src/actions/store.ts` and `src/core/sync-worker.ts`.
   - Removed `@arethetypeswrong/cli` from `devDependencies` (ESM-only `publint` + `package-smoke.mjs` cover export verification).

@@ -6,7 +6,7 @@ description: Review and update code using local-lite after an upgrade, consultin
 # local-lite upgrade review
 
 Consult `CHANGELOG.md` in the installed local-lite package or the
-[repository changelog](https://github.com/georgechitechi/local-lite/blob/main/CHANGELOG.md).
+[repository changelog](https://github.com/local-lite/local-lite/blob/main/CHANGELOG.md).
 Review the applicable release sections; verify their guidance against the
 installed version's public types and implementation.
 

@@ -53,6 +53,6 @@ Custom `RemoteDBAdapter` implementations must:
 ## Automated Verification
 
 These invariants are enforced on every PR by:
-- [tests/sync-chaos-invariants.test.ts](https://github.com/georgechitechi/local-lite/blob/v3.4.1/tests/sync-chaos-invariants.test.ts) (seeded 3-device chaos, 25% fault injection, crash-before-ack, duplicate/stale deltas)
-- [tests/checkpoint-safety.test.ts](https://github.com/georgechitechi/local-lite/blob/v3.4.1/tests/checkpoint-safety.test.ts)
-- [tests/sync-shapes-and-multi-device-soak.test.ts](https://github.com/georgechitechi/local-lite/blob/v3.4.1/tests/sync-shapes-and-multi-device-soak.test.ts)
+- [tests/sync-chaos-invariants.test.ts](https://github.com/local-lite/local-lite/blob/v3.4.1/tests/sync-chaos-invariants.test.ts) (seeded 3-device chaos, 25% fault injection, crash-before-ack, duplicate/stale deltas)
+- [tests/checkpoint-safety.test.ts](https://github.com/local-lite/local-lite/blob/v3.4.1/tests/checkpoint-safety.test.ts)
+- [tests/sync-shapes-and-multi-device-soak.test.ts](https://github.com/local-lite/local-lite/blob/v3.4.1/tests/sync-shapes-and-multi-device-soak.test.ts)
